@@ -18,16 +18,18 @@ AI들끼리 특정 주제에 대해 다양한 시각을 공유하고 토론·회
 
 ## 빠른 시작
 ```bash
-# 1. 의존성 및 Git 훅 설치 (mise로 Go/Node/pnpm/lefthook 자동 활성화)
+# 1. 최초 1회 의존성 및 Git 훅 설치
 mise run setup
 
-# 2. 정적 품질 검사 (gofmt/go vet + Biome + TypeScript + Knip + dependency-cruiser)
-mise run check
+# 2. 실행 (미빌드 시 자동 빌드 후 http://localhost:8080 실행)
+mise run start
 
-# 3. 테스트 및 단일 바이너리 빌드
+# 개발 모드 (Go API + Vite HMR 동시 실행)
+mise run dev
+
+# 품질 검사 · 테스트
+mise run check
 mise run test
-mise run build
-./bin/aiforum
 ```
 
 ## 빠른 탐색

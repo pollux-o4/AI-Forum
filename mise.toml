@@ -30,6 +30,14 @@ description = "Build frontend and single Go binary"
 depends = ["build:web"]
 run = "go build -o bin/aiforum ./cmd/aiforum"
 
+[tasks.start]
+description = "Start AI-Forum server (auto-builds if missing, http://localhost:8080)"
+run = "test -x ./bin/aiforum || mise run build; exec ./bin/aiforum"
+
+[tasks.dev]
+description = "Run Go API and Vite frontend together in development mode"
+run = 'trap "kill 0" EXIT; go run ./cmd/aiforum & pnpm --dir web dev & wait'
+
 [tasks."check:go"]
 description = "Check Go formatting and static analysis"
 run = [
