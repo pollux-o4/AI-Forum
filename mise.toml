@@ -1,0 +1,87 @@
+[tools]
+go = "1.27.1"
+node = "24.21.0"
+pnpm = "12.18.0"
+lefthook = "2.2.1"
+gitleaks = "8.30.1"
+actionlint = "1.7.12"
+
+[tasks.setup]
+description = "Install web dependencies and git hooks"
+run = [
+  "pnpm --dir web install",
+  "lefthook install",
+]
+
+[tasks."dev:api"]
+description = "Run Go backend server in development mode"
+run = "go run ./cmd/aiforum --addr :8080"
+
+[tasks."dev:web"]
+description = "Run Vite frontend dev server"
+run = "pnpm --dir web dev"
+
+[tasks."build:web"]
+description = "Build Vite frontend into embedded Go bundle directory"
+run = "pnpm --dir web build"
+
+[tasks.build]
+description = "Build frontend and single Go binary"
+depends = ["build:web"]
+run = "go build -o bin/aiforum ./cmd/aiforum"
+
+[tasks."check:go"]
+description = "Check Go formatting and static analysis"
+run = [
+  "test -z \"$(gofmt -l .)\" || (gofmt -l . && exit 1)",
+  "go vet ./...",
+]
+
+[tasks."check:web"]
+description = "Run Biome, TypeScript, Knip, and dependency-cruiser checks"
+run = [
+  "pnpm --dir web check:biome",
+  "pnpm --dir web check:types",
+  "pnpm --dir web check:knip",
+  "pnpm --dir web check:deps",
+]
+
+[tasks."check:commits"]
+description = "Check commit messages since origin/main against commit-policy.mjs"
+run = "node scripts/commit-policy.mjs --range origin/main..HEAD"
+
+[tasks."check:secrets"]
+description = "Scan full git history for leaked secrets"
+run = "gitleaks git --redact --no-banner"
+
+[tasks."check:workflows"]
+description = "Validate GitHub Actions workflows with actionlint"
+run = "actionlint"
+
+[tasks."check:structure"]
+description = "Validate hexagonal directories and ADR/Spec governance rules"
+run = "node scripts/check-structure.mjs"
+
+[tasks.check]
+description = "Run all static checks across Go, Web, Workflows, and Structure"
+depends = ["check:go", "check:web", "check:workflows", "check:structure"]
+
+[tasks."test:scripts"]
+description = "Run commit and release automation script tests"
+run = "node --test scripts/*.test.mjs"
+
+[tasks.test]
+description = "Run Go, Web, and Script test suites"
+run = [
+  "go test -race ./...",
+  "pnpm --dir web test",
+  "mise run test:scripts",
+]
+
+[tasks.verify]
+description = "Merge gate SSoT shared by pre-push hook and GitHub Actions CI"
+run = [
+  "mise run check:commits",
+  "mise run check",
+  "mise run test",
+]

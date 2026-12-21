@@ -1,0 +1,24 @@
+commit-msg:
+  commands:
+    commit-policy:
+      run: node scripts/commit-policy.mjs --message-file {1}
+
+pre-commit:
+  parallel: true
+  commands:
+    go-fmt:
+      glob: "*.go"
+      run: test -z "$(gofmt -l {staged_files})" || (gofmt -l {staged_files} && exit 1)
+    go-vet:
+      glob: "*.go"
+      run: go vet ./...
+    web-biome:
+      glob: "web/**/*.{ts,tsx,js,jsx,mjs,json,css}"
+      run: pnpm --dir web check:biome
+    secrets:
+      run: gitleaks protect --staged --no-banner --redact
+
+pre-push:
+  commands:
+    verify:
+      run: mise run verify

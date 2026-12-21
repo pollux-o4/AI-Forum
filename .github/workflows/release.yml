@@ -1,0 +1,129 @@
+name: Release
+# dev→main squash 병합이 곧 출시다(ADR-0005, OPS-001):
+# VERSION(SSoT)으로 초안 Release를 만들고, ci-gate 검증과 단일 바이너리 아티팩트 첨부가 모두 성공해야 공개(태그 생성)한다.
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  draft:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    outputs:
+      tag: ${{ steps.plan.outputs.tag }}
+      version: ${{ steps.plan.outputs.version }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - id: plan
+        run: node scripts/release-plan.mjs
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.plan.outputs.tag }}
+          VERSION: ${{ steps.plan.outputs.version }}
+        run: |
+          git log -1 --format=%b > "$RUNNER_TEMP/notes.md"
+          gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "AI-Forum $VERSION" --notes-file "$RUNNER_TEMP/notes.md"
+
+  ci-gate:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      checks: read
+      pull-requests: read
+      actions: read
+    outputs:
+      passed: ${{ steps.gate.outputs.passed }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/release-ci-gate.mjs
+
+  ci:
+    needs: ci-gate
+    if: needs.ci-gate.outputs.passed != 'true'
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+
+  artifacts:
+    needs: [draft, ci-gate, ci]
+    if: ${{ !cancelled() && needs.draft.result == 'success' && needs.ci-gate.result == 'success' && contains(fromJSON('["success","skipped"]'), needs.ci.result) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - goos: linux
+            goarch: amd64
+            ext: ""
+          - goos: darwin
+            goarch: arm64
+            ext: ""
+          - goos: windows
+            goarch: amd64
+            ext: ".exe"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: jdx/mise-action@v4
+        with:
+          cache: true
+      - run: pnpm --dir web install --frozen-lockfile && mise run build:web
+      - env:
+          CGO_ENABLED: "0"
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+          EXT: ${{ matrix.ext }}
+          TAG: ${{ needs.draft.outputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          out="aiforum-${TAG}-${GOOS}-${GOARCH}${EXT}"
+          go build -trimpath -o "$out" ./cmd/aiforum
+          gh release upload "$TAG" "$out" --clobber --repo "$GITHUB_REPOSITORY"
+
+  publish:
+    needs: [draft, artifacts]
+    if: ${{ !cancelled() && needs.artifacts.result == 'success' }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.draft.outputs.tag }}
+        run: gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest
+
+  close-issues:
+    needs: [draft, publish]
+    if: ${{ !cancelled() && needs.publish.result == 'success' }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.draft.outputs.tag }}
+        run: node scripts/close-released-issues.mjs
