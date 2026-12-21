@@ -341,6 +341,79 @@ func (fp ForumProceedings) Validate() error {
 	return nil
 }
 
+// ToMarkdown exports ForumProceedings as structured Korean Markdown (FORUM-003).
+func (fp ForumProceedings) ToMarkdown() string {
+	var b strings.Builder
+	b.WriteString("# AI-Forum 회의록: " + fp.Topic + "\n\n")
+	b.WriteString("## 1. 개회 프레임 (DiscussionFrame)\n")
+	if fp.Frame.FramedBy != "" {
+		b.WriteString("- 작성 주체: `" + string(fp.Frame.FramedBy) + "`\n")
+	}
+	for _, q := range fp.Frame.CoreQuestions {
+		b.WriteString("- 핵심 질문: " + q + "\n")
+	}
+	for _, axis := range fp.Frame.TensionAxes {
+		b.WriteString("- 긴장 축: " + axis + "\n")
+	}
+	b.WriteString("\n## 2. 핵심 근거 데이터\n")
+	if len(fp.KeyEvidence) == 0 {
+		b.WriteString("- (기록된 근거 없음)\n")
+	}
+	for _, ev := range fp.KeyEvidence {
+		b.WriteString("- **" + ev.ID + "**: " + ev.Summary)
+		if ev.SourceRef != "" {
+			b.WriteString(" (" + ev.SourceRef + ")")
+		}
+		b.WriteString("\n")
+	}
+	b.WriteString("\n## 3. 도출 쟁점\n")
+	if len(fp.Issues) == 0 {
+		b.WriteString("- (기록된 쟁점 없음)\n")
+	}
+	for _, iss := range fp.Issues {
+		b.WriteString("- **" + iss.Title + "** (`" + iss.ID + "`): " + iss.Description + "\n")
+	}
+	b.WriteString("\n## 4. 합의점\n")
+	if len(fp.Agreements) == 0 {
+		b.WriteString("- (기록된 합의 없음)\n")
+	}
+	for _, ag := range fp.Agreements {
+		b.WriteString("- " + ag + "\n")
+	}
+	b.WriteString("\n## 5. 미해결 트레이드오프\n")
+	if len(fp.OpenTradeoffs) == 0 {
+		b.WriteString("- (기록된 트레이드오프 없음)\n")
+	}
+	for _, tr := range fp.OpenTradeoffs {
+		b.WriteString("- " + tr + "\n")
+	}
+	b.WriteString("\n## 6. 상위 Q&A 및 고차원 답변\n")
+	if len(fp.TopQA) == 0 {
+		b.WriteString("- (기록된 Q&A 없음)\n")
+	}
+	for _, qa := range fp.TopQA {
+		b.WriteString("### Q. " + qa.Prompt + "\n")
+		if qa.Answer != nil {
+			if qa.Answer.ConventionAudit != "" {
+				b.WriteString("- **통념/휴리스틱 검증**: " + qa.Answer.ConventionAudit + "\n")
+			}
+			if qa.Answer.TradeoffAnalysis != "" {
+				b.WriteString("- **트레이드오프 분석**: " + qa.Answer.TradeoffAnalysis + "\n")
+			}
+			b.WriteString("- **고차원 종합 해법**: " + qa.Answer.ElevatedSynthesis + "\n")
+		}
+		b.WriteString("\n")
+	}
+	b.WriteString("## 7. 후속 포럼(Spin-off) 씨앗 주제\n")
+	if len(fp.SpinOffSeedTopic) == 0 {
+		b.WriteString("- (제안된 후속 주제 없음)\n")
+	}
+	for _, seed := range fp.SpinOffSeedTopic {
+		b.WriteString("- " + seed + "\n")
+	}
+	return b.String()
+}
+
 // DefaultStandardForumBlueprint returns the canonical 4-stage forum blueprint with required artifacts
 // and blind-parallel presentations to prevent echo-chamber bias (FORUM-001, FORUM-003).
 func DefaultStandardForumBlueprint() ForumBlueprint {

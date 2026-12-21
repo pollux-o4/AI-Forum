@@ -256,6 +256,41 @@ type QaUpvoteRecord struct {
 	CreatedAt time.Time `json:"created_at"`
 }
 
+// RateLimitError signals upstream AI subscription rate limiting for graceful backoff (ADR-0001, COST-001).
+type RateLimitError struct {
+	RetryAfter time.Duration
+	Message    string
+}
+
+func (e *RateLimitError) Error() string {
+	if e.Message != "" {
+		return "rate limit exceeded: " + e.Message
+	}
+	return "rate limit exceeded"
+}
+
+// WsMessageType enumerates server-to-client WebSocket push event envelopes (FORUM-001, TWIN-001).
+type WsMessageType string
+
+const (
+	WsSnapshot      WsMessageType = "snapshot"
+	WsStageEvent    WsMessageType = "stage_event"
+	WsSessionUpdate WsMessageType = "session_update"
+	WsQaUpdate      WsMessageType = "qa_update"
+	WsProceedings   WsMessageType = "proceedings"
+	WsError         WsMessageType = "error"
+)
+
+// WsMessage wraps every real-time WebSocket push message without polling (FORUM-001).
+type WsMessage struct {
+	Type          WsMessageType `json:"type"`
+	SessionID     string        `json:"session_id"`
+	SchemaVersion string        `json:"schema_version"`
+	Seq           int64         `json:"seq,omitempty"`
+	Payload       any           `json:"payload"`
+	Timestamp     time.Time     `json:"timestamp"`
+}
+
 // SessionSnapshot bundles a complete persisted forum session for reload/export (DATA-001).
 type SessionSnapshot struct {
 	Session        ForumSession      `json:"session"`

@@ -156,6 +156,53 @@ func (item *QaBoardItem) AttachHigherOrderAnswer(ans HigherOrderAnswer) error {
 	return nil
 }
 
+// RecalculatePriority updates PriorityScore from upvotes and contribution richness.
+func (item *QaBoardItem) RecalculatePriority() {
+	bonus := 0.0
+	if item.Status == QaStatusAnswered {
+		bonus = 0.0
+	}
+	item.PriorityScore = float64(item.Upvotes) + float64(len(item.Contributions))*0.5 + bonus
+}
+
+// MergeFrom folds a duplicate Q&A item into this representative item without losing contributions or upvotes (FORUM-002).
+func (item *QaBoardItem) MergeFrom(other QaBoardItem) error {
+	if strings.TrimSpace(other.ID) == "" {
+		return errors.New("merged qa item requires id")
+	}
+	if other.ID == item.ID {
+		return errors.New("cannot merge qa item into itself")
+	}
+	seen := make(map[string]struct{}, len(item.Contributions))
+	for _, c := range item.Contributions {
+		seen[c.ID] = struct{}{}
+	}
+	for _, c := range other.Contributions {
+		if _, dup := seen[c.ID]; dup {
+			continue
+		}
+		if err := validateContribution(c); err != nil {
+			return err
+		}
+		item.Contributions = append(item.Contributions, c)
+		seen[c.ID] = struct{}{}
+	}
+	if other.Upvotes < 0 {
+		return errors.New("upvote count cannot be negative")
+	}
+	item.Upvotes += other.Upvotes
+	if !slices.Contains(item.MergedFrom, other.ID) {
+		item.MergedFrom = append(item.MergedFrom, other.ID)
+	}
+	for _, id := range other.MergedFrom {
+		if id != item.ID && !slices.Contains(item.MergedFrom, id) {
+			item.MergedFrom = append(item.MergedFrom, id)
+		}
+	}
+	item.RecalculatePriority()
+	return nil
+}
+
 // PrioritizeQaBoard returns a sorted copy ordered by upvotes desc, then contribution richness desc, then ID asc.
 func PrioritizeQaBoard(items []QaBoardItem) []QaBoardItem {
 	ranked := slices.Clone(items)
