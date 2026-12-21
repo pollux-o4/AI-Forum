@@ -1,19 +1,101 @@
-type ForumStage = "keynote" | "presentation" | "panel" | "qa";
+export const PROTOCOL_SCHEMA_VERSION = "1.0.0" as const;
 
-export type ControlMode = "auto_mode" | "manual_intervention";
+export const FORUM_STAGES = ["keynote", "presentation", "panel", "qa"] as const;
+
+export const EXECUTION_MODES = [
+  "sequential",
+  "blind_parallel",
+  "interactive_debate",
+  "board_prioritized",
+] as const;
+
+export const ARTIFACT_KEYS = [
+  "discussion_frame",
+  "presentation_evidence",
+  "debate_positions",
+  "qa_answers",
+  "proceedings",
+] as const;
+
+export const CONTROL_MODES = ["auto_mode", "manual_intervention"] as const;
+
+export const SESSION_STATUSES = ["draft", "running", "paused", "completed"] as const;
+
+export const PARTICIPANT_ROLES = [
+  "keynote_speaker",
+  "presenter",
+  "guest_panelist",
+  "moderator",
+  "audience",
+] as const;
+
+export const FRAME_AUTHORS = ["user", "moderator_ai", "keynote_speaker"] as const;
+
+export const SPEECH_ACTS = [
+  "frame",
+  "present",
+  "claim",
+  "rebuttal",
+  "evidence",
+  "question",
+  "synthesis",
+  "concession",
+  "answer",
+] as const;
+
+export const INTERVENTION_KINDS = [
+  "pause",
+  "resume",
+  "select_speaker",
+  "inject_issue",
+  "summon_guest",
+  "direct_rebuttal",
+  "adjust_tone",
+  "insert_phase",
+  "advance_phase",
+  "user_speech",
+] as const;
+
+export const QUESTION_KINDS = ["counter_opinion", "deeper_question", "follow_up"] as const;
+
+export const CONTRIBUTION_KINDS = [
+  "experience",
+  "alternative",
+  "social_convention",
+  "belief",
+  "heuristic",
+] as const;
+
+export const QA_ITEM_STATUSES = ["open", "answered", "merged", "deferred"] as const;
+
+export const MCP_TOOL_NAMES = [
+  "join_forum",
+  "get_stage_context",
+  "submit_speech",
+  "submit_issue_summary",
+  "list_qa_board",
+  "answer_qa_item",
+] as const;
+
+export type ForumStage = (typeof FORUM_STAGES)[number];
+export type ExecutionMode = (typeof EXECUTION_MODES)[number];
+export type ArtifactKey = (typeof ARTIFACT_KEYS)[number];
+export type ControlMode = (typeof CONTROL_MODES)[number];
+export type SessionStatus = (typeof SESSION_STATUSES)[number];
+export type ParticipantRole = (typeof PARTICIPANT_ROLES)[number];
+export type FrameAuthor = (typeof FRAME_AUTHORS)[number];
+export type SpeechAct = (typeof SPEECH_ACTS)[number];
+export type InterventionKind = (typeof INTERVENTION_KINDS)[number];
+export type QuestionKind = (typeof QUESTION_KINDS)[number];
+export type ContributionKind = (typeof CONTRIBUTION_KINDS)[number];
+export type QaItemStatus = (typeof QA_ITEM_STATUSES)[number];
+export type McpToolName = (typeof MCP_TOOL_NAMES)[number];
 
 interface StageBlueprintItem {
   stage: ForumStage;
   label: string;
   purpose: string;
 }
-
-export const FORUM_STAGES: readonly ForumStage[] = [
-  "keynote",
-  "presentation",
-  "panel",
-  "qa",
-] as const;
 
 export const DEFAULT_BLUEPRINT: readonly StageBlueprintItem[] = [
   {
@@ -37,3 +119,370 @@ export const DEFAULT_BLUEPRINT: readonly StageBlueprintItem[] = [
     purpose: "경험·대안·통념·관념·휴리스틱 덧붙이기 + upvote 고차원 답변(복리 구조)",
   },
 ] as const;
+
+export interface PhaseSpec {
+  id: string;
+  stage: ForumStage;
+  title: string;
+  purpose: string;
+  execution_mode: ExecutionMode;
+  required_artifact: ArtifactKey;
+  allow_dynamic_next: boolean;
+}
+
+export interface ForumBlueprint {
+  id: string;
+  name: string;
+  phases: PhaseSpec[];
+}
+
+export interface Perspective {
+  domain: string;
+  lens: string;
+  stance?: string;
+  provocation_level: number;
+}
+
+export interface Participant {
+  id: string;
+  name: string;
+  role: ParticipantRole;
+  subtopic?: string;
+  perspective: Perspective;
+}
+
+export interface DiscussionFrame {
+  id: string;
+  session_id: string;
+  schema_version: typeof PROTOCOL_SCHEMA_VERSION;
+  framed_by: FrameAuthor;
+  core_questions: string[];
+  scope_and_rules?: string[];
+  subtopics?: string[];
+  tension_axes?: string[];
+  created_at: string;
+}
+
+export interface Evidence {
+  id: string;
+  summary: string;
+  source_ref?: string;
+}
+
+export interface Issue {
+  id: string;
+  title: string;
+  description?: string;
+  raised_by: string;
+}
+
+export interface PresentationArtifact {
+  id: string;
+  session_id: string;
+  schema_version: typeof PROTOCOL_SCHEMA_VERSION;
+  speaker_id: string;
+  subtopic: string;
+  monologue: string;
+  evidence: Evidence[];
+  issues: Issue[];
+  summary?: string;
+  created_at: string;
+}
+
+export interface IssueSummary {
+  id: string;
+  session_id: string;
+  schema_version: typeof PROTOCOL_SCHEMA_VERSION;
+  speaker_id: string;
+  subtopic: string;
+  summary: string;
+  evidence: Evidence[];
+  issues: Issue[];
+  created_at: string;
+}
+
+export interface ReusableTurnState {
+  participant_id: string;
+  turn_thread_id: string;
+  turn_count: number;
+  memory_digest: string;
+  active_claims?: string[];
+}
+
+export interface StageChoreography {
+  spotlight_id: string;
+  focus_target?: string;
+  heat_delta: number;
+  reactions?: Record<string, string>;
+}
+
+export interface StageEvent {
+  id: string;
+  session_id: string;
+  schema_version: typeof PROTOCOL_SCHEMA_VERSION;
+  seq: number;
+  phase_id: string;
+  stage: ForumStage;
+  speaker_id: string;
+  speech_act: SpeechAct;
+  target_id?: string;
+  issue_id?: string;
+  summary: string;
+  body: string;
+  inner_thought?: string;
+  choreography?: StageChoreography;
+  token_count: number;
+  timestamp: string;
+}
+
+export interface Intervention {
+  id: string;
+  session_id: string;
+  schema_version: typeof PROTOCOL_SCHEMA_VERSION;
+  kind: InterventionKind;
+  target_id?: string;
+  content?: string;
+  tone_offset?: number;
+  payload?: Record<string, unknown>;
+  timestamp: string;
+}
+
+export interface AudienceContribution {
+  id: string;
+  author_id: string;
+  kind: ContributionKind;
+  body: string;
+  created_at?: string;
+}
+
+export interface HigherOrderAnswer {
+  speaker_id: string;
+  convention_audit?: string;
+  tradeoff_analysis?: string;
+  elevated_synthesis: string;
+  referenced_contributions?: string[];
+  answered_at?: string;
+}
+
+export interface QaBoardItem {
+  id: string;
+  session_id?: string;
+  schema_version?: typeof PROTOCOL_SCHEMA_VERSION;
+  issue_id?: string;
+  kind: QuestionKind;
+  prompt: string;
+  contributions?: AudienceContribution[];
+  upvotes: number;
+  priority_score?: number;
+  merged_from?: string[];
+  status?: QaItemStatus;
+  answer?: HigherOrderAnswer;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface ForumProceedings {
+  id: string;
+  session_id: string;
+  schema_version: typeof PROTOCOL_SCHEMA_VERSION;
+  topic: string;
+  frame: DiscussionFrame;
+  key_evidence?: Evidence[];
+  issues?: Issue[];
+  agreements?: string[];
+  open_tradeoffs?: string[];
+  top_qa?: QaBoardItem[];
+  spinoff_seed_topics?: string[];
+  created_at: string;
+}
+
+export interface ForumSession {
+  id: string;
+  schema_version: typeof PROTOCOL_SCHEMA_VERSION;
+  topic: string;
+  blueprint: ForumBlueprint;
+  current_phase_index: number;
+  current_stage: ForumStage;
+  control_mode: ControlMode;
+  status: SessionStatus;
+  participants: Participant[];
+  frame?: DiscussionFrame;
+  proceedings?: ForumProceedings;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface McpAgentBridge {
+  schema_version: typeof PROTOCOL_SCHEMA_VERSION;
+  tool: McpToolName;
+  session_id: string;
+  participant_id: string;
+  request_id: string;
+  payload?: Record<string, unknown>;
+  timestamp: string;
+}
+
+export interface SessionSnapshot {
+  session: ForumSession;
+  frame?: DiscussionFrame;
+  issue_summaries?: IssueSummary[];
+  stage_events?: StageEvent[];
+  qa_items?: QaBoardItem[];
+  proceedings?: ForumProceedings;
+}
+
+function isNonEmptyString(value: string | undefined): boolean {
+  return typeof value === "string" && value.trim().length > 0;
+}
+
+/**
+ * FORUM-003: Validates that a lineup has valid participants and at least two
+ * active debaters (presenter or guest_panelist) with distinct lenses.
+ */
+export function validateLineupDiversity(participants: readonly Participant[]): string | null {
+  const seenIds = new Set<string>();
+  const distinctLenses = new Set<string>();
+  let activeDebaters = 0;
+
+  for (const participant of participants) {
+    if (!isNonEmptyString(participant.id)) {
+      return "participant id must not be empty";
+    }
+    if (!isNonEmptyString(participant.name)) {
+      return `participant ${participant.id} name must not be empty`;
+    }
+    if (seenIds.has(participant.id)) {
+      return `duplicate participant id: ${participant.id}`;
+    }
+    seenIds.add(participant.id);
+
+    const provocation = participant.perspective.provocation_level;
+    if (provocation < 0 || provocation > 100) {
+      return `participant ${participant.id} provocation_level must be between 0 and 100`;
+    }
+
+    if (participant.role === "presenter" || participant.role === "guest_panelist") {
+      activeDebaters += 1;
+      const lens = participant.perspective.lens.trim().toLowerCase();
+      if (!lens) {
+        return `active debater ${participant.id} must define a perspective lens`;
+      }
+      distinctLenses.add(lens);
+    }
+  }
+
+  if (activeDebaters < 2) {
+    return "lineup requires at least 2 active debaters (presenter or guest_panelist)";
+  }
+  if (distinctLenses.size < 2) {
+    return "active debaters must hold at least 2 distinct perspective lenses";
+  }
+
+  return null;
+}
+
+/**
+ * FORUM-001: Validates advancing from currentIndex to nextIndex in a blueprint.
+ */
+export function validateAdvance(
+  blueprint: ForumBlueprint,
+  currentIndex: number,
+  nextIndex: number,
+  produced: Partial<Record<ArtifactKey, boolean>>,
+  userOverride = false,
+): string | null {
+  if (blueprint.phases.length === 0) {
+    return "blueprint has no phases";
+  }
+  if (currentIndex < 0 || currentIndex >= blueprint.phases.length) {
+    return `current phase index out of range: ${currentIndex}`;
+  }
+  if (nextIndex < 0 || nextIndex >= blueprint.phases.length) {
+    return `next phase index out of range: ${nextIndex}`;
+  }
+
+  const currentPhase = blueprint.phases[currentIndex];
+  if (!userOverride && nextIndex !== currentIndex + 1) {
+    return `cannot skip phase from ${currentIndex} to ${nextIndex} without user override`;
+  }
+  if (!produced[currentPhase.required_artifact]) {
+    return `missing required artifact for phase ${currentPhase.id}: ${currentPhase.required_artifact}`;
+  }
+
+  return null;
+}
+
+/**
+ * DATA-001: Validates a Q&A board item and any attached audience contributions.
+ */
+export function validateQaItem(item: QaBoardItem): string | null {
+  if (!isNonEmptyString(item.id)) {
+    return "qa item id must not be empty";
+  }
+  if (!isNonEmptyString(item.prompt)) {
+    return "qa item prompt must not be empty";
+  }
+  if (!QUESTION_KINDS.includes(item.kind)) {
+    return `invalid qa item kind: ${item.kind}`;
+  }
+  if (item.upvotes < 0) {
+    return "qa item upvotes must be non-negative";
+  }
+  if (item.priority_score !== undefined && item.priority_score < 0) {
+    return "qa item priority_score must be non-negative";
+  }
+  if (item.status !== undefined && !QA_ITEM_STATUSES.includes(item.status)) {
+    return `invalid qa item status: ${item.status}`;
+  }
+
+  if (item.contributions) {
+    for (const contribution of item.contributions) {
+      if (!isNonEmptyString(contribution.id)) {
+        return "audience contribution id must not be empty";
+      }
+      if (!isNonEmptyString(contribution.body)) {
+        return `audience contribution ${contribution.id} body must not be empty`;
+      }
+      if (!CONTRIBUTION_KINDS.includes(contribution.kind)) {
+        return `invalid audience contribution kind: ${contribution.kind}`;
+      }
+    }
+  }
+
+  return null;
+}
+
+/**
+ * DATA-001: Validates an issue summary artifact.
+ */
+export function validateIssueSummary(summary: IssueSummary): string | null {
+  if (!isNonEmptyString(summary.id)) {
+    return "issue summary id must not be empty";
+  }
+  if (!isNonEmptyString(summary.session_id)) {
+    return "issue summary session_id must not be empty";
+  }
+  if (summary.schema_version !== PROTOCOL_SCHEMA_VERSION) {
+    return `unsupported schema_version: ${summary.schema_version}`;
+  }
+  if (!isNonEmptyString(summary.speaker_id)) {
+    return "issue summary speaker_id must not be empty";
+  }
+  if (!isNonEmptyString(summary.subtopic)) {
+    return "issue summary subtopic must not be empty";
+  }
+  if (!isNonEmptyString(summary.summary)) {
+    return "issue summary text must not be empty";
+  }
+  if (!isNonEmptyString(summary.created_at)) {
+    return "issue summary created_at must not be empty";
+  }
+  if (summary.evidence.length === 0) {
+    return "issue summary must include at least one evidence item";
+  }
+  if (summary.issues.length === 0) {
+    return "issue summary must include at least one issue item";
+  }
+
+  return null;
+}
