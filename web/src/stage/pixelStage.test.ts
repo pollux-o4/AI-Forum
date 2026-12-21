@@ -4,9 +4,11 @@ import {
   PROTOCOL_SCHEMA_VERSION,
   type SessionSnapshot,
   type StageEvent,
+  VENUE_THEMES,
 } from "../protocol/forum";
 import { FramePerfMonitor } from "./perfMonitor";
 import { deriveCharacterStates, mapSpeechActEffect } from "./pixelSprites";
+import { computeVenueAnchors, renderVenuePreviewDataUrl } from "./pixelStage";
 
 function makeSnapshot(stage: SessionSnapshot["session"]["current_stage"]): SessionSnapshot {
   return {
@@ -171,5 +173,21 @@ describe("perf_001: FramePerfMonitor telemetry and low-power fallback", () => {
       monitor.recordFrame(6.0);
     }
     expect(monitor.getTelemetry().qualityTier).toBe("full");
+  });
+});
+
+describe("multi-venue HD-2D stage helpers", () => {
+  it("computes deterministic non-overlapping anchors for all stage roles", () => {
+    const snapshot = makeSnapshot("panel");
+    const anchors = computeVenueAnchors(snapshot.session.participants);
+    expect(anchors.length).toBe(4);
+    const xs = anchors.map((a) => a.anchorX);
+    expect(new Set(xs).size).toBe(xs.length);
+  });
+
+  it("returns safe empty preview string in non-DOM environments for all venues", () => {
+    for (const venue of VENUE_THEMES) {
+      expect(typeof renderVenuePreviewDataUrl(venue)).toBe("string");
+    }
   });
 });

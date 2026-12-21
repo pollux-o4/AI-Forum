@@ -10,6 +10,7 @@ import type {
   QaBoardItem,
   QuestionKind,
   SessionSnapshot,
+  VenueTheme,
 } from "../protocol/forum";
 
 interface CreateSessionRequest {
@@ -19,6 +20,7 @@ interface CreateSessionRequest {
   participants?: Participant[];
   frame?: DiscussionFrame;
   control_mode?: ControlMode;
+  venue_theme?: VenueTheme;
 }
 
 interface SubmitQaItemRequest {

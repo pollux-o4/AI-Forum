@@ -19,6 +19,7 @@ type CreateSessionInput struct {
 	Blueprint    domain.ForumBlueprint
 	Participants []domain.Participant
 	ControlMode  domain.ControlMode
+	VenueTheme   domain.VenueTheme
 	InitialFrame *domain.DiscussionFrame
 	SeedQaItems  []domain.QaBoardItem
 }
@@ -139,6 +140,14 @@ func (o *Orchestrator) CreateSession(ctx context.Context, input CreateSessionInp
 		return domain.SessionSnapshot{}, errors.New("unsupported control_mode: " + string(mode))
 	}
 
+	venue := input.VenueTheme
+	if venue == "" {
+		venue = domain.DefaultVenueTheme()
+	}
+	if err := venue.Validate(); err != nil {
+		return domain.SessionSnapshot{}, err
+	}
+
 	sessionID := strings.TrimSpace(input.ID)
 	if sessionID == "" {
 		sessionID = o.nextID("session")
@@ -153,6 +162,7 @@ func (o *Orchestrator) CreateSession(ctx context.Context, input CreateSessionInp
 		CurrentPhaseIndex: 0,
 		CurrentStage:      bp.Phases[0].Stage,
 		ControlMode:       mode,
+		VenueTheme:        venue,
 		Status:            domain.StatusDraft,
 		Participants:      slices.Clone(input.Participants),
 		CreatedAt:         now,
@@ -1313,6 +1323,7 @@ func (o *Orchestrator) CreateSpinOff(ctx context.Context, sourceSessionID, seedT
 		Blueprint:    domain.DefaultStandardForumBlueprint(),
 		Participants: snap.Session.Participants,
 		ControlMode:  snap.Session.ControlMode,
+		VenueTheme:   snap.Session.VenueTheme,
 	})
 }
 

@@ -60,6 +60,7 @@ func sampleSession(now time.Time) domain.ForumSession {
 		CurrentPhaseIndex: 1,
 		CurrentStage:      domain.StagePresentation,
 		ControlMode:       domain.ModeAuto,
+		VenueTheme:        domain.VenueTwilightStudio,
 		Status:            domain.StatusRunning,
 		Participants:      sampleParticipants(),
 		CreatedAt:         now,
@@ -270,6 +271,9 @@ func TestData001SQLiteFilePersistenceAndSnapshotRestore(t *testing.T) {
 	}
 	if snap.Session.ID != sess.ID || len(snap.Session.Participants) != 3 {
 		t.Fatalf("unexpected session snapshot: %+v", snap.Session)
+	}
+	if snap.Session.VenueTheme != domain.VenueTwilightStudio {
+		t.Fatalf("expected persisted venue_theme %q, got %q", domain.VenueTwilightStudio, snap.Session.VenueTheme)
 	}
 	if snap.Frame == nil || snap.Frame.ID != frame.ID {
 		t.Fatalf("expected frame %q, got %+v", frame.ID, snap.Frame)

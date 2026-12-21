@@ -23,6 +23,7 @@ type PresetDTO struct {
 	Title         string                 `json:"title"`
 	Topic         string                 `json:"topic"`
 	Description   string                 `json:"description"`
+	VenueTheme    domain.VenueTheme      `json:"venue_theme"`
 	TensionAxes   []string               `json:"tension_axes"`
 	CoreQuestions []string               `json:"core_questions"`
 	Participants  []domain.Participant   `json:"participants"`
@@ -129,6 +130,7 @@ type createSessionRequest struct {
 	PresetID     string                `json:"preset_id,omitempty"`
 	Topic        string                `json:"topic"`
 	ControlMode  domain.ControlMode    `json:"control_mode,omitempty"`
+	VenueTheme   domain.VenueTheme     `json:"venue_theme,omitempty"`
 	Participants []domain.Participant  `json:"participants,omitempty"`
 	Blueprint    domain.ForumBlueprint `json:"blueprint,omitempty"`
 }
@@ -147,6 +149,7 @@ func (h *apiHandler) handleCreateSession(w http.ResponseWriter, r *http.Request)
 	input := app.CreateSessionInput{
 		Topic:        strings.TrimSpace(req.Topic),
 		ControlMode:  req.ControlMode,
+		VenueTheme:   req.VenueTheme,
 		Participants: req.Participants,
 		Blueprint:    req.Blueprint,
 	}
@@ -156,6 +159,9 @@ func (h *apiHandler) handleCreateSession(w http.ResponseWriter, r *http.Request)
 			if p.ID == req.PresetID {
 				if input.Topic == "" {
 					input.Topic = p.Topic
+				}
+				if input.VenueTheme == "" {
+					input.VenueTheme = p.VenueTheme
 				}
 				if len(input.Participants) == 0 {
 					input.Participants = p.Participants

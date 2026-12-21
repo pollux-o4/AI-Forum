@@ -107,6 +107,10 @@
         "answer_qa_item"
       ]
     },
+    "VenueTheme": {
+      "type": "string",
+      "enum": ["hd2d_hall", "twilight_studio", "cyber_neon"]
+    },
     "PhaseSpec": {
       "type": "object",
       "required": [
@@ -481,6 +485,7 @@
         "current_phase_index": { "type": "integer", "minimum": 0 },
         "current_stage": { "$ref": "#/$defs/Stage" },
         "control_mode": { "$ref": "#/$defs/ControlMode" },
+        "venue_theme": { "$ref": "#/$defs/VenueTheme" },
         "status": { "$ref": "#/$defs/SessionStatus" },
         "participants": {
           "type": "array",

@@ -21,9 +21,11 @@ import {
   type SpeechAct,
   type StageCharacterSelection,
   type StageEvent,
+  VENUE_CATALOG,
+  type VenueTheme,
 } from "./protocol/forum";
 import { QaBoard } from "./qa/QaBoard";
-import { mountPixelStage, type StageHandle } from "./stage/pixelStage";
+import { mountPixelStage, renderVenuePreviewDataUrl, type StageHandle } from "./stage/pixelStage";
 import { createForumClient } from "./sync/forumClient";
 import { SessionSyncClient, type SyncConnectionState } from "./sync/wsClient";
 
@@ -124,8 +126,24 @@ export function App() {
   const [proceedingsOpen, setProceedingsOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [toneOffset, setToneOffset] = useState(0);
+  const [activeVenue, setActiveVenue] = useState<VenueTheme>("hd2d_hall");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [loadingInitial, setLoadingInitial] = useState(true);
+
+  const venuePreviews = useMemo<Record<VenueTheme, string>>(() => {
+    if (!creatorOpen) {
+      return {
+        hd2d_hall: "",
+        twilight_studio: "",
+        cyber_neon: "",
+      };
+    }
+    return {
+      hd2d_hall: renderVenuePreviewDataUrl("hd2d_hall"),
+      twilight_studio: renderVenuePreviewDataUrl("twilight_studio"),
+      cyber_neon: renderVenuePreviewDataUrl("cyber_neon"),
+    };
+  }, [creatorOpen]);
 
   const showError = useCallback((err: unknown) => {
     const message = err instanceof Error ? err.message : String(err);
@@ -181,6 +199,9 @@ export function App() {
     if (!handle || !snapshot) {
       return;
     }
+    if (snapshot.session.venue_theme) {
+      setActiveVenue(snapshot.session.venue_theme);
+    }
     handle.syncSnapshot(snapshot);
     const events = snapshot.stage_events ?? [];
     const latest = events[events.length - 1];
@@ -189,6 +210,11 @@ export function App() {
       handle.applyEvent(latest);
     }
   }, [snapshot]);
+
+  const handleQuickSwitchVenue = (venue: VenueTheme) => {
+    setActiveVenue(venue);
+    stageHandleRef.current?.setVenue(venue);
+  };
 
   // Highlight bookmarked/replayed event on stage
   useEffect(() => {
@@ -290,6 +316,7 @@ export function App() {
   const handleCreateSession = async (input: {
     topic: string;
     presetId?: string;
+    venueTheme: VenueTheme;
     participants: Participant[];
   }) => {
     setBusy(true);
@@ -297,9 +324,12 @@ export function App() {
       const created = await client.createSession({
         preset_id: input.presetId,
         topic: input.topic,
+        venue_theme: input.venueTheme,
         participants: input.participants,
       });
       applySnapshot(created);
+      setActiveVenue(created.session.venue_theme ?? input.venueTheme);
+      stageHandleRef.current?.setVenue(created.session.venue_theme ?? input.venueTheme);
       setActiveSessionId(created.session.id);
       updateUrlSession(created.session.id, "push");
       setCreatorOpen(false);
@@ -760,8 +790,37 @@ export function App() {
           {/* Left 7 columns: Stage + Live Subtitle + Timeline + Intervention */}
           <div className="flex min-w-0 flex-col gap-3 lg:col-span-7">
             <div className="sticky top-[49px] z-20 flex flex-col gap-2 bg-slate-950/95 pb-1 lg:static lg:bg-transparent lg:pb-0">
-              {/* 2D Pixel Digital Twin Stage */}
-              <div className="relative h-60 w-full overflow-hidden rounded-2xl border border-slate-800 bg-[#0a0f1e] lg:h-[340px] xl:h-[380px]">
+              {/* Compact Live Venue Quick-Switch Bar */}
+              <div className="flex flex-wrap items-center justify-between gap-1.5 rounded-xl border border-slate-800/80 bg-slate-900/70 px-2.5 py-1.5">
+                <span className="text-[11px] font-medium text-slate-400">무대 장소</span>
+                <div className="flex flex-wrap items-center gap-1">
+                  {VENUE_CATALOG.map((venue) => {
+                    const selected = activeVenue === venue.id;
+                    return (
+                      <button
+                        key={venue.id}
+                        type="button"
+                        aria-pressed={selected}
+                        onClick={() => handleQuickSwitchVenue(venue.id)}
+                        className={`flex cursor-pointer items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium transition-colors ${
+                          selected
+                            ? "border-amber-400/80 bg-amber-400/15 text-amber-200"
+                            : "border-slate-700 bg-slate-950/60 text-slate-300 hover:border-slate-500 hover:text-white"
+                        }`}
+                      >
+                        <span
+                          className="h-1.5 w-1.5 rounded-full"
+                          style={{ backgroundColor: venue.accent }}
+                        />
+                        <span>{venue.name.replace(/^(HD-2D |2\.5D |시네마틱 )/, "")}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* 16:9 HD-2D / Hi-Bit Pixel Digital Twin Stage */}
+              <div className="relative aspect-video w-full max-h-[430px] overflow-hidden rounded-2xl border border-slate-800 bg-[#0a0f1e]">
                 <div ref={stageContainerRef} className="h-full w-full" />
                 <CharacterPopover
                   selection={selectedCharacter}
@@ -895,6 +954,7 @@ export function App() {
       <SessionCreatorModal
         open={creatorOpen}
         presets={presets}
+        venuePreviews={venuePreviews}
         initialTopic={creatorInitialTopic}
         onClose={() => setCreatorOpen(false)}
         onCreate={(input) => {

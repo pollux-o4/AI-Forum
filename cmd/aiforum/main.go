@@ -119,6 +119,7 @@ func seedDemoSessionIfEmpty(ctx context.Context, store domain.ForumStore, orch *
 		Topic:        preset.Topic,
 		Participants: preset.Participants,
 		ControlMode:  domain.ModeManualIntervention,
+		VenueTheme:   preset.VenueTheme,
 		InitialFrame: &frame,
 		SeedQaItems:  preset.SeedQaItems,
 	})
@@ -133,6 +134,7 @@ func toPresetDTOs(presets []mock.Preset) []httpadapter.PresetDTO {
 			Title:         p.Title,
 			Topic:         p.Topic,
 			Description:   p.Description,
+			VenueTheme:    p.VenueTheme,
 			TensionAxes:   p.TensionAxes,
 			CoreQuestions: p.CoreQuestions,
 			Participants:  p.Participants,

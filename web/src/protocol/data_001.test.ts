@@ -57,6 +57,8 @@ import {
   type StageCharacterSelection,
   type StageChoreography,
   type StageEvent,
+  VENUE_THEMES,
+  type VenueTheme,
   validateAdvance,
   validateIssueSummary,
   validateLineupDiversity,
@@ -93,6 +95,7 @@ const EXPECTED_DEFS = [
   "ContributionKind",
   "QaItemStatus",
   "McpToolName",
+  "VenueTheme",
   "PhaseSpec",
   "ForumBlueprint",
   "Perspective",
@@ -137,6 +140,7 @@ describe("data_001 schema parity", () => {
     const contributionKindEnum: readonly ContributionKind[] = CONTRIBUTION_KINDS;
     const qaItemStatusEnum: readonly QaItemStatus[] = QA_ITEM_STATUSES;
     const mcpToolNameEnum: readonly McpToolName[] = MCP_TOOL_NAMES;
+    const venueThemeEnum: readonly VenueTheme[] = VENUE_THEMES;
 
     expect(stageEnum).toEqual(protocolSchema.$defs.Stage.enum);
     expect(executionModeEnum).toEqual(protocolSchema.$defs.ExecutionMode.enum);
@@ -151,6 +155,7 @@ describe("data_001 schema parity", () => {
     expect(contributionKindEnum).toEqual(protocolSchema.$defs.ContributionKind.enum);
     expect(qaItemStatusEnum).toEqual(protocolSchema.$defs.QaItemStatus.enum);
     expect(mcpToolNameEnum).toEqual(protocolSchema.$defs.McpToolName.enum);
+    expect(venueThemeEnum).toEqual(protocolSchema.$defs.VenueTheme.enum);
   });
 });
 

@@ -98,11 +98,16 @@ func (s *Store) SaveSession(ctx context.Context, session domain.ForumSession) er
 	}
 	defer func() { _ = tx.Rollback() }()
 
+	venue := session.VenueTheme
+	if venue == "" {
+		venue = domain.DefaultVenueTheme()
+	}
+
 	_, err = tx.ExecContext(ctx, `
 INSERT INTO sessions (
 	id, schema_version, topic, blueprint_json, current_phase_index,
-	current_stage, control_mode, status, created_at, updated_at
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+	current_stage, control_mode, venue_theme, status, created_at, updated_at
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT(id) DO UPDATE SET
 	schema_version = excluded.schema_version,
 	topic = excluded.topic,
@@ -110,6 +115,7 @@ ON CONFLICT(id) DO UPDATE SET
 	current_phase_index = excluded.current_phase_index,
 	current_stage = excluded.current_stage,
 	control_mode = excluded.control_mode,
+	venue_theme = excluded.venue_theme,
 	status = excluded.status,
 	updated_at = excluded.updated_at
 `,
@@ -120,6 +126,7 @@ ON CONFLICT(id) DO UPDATE SET
 		session.CurrentPhaseIndex,
 		string(session.CurrentStage),
 		string(session.ControlMode),
+		string(venue),
 		string(session.Status),
 		formatTime(session.CreatedAt),
 		formatTime(session.UpdatedAt),
@@ -171,17 +178,18 @@ INSERT INTO participants (
 // GetSession returns the ForumSession identified by sessionID, or domain.ErrNotFound.
 func (s *Store) GetSession(ctx context.Context, sessionID string) (domain.ForumSession, error) {
 	var (
-		sess      domain.ForumSession
-		bpJSON    string
-		stage     string
-		ctrlMode  string
-		status    string
-		createdAt string
-		updatedAt string
+		sess       domain.ForumSession
+		bpJSON     string
+		stage      string
+		ctrlMode   string
+		venueTheme string
+		status     string
+		createdAt  string
+		updatedAt  string
 	)
 	err := s.db.QueryRowContext(ctx, `
 SELECT id, schema_version, topic, blueprint_json, current_phase_index,
-       current_stage, control_mode, status, created_at, updated_at
+       current_stage, control_mode, venue_theme, status, created_at, updated_at
 FROM sessions WHERE id = ?
 `, sessionID).Scan(
 		&sess.ID,
@@ -191,6 +199,7 @@ FROM sessions WHERE id = ?
 		&sess.CurrentPhaseIndex,
 		&stage,
 		&ctrlMode,
+		&venueTheme,
 		&status,
 		&createdAt,
 		&updatedAt,
@@ -206,6 +215,11 @@ FROM sessions WHERE id = ?
 	}
 	sess.CurrentStage = domain.Stage(stage)
 	sess.ControlMode = domain.ControlMode(ctrlMode)
+	if venueTheme == "" {
+		sess.VenueTheme = domain.DefaultVenueTheme()
+	} else {
+		sess.VenueTheme = domain.VenueTheme(venueTheme)
+	}
 	sess.Status = domain.SessionStatus(status)
 	if sess.CreatedAt, err = parseTime(createdAt); err != nil {
 		return domain.ForumSession{}, fmt.Errorf("parse session created_at: %w", err)

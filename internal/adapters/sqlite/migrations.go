@@ -156,6 +156,13 @@ CREATE INDEX IF NOT EXISTS idx_qa_comments_item ON qa_comments(qa_item_id, creat
 CREATE INDEX IF NOT EXISTS idx_qa_upvotes_item ON qa_upvotes(qa_item_id, created_at);
 `,
 	},
+	{
+		version: 2,
+		name:    "add_session_venue_theme",
+		sql: `
+ALTER TABLE sessions ADD COLUMN venue_theme TEXT NOT NULL DEFAULT 'hd2d_hall';
+`,
+	},
 }
 
 // Migrate applies all pending versioned schema migrations idempotently.

@@ -32,9 +32,9 @@ describe("report-infographic", () => {
   it("extracts schema stats and all 9 SQLite tables from the real repository", () => {
     const schema = extractSchemaStats(rootDir);
     assert.equal(schema.version, "1.0.0");
-    assert.equal(schema.enumCount, 14);
+    assert.equal(schema.enumCount, 15);
     assert.equal(schema.objectCount, 20);
-    assert.equal(schema.totalDefs, 34);
+    assert.equal(schema.totalDefs, 35);
 
     const sqlite = extractSqliteTables(rootDir);
     assert.equal(sqlite.count, 9);

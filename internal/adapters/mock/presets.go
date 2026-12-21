@@ -14,6 +14,7 @@ type Preset struct {
 	Title         string                 `json:"title"`
 	Topic         string                 `json:"topic"`
 	Description   string                 `json:"description"`
+	VenueTheme    domain.VenueTheme      `json:"venue_theme"`
 	TensionAxes   []string               `json:"tension_axes"`
 	CoreQuestions []string               `json:"core_questions"`
 	Participants  []domain.Participant   `json:"participants"`
@@ -29,6 +30,7 @@ func Presets() []Preset {
 			Title:       "1인 AI 스타트업 vs 기존 SaaS",
 			Topic:       "1인 AI 스타트업은 기존 SaaS의 해자를 무너뜨릴 수 있는가?",
 			Description: "초저비용 에이전트 자동화가 가져온 제품 개발 속도 혁명과, 엔터프라이즈 SaaS가 구축한 데이터·유통·신뢰 해자의 정면 충돌을 다룹니다.",
+			VenueTheme:  domain.VenueHD2DHall,
 			TensionAxes: []string{
 				"개발·운영 속도 vs 엔터프라이즈 신뢰·컴플라이언스",
 				"단일 워크플로우 대체 vs 복합 시스템 통합 해자",
@@ -153,6 +155,7 @@ func Presets() []Preset {
 			Title:       "오픈소스 AI vs 프론티어 독점 모델",
 			Topic:       "오픈소스 AI는 프론티어 독점 모델을 대체할 수 있는가?",
 			Description: "가중치 공개·로컬 배포·커스터마이징의 확산이 천문학적 자본이 투입된 프론티어 독점 연구소의 우위를 따라잡을 수 있는지 따집니다.",
+			VenueTheme:  domain.VenueCyberNeon,
 			TensionAxes: []string{
 				"투명성·주권·커스터마이징 vs 최상위 추론 성능·안전성 통제",
 				"분산 생태계의 빠른 증류 vs 대규모 컴퓨트 집중 투자",
@@ -277,6 +280,7 @@ func Presets() []Preset {
 			Title:       "AI 코딩 에이전트 시대의 엔지니어링",
 			Topic:       "AI 코딩 에이전트 시대, 소프트웨어 엔지니어의 핵심 경쟁력은?",
 			Description: "코드 작성 비용이 급락하는 환경에서 엔지니어의 가치가 구현 속도에서 문제 정의, 아키텍처 경계, 검증, 운영 책임으로 어떻게 이동하는지 논의합니다.",
+			VenueTheme:  domain.VenueTwilightStudio,
 			TensionAxes: []string{
 				"구현 속도·생산성 vs 시스템 안정성·유지보수 부채",
 				"에이전트 오케스트레이션 역량 vs 저수준 CS 기초 체력",

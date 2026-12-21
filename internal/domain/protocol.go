@@ -59,6 +59,30 @@ func (t McpToolName) Validate() error {
 	}
 }
 
+// VenueTheme selects the pure-code HD-2D / Hi-Bit forum stage venue (DATA-001).
+type VenueTheme string
+
+const (
+	VenueHD2DHall       VenueTheme = "hd2d_hall"
+	VenueTwilightStudio VenueTheme = "twilight_studio"
+	VenueCyberNeon      VenueTheme = "cyber_neon"
+)
+
+// DefaultVenueTheme returns the default forum venue theme.
+func DefaultVenueTheme() VenueTheme {
+	return VenueHD2DHall
+}
+
+// Validate checks that v is a supported VenueTheme (empty string is allowed as default).
+func (v VenueTheme) Validate() error {
+	switch v {
+	case "", VenueHD2DHall, VenueTwilightStudio, VenueCyberNeon:
+		return nil
+	default:
+		return errors.New("unsupported venue_theme: " + string(v))
+	}
+}
+
 // ForumSession is the root persisted record for a single forum session (DATA-001).
 type ForumSession struct {
 	ID                string            `json:"id"`
@@ -68,6 +92,7 @@ type ForumSession struct {
 	CurrentPhaseIndex int               `json:"current_phase_index"`
 	CurrentStage      Stage             `json:"current_stage"`
 	ControlMode       ControlMode       `json:"control_mode"`
+	VenueTheme        VenueTheme        `json:"venue_theme,omitempty"`
 	Status            SessionStatus     `json:"status"`
 	Participants      []Participant     `json:"participants"`
 	Frame             *DiscussionFrame  `json:"frame,omitempty"`
@@ -100,6 +125,9 @@ func (s ForumSession) Validate() error {
 	case ModeAuto, ModeManualIntervention:
 	default:
 		return errors.New("unsupported control_mode: " + string(s.ControlMode))
+	}
+	if err := s.VenueTheme.Validate(); err != nil {
+		return err
 	}
 	if err := s.Status.Validate(); err != nil {
 		return err

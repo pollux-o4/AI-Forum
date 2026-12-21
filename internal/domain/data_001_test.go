@@ -48,6 +48,7 @@ func TestData001SchemaFileAndCoreDefs(t *testing.T) {
 		"ContributionKind",
 		"QaItemStatus",
 		"McpToolName",
+		"VenueTheme",
 		// Objects
 		"PhaseSpec",
 		"ForumBlueprint",
@@ -274,6 +275,7 @@ func TestData001CoreModelRoundTrip(t *testing.T) {
 		CurrentPhaseIndex: 0,
 		CurrentStage:      domain.StageKeynote,
 		ControlMode:       domain.ModeAuto,
+		VenueTheme:        domain.VenueCyberNeon,
 		Status:            domain.StatusRunning,
 		Participants:      participants,
 		Frame:             &frame,
@@ -281,8 +283,12 @@ func TestData001CoreModelRoundTrip(t *testing.T) {
 		CreatedAt:         now,
 		UpdatedAt:         now,
 	}
-	if err := roundTrip(t, "ForumSession", session).Validate(); err != nil {
+	roundSession := roundTrip(t, "ForumSession", session)
+	if err := roundSession.Validate(); err != nil {
 		t.Fatalf("ForumSession invalid after round-trip: %v", err)
+	}
+	if roundSession.VenueTheme != domain.VenueCyberNeon {
+		t.Fatalf("expected venue_theme %q after round-trip, got %q", domain.VenueCyberNeon, roundSession.VenueTheme)
 	}
 
 	bridge := domain.McpAgentBridge{
@@ -371,6 +377,12 @@ func TestData001ValidationRejections(t *testing.T) {
 		bad.Status = "invalid"
 		if err := bad.Validate(); err == nil {
 			t.Error("expected invalid status rejection")
+		}
+
+		bad = baseSession
+		bad.VenueTheme = "unknown_venue"
+		if err := bad.Validate(); err == nil {
+			t.Error("expected invalid venue_theme rejection")
 		}
 
 		bad = baseSession

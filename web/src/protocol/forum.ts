@@ -77,6 +77,8 @@ export const MCP_TOOL_NAMES = [
   "answer_qa_item",
 ] as const;
 
+export const VENUE_THEMES = ["hd2d_hall", "twilight_studio", "cyber_neon"] as const;
+
 export type ForumStage = (typeof FORUM_STAGES)[number];
 export type ExecutionMode = (typeof EXECUTION_MODES)[number];
 export type ArtifactKey = (typeof ARTIFACT_KEYS)[number];
@@ -90,6 +92,44 @@ export type QuestionKind = (typeof QUESTION_KINDS)[number];
 export type ContributionKind = (typeof CONTRIBUTION_KINDS)[number];
 export type QaItemStatus = (typeof QA_ITEM_STATUSES)[number];
 export type McpToolName = (typeof MCP_TOOL_NAMES)[number];
+export type VenueTheme = (typeof VENUE_THEMES)[number];
+
+interface VenueDescriptor {
+  id: VenueTheme;
+  name: string;
+  subtitle: string;
+  badge: string;
+  accent: string;
+  tags: readonly string[];
+}
+
+export const VENUE_CATALOG: readonly VenueDescriptor[] = [
+  {
+    id: "hd2d_hall",
+    name: "HD-2D 클래식 대강당",
+    subtitle: "프로시니엄 아치, 촛불 벽등, 참나무 마루 위 따뜻한 골든 갓레이의 정통 의정 무대",
+    badge: "Classic",
+    accent: "#f59e0b",
+    tags: ["벨벳 커튼", "골든 갓레이", "황동 전광판"],
+  },
+  {
+    id: "twilight_studio",
+    name: "2.5D 노을 스튜디오",
+    subtitle: "파노라마 노을 바다와 등대·유람선이 보이는 밝고 생동감 넘치는 라이브 토크 스튜디오",
+    badge: "Studio",
+    accent: "#22d3ee",
+    tags: ["노을 해안", "아쿠아 LED", "몬스테라"],
+  },
+  {
+    id: "cyber_neon",
+    name: "시네마틱 네온 포럼",
+    subtitle:
+      "비 내리는 메가시티 스카이라인, 젖은 흑요석 반사 바닥, 반박 아크가 교차하는 심야 토론장",
+    badge: "Cyber",
+    accent: "#ff2e93",
+    tags: ["네온 빗줄기", "홀로 프리즘", "전기 반박 아크"],
+  },
+] as const;
 
 interface StageBlueprintItem {
   stage: ForumStage;
@@ -304,6 +344,7 @@ export interface ForumSession {
   current_phase_index: number;
   current_stage: ForumStage;
   control_mode: ControlMode;
+  venue_theme?: VenueTheme;
   status: SessionStatus;
   participants: Participant[];
   frame?: DiscussionFrame;
@@ -511,6 +552,7 @@ export interface ForumPreset {
   title: string;
   topic: string;
   description: string;
+  venue_theme?: VenueTheme;
   tension_axes: string[];
   core_questions: string[];
   participants: Participant[];
