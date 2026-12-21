@@ -5,6 +5,8 @@ import {
   ARTIFACT_KEYS,
   type ArtifactKey,
   type AudienceContribution,
+  CHARACTER_ACTION_STATES,
+  type CharacterActionState,
   CONTRIBUTION_KINDS,
   CONTROL_MODES,
   type ContributionKind,
@@ -15,6 +17,7 @@ import {
   type ExecutionMode,
   FORUM_STAGES,
   type ForumBlueprint,
+  type ForumPreset,
   type ForumProceedings,
   type ForumSession,
   type ForumStage,
@@ -29,13 +32,17 @@ import {
   MCP_TOOL_NAMES,
   type McpAgentBridge,
   type McpToolName,
+  mergeQaItemsLocal,
   PARTICIPANT_ROLES,
   type Participant,
   type ParticipantRole,
+  type PerfQualityTier,
+  type PerfTelemetry,
   type Perspective,
   type PhaseSpec,
   PROTOCOL_SCHEMA_VERSION,
   type PresentationArtifact,
+  prioritizeQaBoard,
   QA_ITEM_STATUSES,
   type QaBoardItem,
   type QaItemStatus,
@@ -47,12 +54,16 @@ import {
   type SessionStatus,
   SPEECH_ACTS,
   type SpeechAct,
+  type StageCharacterSelection,
   type StageChoreography,
   type StageEvent,
   validateAdvance,
   validateIssueSummary,
   validateLineupDiversity,
   validateQaItem,
+  WS_MESSAGE_TYPES,
+  type WsMessage,
+  type WsMessageType,
 } from "./forum";
 
 interface JsonSchemaDef {
@@ -445,5 +456,73 @@ describe("data_001, forum_001 & forum_003 validators", () => {
     expect(validateQaItem({ ...qaItem, upvotes: -1 })).toMatch(/non-negative/i);
     expect(validateIssueSummary({ ...issueSummary, evidence: [] })).toMatch(/evidence/i);
     expect(validateIssueSummary({ ...issueSummary, issues: [] })).toMatch(/issue/i);
+  });
+
+  it("exposes frontend sync, stage action, perf telemetry, and QA helpers", () => {
+    const { participants, snapshot, qaItem } = buildFixture();
+    const frame = snapshot.frame;
+    if (!frame) throw new Error("expected snapshot.frame");
+    const msgType: WsMessageType = WS_MESSAGE_TYPES[0];
+    const wsMsg: WsMessage<QaBoardItem> = {
+      type: msgType,
+      session_id: "sess-1",
+      schema_version: PROTOCOL_SCHEMA_VERSION,
+      payload: qaItem,
+      timestamp: "2026-12-21T09:00:00Z",
+    };
+    expect(wsMsg.type).toBe("snapshot");
+
+    const preset: ForumPreset = {
+      id: "preset-1",
+      title: "Demo",
+      topic: "Demo Topic",
+      description: "Desc",
+      tension_axes: ["A vs B"],
+      core_questions: ["Q1"],
+      participants,
+      default_frame: frame,
+      seed_qa_items: [qaItem],
+    };
+    expect(preset.seed_qa_items).toHaveLength(1);
+
+    const action: CharacterActionState = CHARACTER_ACTION_STATES[0];
+    const tier: PerfQualityTier = "full";
+    const perf: PerfTelemetry = {
+      fps: 120,
+      p50Ms: 6.5,
+      p95Ms: 8.1,
+      droppedFrames: 0,
+      qualityTier: tier,
+    };
+    const selection: StageCharacterSelection = {
+      participant: participants[0],
+      x: 100,
+      y: 120,
+      actionState: action,
+    };
+    expect(perf.qualityTier).toBe("full");
+    expect(selection.actionState).toBe("speaking");
+
+    const other: QaBoardItem = {
+      ...qaItem,
+      id: "qa-2",
+      upvotes: qaItem.upvotes + 10,
+      contributions: [
+        ...(qaItem.contributions ?? []),
+        {
+          id: "c-extra",
+          author_id: "aud-9",
+          kind: "heuristic",
+          body: "Extra heuristic",
+        },
+      ],
+    };
+    const ranked = prioritizeQaBoard([qaItem, other]);
+    expect(ranked[0].id).toBe("qa-2");
+
+    const merged = mergeQaItemsLocal(qaItem, other);
+    expect(merged.upvotes).toBe(qaItem.upvotes + other.upvotes);
+    expect(merged.merged_from).toContain("qa-2");
+    expect(merged.contributions?.some((c) => c.id === "c-extra")).toBe(true);
   });
 });

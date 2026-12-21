@@ -486,3 +486,103 @@ export function validateIssueSummary(summary: IssueSummary): string | null {
 
   return null;
 }
+
+export const WS_MESSAGE_TYPES = [
+  "snapshot",
+  "stage_event",
+  "session_update",
+  "qa_update",
+  "proceedings",
+  "error",
+] as const;
+export type WsMessageType = (typeof WS_MESSAGE_TYPES)[number];
+
+export interface WsMessage<T = unknown> {
+  type: WsMessageType;
+  session_id: string;
+  schema_version: string;
+  seq?: number;
+  payload: T;
+  timestamp: string;
+}
+
+export interface ForumPreset {
+  id: string;
+  title: string;
+  topic: string;
+  description: string;
+  tension_axes: string[];
+  core_questions: string[];
+  participants: Participant[];
+  default_frame: DiscussionFrame;
+  seed_qa_items: QaBoardItem[];
+}
+
+export const CHARACTER_ACTION_STATES = [
+  "speaking",
+  "listening",
+  "noting",
+  "raising_hand",
+  "applauding",
+  "thinking",
+  "rebuttal_ready",
+] as const;
+export type CharacterActionState = (typeof CHARACTER_ACTION_STATES)[number];
+
+export type PerfQualityTier = "full" | "reduced" | "minimal";
+
+export interface PerfTelemetry {
+  fps: number;
+  p50Ms: number;
+  p95Ms: number;
+  droppedFrames: number;
+  qualityTier: PerfQualityTier;
+}
+
+export interface StageCharacterSelection {
+  participant: Participant;
+  x: number;
+  y: number;
+  innerThought?: string;
+  actionState: CharacterActionState;
+}
+
+/**
+ * Returns a sorted copy ordered by upvotes desc, then contribution richness desc, then ID asc.
+ */
+export function prioritizeQaBoard(items: readonly QaBoardItem[]): QaBoardItem[] {
+  return [...items].sort((a, b) => {
+    if (a.upvotes !== b.upvotes) {
+      return b.upvotes - a.upvotes;
+    }
+    const aLen = a.contributions?.length ?? 0;
+    const bLen = b.contributions?.length ?? 0;
+    if (aLen !== bLen) {
+      return bLen - aLen;
+    }
+    return a.id.localeCompare(b.id);
+  });
+}
+
+/**
+ * Merges a duplicate Q&A item into a representative item without losing contributions or upvotes.
+ */
+export function mergeQaItemsLocal(target: QaBoardItem, source: QaBoardItem): QaBoardItem {
+  const seen = new Set((target.contributions ?? []).map((c) => c.id));
+  const mergedContributions: AudienceContribution[] = [...(target.contributions ?? [])];
+  for (const contribution of source.contributions ?? []) {
+    if (!seen.has(contribution.id)) {
+      mergedContributions.push(contribution);
+      seen.add(contribution.id);
+    }
+  }
+  const mergedFrom = [...new Set([...(target.merged_from ?? []), source.id])];
+  const upvotes = Math.max(0, target.upvotes + source.upvotes);
+  return {
+    ...target,
+    contributions: mergedContributions,
+    upvotes,
+    merged_from: mergedFrom,
+    priority_score: upvotes + mergedContributions.length * 0.5,
+  };
+}
