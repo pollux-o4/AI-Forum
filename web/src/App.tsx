@@ -593,10 +593,19 @@ export function App() {
 
   const proceedings = snapshot?.proceedings ?? snapshot?.session.proceedings ?? null;
   const blueprint = snapshot?.session.blueprint ?? FALLBACK_BLUEPRINT;
-  const issues = useMemo(
-    () => (snapshot?.issue_summaries ?? []).flatMap((summary) => summary.issues ?? []),
-    [snapshot?.issue_summaries],
-  );
+  const issues = useMemo(() => {
+    const seen = new Set<string>();
+    const unique: { id: string; title: string; description?: string; raised_by: string }[] = [];
+    for (const summary of snapshot?.issue_summaries ?? []) {
+      for (const issue of summary.issues ?? []) {
+        const key = issue.title.trim().toLowerCase();
+        if (!key || seen.has(key)) continue;
+        seen.add(key);
+        unique.push(issue);
+      }
+    }
+    return unique;
+  }, [snapshot?.issue_summaries]);
 
   const qaPane = (
     <QaBoard

@@ -166,8 +166,9 @@ export function mountPixelStage(container: HTMLElement, options?: StageOptions):
     }
 
     // Ambient warm amber spotlight cones
-    const podiumX = Math.round(w * 0.25);
-    const panelX = Math.round(w * 0.68);
+    const isNarrow = w < 520;
+    const podiumX = Math.round(w * (isNarrow ? 0.16 : 0.22));
+    const panelX = Math.round(w * (isNarrow ? 0.69 : 0.7));
     bgGraphics
       .poly([
         podiumX - 24,
@@ -199,7 +200,7 @@ export function mountPixelStage(container: HTMLElement, options?: StageOptions):
     bgGraphics.rect(podiumX - 20, podiumTopY + 8, 40, 22).fill("#1e293b");
 
     // Panel roundtable (right-center)
-    const tableW = Math.min(280, Math.round(w * 0.36));
+    const tableW = isNarrow ? Math.round(w * 0.48) : Math.min(300, Math.round(w * 0.38));
     const tableX = Math.round(panelX - tableW / 2);
     const tableY = Math.round(stageTop + (stageBottom - stageTop) * 0.42);
     bgGraphics.rect(tableX, tableY, tableW, 24).fill("#1e293b");
@@ -219,10 +220,10 @@ export function mountPixelStage(container: HTMLElement, options?: StageOptions):
     }
 
     // Jumbotron frame (top center)
-    const jumboW = Math.min(440, Math.round(w * 0.66));
-    const jumboH = 68;
+    const jumboW = isNarrow ? w - 24 : Math.min(480, Math.round(w * 0.72));
+    const jumboH = 72;
     const jumboX = Math.round((w - jumboW) / 2);
-    const jumboY = 16;
+    const jumboY = 12;
     jumbotronBg.clear();
     jumbotronBg.rect(jumboX - 3, jumboY - 3, jumboW + 6, jumboH + 6).fill("#f59e0b");
     jumbotronBg.rect(jumboX, jumboY, jumboW, jumboH).fill("#0f172a");
@@ -231,11 +232,12 @@ export function mountPixelStage(container: HTMLElement, options?: StageOptions):
     jumbotronStageText.x = jumboX + 12;
     jumbotronStageText.y = jumboY + 9;
     jumbotronTopicText.x = jumboX + 12;
-    jumbotronTopicText.y = jumboY + 30;
+    jumbotronTopicText.y = jumboY + 32;
+    jumbotronTopicText.style.wordWrap = false;
     jumbotronTopicText.style.wordWrapWidth = jumboW - 24;
 
     const barX = jumboX + 12;
-    const barY = jumboY + jumboH - 12;
+    const barY = jumboY + jumboH - 13;
     const barW = jumboW - 24;
     jumbotronBg.rect(barX, barY, barW, 6).fill("#1e293b");
     heatBarFill.x = barX;
@@ -259,7 +261,9 @@ export function mountPixelStage(container: HTMLElement, options?: StageOptions):
       currentSnapshot?.frame?.tension_axes?.[0] ||
       currentSnapshot?.session.topic ||
       "AI 포럼 스테이지 준비 중";
-    jumbotronTopicText.text = snippet.length > 52 ? `${snippet.slice(0, 51)}…` : snippet;
+    const maxChars = Math.max(18, Math.floor(app.screen.width < 520 ? 22 : 42));
+    jumbotronTopicText.text =
+      snippet.length > maxChars ? `${snippet.slice(0, maxChars - 1)}…` : snippet;
   };
 
   const rebuildAudience = (width: number, height: number) => {
@@ -303,10 +307,11 @@ export function mountPixelStage(container: HTMLElement, options?: StageOptions):
     const h = Math.max(240, Math.round(height));
     const stageTop = Math.round(h * 0.46);
     const stageBottom = Math.round(h * 0.74);
-    const podiumX = Math.round(w * 0.25);
-    const panelX = Math.round(w * 0.68);
+    const podiumX = Math.round(w * (w < 520 ? 0.16 : 0.22));
+    const panelX = Math.round(w * (w < 520 ? 0.69 : 0.7));
     const standY = Math.round(stageTop + (stageBottom - stageTop) * 0.34);
-    const tableW = Math.min(280, Math.round(w * 0.36));
+    const tableW = w < 520 ? Math.round(w * 0.48) : Math.min(300, Math.round(w * 0.38));
+    const shortName = (raw: string) => raw.split(/\s*\(/)[0].trim() || raw;
 
     const states = deriveCharacterStates(currentSnapshot, bookmarkEvent ?? activeEvent);
     const nonAudience = participants.filter((p) => p.role !== "audience");
@@ -321,8 +326,8 @@ export function mountPixelStage(container: HTMLElement, options?: StageOptions):
         x = podiumX;
         y = standY;
       } else if (participant.role === "moderator") {
-        x = Math.round(w * 0.45);
-        y = standY + 8;
+        x = Math.round(w * (w < 520 ? 0.34 : 0.42));
+        y = standY + (w < 520 ? 12 : 8);
       } else {
         const idx = panelMembers.indexOf(participant);
         const total = Math.max(1, panelMembers.length);
@@ -341,16 +346,16 @@ export function mountPixelStage(container: HTMLElement, options?: StageOptions):
 
         const sprite = new Graphics();
         const label = new Text({
-          text: participant.name,
+          text: shortName(participant.name),
           style: {
             fontFamily: "monospace",
-            fontSize: 10,
+            fontSize: w < 520 ? 9 : 11,
             fill: "#f8fafc",
             stroke: { color: "#0a0f1e", width: 2 },
           },
         });
         label.anchor.set(0.5, 0);
-        label.y = 24;
+        label.y = w < 520 ? 22 : 24;
 
         nodeContainer.addChild(sprite, label);
         nodeContainer.on("pointerdown", () => {
@@ -390,8 +395,16 @@ export function mountPixelStage(container: HTMLElement, options?: StageOptions):
       node.actionState = actionState;
       node.container.x = x;
       node.container.y = y;
-      node.label.text = participant.name;
-      spriteProvider.drawCharacter(node.sprite, participant.role, actionState, elapsedSec, 3);
+      node.label.text = shortName(participant.name);
+      node.label.style.fontSize = w < 520 ? 9 : 11;
+      node.label.y = w < 520 ? 22 : 24;
+      spriteProvider.drawCharacter(
+        node.sprite,
+        participant.role,
+        actionState,
+        elapsedSec,
+        w < 520 ? 2.5 : 3,
+      );
     });
   };
 

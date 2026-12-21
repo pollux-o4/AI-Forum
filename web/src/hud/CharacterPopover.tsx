@@ -67,21 +67,21 @@ export function CharacterPopover({
           </div>
 
           <div className="mt-3 space-y-2 rounded-xl border border-slate-800 bg-slate-900/70 p-2.5 text-xs">
-            <div className="flex justify-between gap-2">
-              <span className="text-slate-400">영역</span>
-              <span className="font-medium text-slate-200">
+            <div className="flex justify-between gap-3">
+              <span className="shrink-0 whitespace-nowrap text-slate-400">영역</span>
+              <span className="text-right font-medium text-slate-200">
                 {selection.participant.perspective.domain}
               </span>
             </div>
-            <div className="flex justify-between gap-2">
-              <span className="text-slate-400">시각</span>
+            <div className="flex justify-between gap-3">
+              <span className="shrink-0 whitespace-nowrap text-slate-400">시각</span>
               <span className="text-right font-medium text-slate-200">
                 {selection.participant.perspective.lens}
               </span>
             </div>
             {selection.participant.perspective.stance ? (
-              <div className="flex justify-between gap-2">
-                <span className="text-slate-400">입장</span>
+              <div className="flex justify-between gap-3">
+                <span className="shrink-0 whitespace-nowrap text-slate-400">입장</span>
                 <span className="text-right text-slate-300">
                   {selection.participant.perspective.stance}
                 </span>

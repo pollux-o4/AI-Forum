@@ -127,7 +127,7 @@ export function createForumClient(options: ForumClientOptions = {}) {
     },
 
     getSnapshot(sessionId: string): Promise<SessionSnapshot> {
-      return requestJson<SessionSnapshot>(`/api/sessions/${encodeId(sessionId)}`);
+      return requestJson<SessionSnapshot>(`/api/sessions/${encodeId(sessionId)}/snapshot`);
     },
 
     startSession(sessionId: string): Promise<SessionSnapshot> {
@@ -143,7 +143,7 @@ export function createForumClient(options: ForumClientOptions = {}) {
     },
 
     setControlMode(sessionId: string, controlMode: ControlMode): Promise<SessionSnapshot> {
-      return requestJson<SessionSnapshot>(`/api/sessions/${encodeId(sessionId)}/control-mode`, {
+      return requestJson<SessionSnapshot>(`/api/sessions/${encodeId(sessionId)}/mode`, {
         method: "POST",
         body: JSON.stringify({ control_mode: controlMode }),
       });
@@ -153,7 +153,7 @@ export function createForumClient(options: ForumClientOptions = {}) {
       sessionId: string,
       intervention: SendInterventionRequest,
     ): Promise<SessionSnapshot> {
-      return requestJson<SessionSnapshot>(`/api/sessions/${encodeId(sessionId)}/interventions`, {
+      return requestJson<SessionSnapshot>(`/api/sessions/${encodeId(sessionId)}/intervene`, {
         method: "POST",
         body: JSON.stringify(intervention),
       });
@@ -224,7 +224,7 @@ export function createForumClient(options: ForumClientOptions = {}) {
     },
 
     getProceedingsMarkdown(sessionId: string): Promise<string> {
-      return requestText(`/api/sessions/${encodeId(sessionId)}/proceedings.md`);
+      return requestText(`/api/sessions/${encodeId(sessionId)}/proceedings?format=markdown`);
     },
 
     createSpinOff(sessionId: string, topic?: string): Promise<SessionSnapshot> {

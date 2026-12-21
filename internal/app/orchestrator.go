@@ -1159,7 +1159,14 @@ func (o *Orchestrator) AddQaContribution(ctx context.Context, sessionID, qaItemI
 	if err := o.store.AddQaContribution(ctx, sessionID, qaItemID, contrib); err != nil {
 		return err
 	}
-	o.publish(sessionID, domain.WsQaUpdate, 0, map[string]any{"qa_item_id": qaItemID, "contribution": contrib})
+	if snap, err := o.store.LoadSessionSnapshot(ctx, sessionID); err == nil {
+		for _, item := range snap.QaItems {
+			if item.ID == qaItemID {
+				o.publish(sessionID, domain.WsQaUpdate, 0, item)
+				return nil
+			}
+		}
+	}
 	return nil
 }
 
@@ -1180,7 +1187,14 @@ func (o *Orchestrator) UpvoteQaItem(ctx context.Context, sessionID, qaItemID, vo
 	if err != nil {
 		return 0, err
 	}
-	o.publish(sessionID, domain.WsQaUpdate, 0, map[string]any{"qa_item_id": qaItemID, "upvotes": total})
+	if snap, err := o.store.LoadSessionSnapshot(ctx, sessionID); err == nil {
+		for _, item := range snap.QaItems {
+			if item.ID == qaItemID {
+				o.publish(sessionID, domain.WsQaUpdate, 0, item)
+				return total, nil
+			}
+		}
+	}
 	return total, nil
 }
 

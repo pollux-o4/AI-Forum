@@ -194,6 +194,12 @@ describe("applyWsMessage", () => {
 
     const replaced = applyWsMessage(withSecond, makeWsMessage("qa_update", [qa2]));
     expect(replaced?.qa_items).toEqual([qa2]);
+
+    const ignoredMalformed = applyWsMessage(
+      replaced,
+      makeWsMessage("qa_update", { qa_item_id: "qa-2", upvotes: 9 }),
+    );
+    expect(ignoredMalformed?.qa_items).toEqual([qa2]);
   });
 
   it("stores proceedings on both snapshot and session", () => {
@@ -310,7 +316,7 @@ describe("forumClient", () => {
 
     await client.setControlMode("sess-1", "manual_intervention");
     expect(fetchMock).toHaveBeenLastCalledWith(
-      "http://localhost:8080/api/sessions/sess-1/control-mode",
+      "http://localhost:8080/api/sessions/sess-1/mode",
       expect.objectContaining({
         method: "POST",
         body: JSON.stringify({ control_mode: "manual_intervention" }),

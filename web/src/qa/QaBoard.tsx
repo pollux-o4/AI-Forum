@@ -169,7 +169,7 @@ export function QaBoard({
             5종 기여 덧붙이기 + Upvote 실시간 우선순위 정렬
           </p>
         </div>
-        <span className="rounded-full border border-slate-700 bg-slate-800 px-2 py-0.5 text-[11px] font-medium text-slate-300">
+        <span className="shrink-0 whitespace-nowrap rounded-full border border-slate-700 bg-slate-800 px-2 py-0.5 text-[11px] font-medium text-slate-300">
           {openItems.length}건 대기 / 총 {items.length}건
         </span>
       </header>

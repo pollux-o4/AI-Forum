@@ -28,6 +28,9 @@ function mergeStageEvents(existing: readonly StageEvent[], incoming: StageEvent)
 }
 
 function upsertQaItem(existing: readonly QaBoardItem[], incoming: QaBoardItem): QaBoardItem[] {
+  if (!incoming || typeof incoming.id !== "string" || incoming.id.trim() === "") {
+    return [...existing];
+  }
   const index = existing.findIndex((item) => item.id === incoming.id);
   if (index === -1) {
     return [...existing, incoming];
