@@ -1,6 +1,8 @@
 package domain
 
-// Stage represents one of the four ordered phases of an AI-Forum session (FORUM-001).
+import "errors"
+
+// Stage identifies the role of a phase inside a ForumBlueprint (FORUM-001, FORUM-003).
 type Stage string
 
 const (
@@ -8,6 +10,27 @@ const (
 	StagePresentation Stage = "presentation"
 	StagePanel        Stage = "panel"
 	StageQA           Stage = "qa"
+)
+
+// ExecutionMode governs how AI participants generate outputs within a phase (ADR-0009).
+type ExecutionMode string
+
+const (
+	ExecSequential       ExecutionMode = "sequential"
+	ExecBlindParallel    ExecutionMode = "blind_parallel"
+	ExecInteractiveBoard ExecutionMode = "interactive_debate"
+	ExecBoardPrioritized ExecutionMode = "board_prioritized"
+)
+
+// ArtifactKey names a structured output required before leaving a phase (FORUM-001).
+type ArtifactKey string
+
+const (
+	ArtifactDiscussionFrame      ArtifactKey = "discussion_frame"
+	ArtifactPresentationEvidence ArtifactKey = "presentation_evidence"
+	ArtifactDebatePositions      ArtifactKey = "debate_positions"
+	ArtifactQAAnswers            ArtifactKey = "qa_answers"
+	ArtifactProceedings          ArtifactKey = "proceedings"
 )
 
 // ControlMode represents whether the user intervenes directly or delegates to Auto Mode (FORUM-001).
@@ -18,21 +41,281 @@ const (
 	ModeManualIntervention ControlMode = "manual_intervention"
 )
 
-// OrderedStages returns the canonical four-stage progression of a forum session.
-func OrderedStages() []Stage {
-	return []Stage{StageKeynote, StagePresentation, StagePanel, StageQA}
+// SpeechAct tags the semantic intent of an utterance for choreography and analysis (TWIN-001).
+type SpeechAct string
+
+const (
+	ActFrame      SpeechAct = "frame"
+	ActPresent    SpeechAct = "present"
+	ActClaim      SpeechAct = "claim"
+	ActRebuttal   SpeechAct = "rebuttal"
+	ActEvidence   SpeechAct = "evidence"
+	ActQuestion   SpeechAct = "question"
+	ActSynthesis  SpeechAct = "synthesis"
+	ActConcession SpeechAct = "concession"
+	ActAnswer     SpeechAct = "answer"
+)
+
+// InterventionKind enumerates user actions that steer or reshape a live forum (FORUM-003).
+type InterventionKind string
+
+const (
+	InterventionPause          InterventionKind = "pause"
+	InterventionResume         InterventionKind = "resume"
+	InterventionSelectSpeaker  InterventionKind = "select_speaker"
+	InterventionInjectIssue    InterventionKind = "inject_issue"
+	InterventionSummonGuest    InterventionKind = "summon_guest"
+	InterventionDirectRebuttal InterventionKind = "direct_rebuttal"
+	InterventionAdjustTone     InterventionKind = "adjust_tone"
+	InterventionInsertPhase    InterventionKind = "insert_phase"
+	InterventionAdvancePhase   InterventionKind = "advance_phase"
+	InterventionUserSpeech     InterventionKind = "user_speech"
+)
+
+// PhaseSpec defines one step in an extensible ForumBlueprint (ADR-0009).
+type PhaseSpec struct {
+	ID               string        `json:"id"`
+	Stage            Stage         `json:"stage"`
+	Title            string        `json:"title"`
+	Purpose          string        `json:"purpose"`
+	ExecutionMode    ExecutionMode `json:"execution_mode"`
+	RequiredArtifact ArtifactKey   `json:"required_artifact"`
+	AllowDynamicNext bool          `json:"allow_dynamic_next"`
 }
 
-// CanTransition reports whether advancing from `from` to `to` follows the forum progression.
-func CanTransition(from, to Stage) bool {
-	switch from {
-	case StageKeynote:
-		return to == StagePresentation
-	case StagePresentation:
-		return to == StagePanel
-	case StagePanel:
-		return to == StageQA
+// ForumBlueprint defines the ordered phase pipeline of a forum session.
+// Standard 4-stage forum is the default preset; users can extend or insert phases dynamically.
+type ForumBlueprint struct {
+	ID     string      `json:"id"`
+	Name   string      `json:"name"`
+	Phases []PhaseSpec `json:"phases"`
+}
+
+// FrameAuthor identifies who established the opening discussion frame (FORUM-001).
+type FrameAuthor string
+
+const (
+	FrameByUser           FrameAuthor = "user"
+	FrameByModeratorAI    FrameAuthor = "moderator_ai"
+	FrameByKeynoteSpeaker FrameAuthor = "keynote_speaker"
+)
+
+// DiscussionFrame is the mandatory output of the opening keynote (FORUM-001).
+// Either a human user or the moderator AI (or keynote speaker) establishes the big picture.
+type DiscussionFrame struct {
+	FramedBy      FrameAuthor `json:"framed_by"`
+	CoreQuestions []string    `json:"core_questions"`
+	ScopeAndRules []string    `json:"scope_and_rules"`
+	Subtopics     []string    `json:"subtopics"`
+	TensionAxes   []string    `json:"tension_axes"`
+}
+
+// Validate checks that the opening frame declares a valid author and at least one core question.
+func (f DiscussionFrame) Validate() error {
+	switch f.FramedBy {
+	case FrameByUser, FrameByModeratorAI, FrameByKeynoteSpeaker:
 	default:
-		return false
+		return errors.New("discussion frame must be authored by user, moderator_ai, or keynote_speaker")
 	}
+	if len(f.CoreQuestions) == 0 {
+		return errors.New("discussion frame requires at least one core question")
+	}
+	return nil
+}
+
+// Evidence captures concrete data or reasoning surfaced during presentations or debate.
+type Evidence struct {
+	ID        string `json:"id"`
+	Summary   string `json:"summary"`
+	SourceRef string `json:"source_ref,omitempty"`
+}
+
+// Issue represents a core contention point carried forward into panel debate and Q&A.
+type Issue struct {
+	ID          string `json:"id"`
+	Title       string `json:"title"`
+	Description string `json:"description"`
+	RaisedBy    string `json:"raised_by"`
+}
+
+// PresentationArtifact models the two distinct segments of an expert presentation (FORUM-001):
+// 1) Monologue (uninterrupted expert delivery on a specialized subtopic), and
+// 2) Core Evidence & Issues (structured foundation for panel debate).
+type PresentationArtifact struct {
+	SpeakerID string     `json:"speaker_id"`
+	Subtopic  string     `json:"subtopic"`
+	Monologue string     `json:"monologue"`
+	Evidence  []Evidence `json:"evidence"`
+	Issues    []Issue    `json:"issues"`
+}
+
+// Validate enforces that both the monologue segment and the core data/issue segment exist.
+func (p PresentationArtifact) Validate() error {
+	if p.SpeakerID == "" || p.Subtopic == "" {
+		return errors.New("presentation requires speaker_id and subtopic")
+	}
+	if p.Monologue == "" {
+		return errors.New("presentation requires monologue segment")
+	}
+	if len(p.Evidence) == 0 || len(p.Issues) == 0 {
+		return errors.New("presentation requires both core evidence and raised issues")
+	}
+	return nil
+}
+
+// ReusableTurnState preserves an expert AI's turn thread and compressed memory across phases (COST-001).
+type ReusableTurnState struct {
+	ParticipantID string   `json:"participant_id"`
+	TurnThreadID  string   `json:"turn_thread_id"`
+	TurnCount     int      `json:"turn_count"`
+	MemoryDigest  string   `json:"memory_digest"`
+	ActiveClaims  []string `json:"active_claims,omitempty"`
+}
+
+// Reuse advances the expert's reusable turn state without resetting its thread identity.
+func (s *ReusableTurnState) Reuse(digest string, newClaim string) {
+	s.TurnCount++
+	if digest != "" {
+		s.MemoryDigest = digest
+	}
+	if newClaim != "" {
+		s.ActiveClaims = append(s.ActiveClaims, newClaim)
+	}
+}
+
+// Intervention captures a live user command to steer the forum without breaking session state.
+type Intervention struct {
+	ID         string           `json:"id"`
+	Kind       InterventionKind `json:"kind"`
+	TargetID   string           `json:"target_id,omitempty"`
+	Content    string           `json:"content,omitempty"`
+	ToneOffset int              `json:"tone_offset,omitempty"`
+}
+
+// StageChoreography translates a semantic speech act into 2D digital twin cues (TWIN-001).
+type StageChoreography struct {
+	SpotlightID string            `json:"spotlight_id"`
+	FocusTarget string            `json:"focus_target,omitempty"`
+	HeatDelta   int               `json:"heat_delta"`
+	Reactions   map[string]string `json:"reactions,omitempty"`
+}
+
+// ForumProceedings is the structured knowledge artifact generated at the end of a session (FORUM-003).
+type ForumProceedings struct {
+	SessionID        string          `json:"session_id"`
+	Topic            string          `json:"topic"`
+	Frame            DiscussionFrame `json:"frame"`
+	KeyEvidence      []Evidence      `json:"key_evidence"`
+	Agreements       []string        `json:"agreements"`
+	OpenTradeoffs    []string        `json:"open_tradeoffs"`
+	SpinOffSeedTopic []string        `json:"spinoff_seed_topics"`
+}
+
+// DefaultStandardForumBlueprint returns the canonical 4-stage forum blueprint with required artifacts
+// and blind-parallel presentations to prevent echo-chamber bias (FORUM-001, FORUM-003).
+func DefaultStandardForumBlueprint() ForumBlueprint {
+	return ForumBlueprint{
+		ID:   "standard-forum",
+		Name: "표준 4단계 포럼",
+		Phases: []PhaseSpec{
+			{
+				ID:               "opening-keynote",
+				Stage:            StageKeynote,
+				Title:            "개회 · 기조연설",
+				Purpose:          "논의의 큰 틀(핵심 질문·범위·세부 트랙·긴장 축) 설정",
+				ExecutionMode:    ExecSequential,
+				RequiredArtifact: ArtifactDiscussionFrame,
+				AllowDynamicNext: true,
+			},
+			{
+				ID:               "expert-presentations",
+				Stage:            StagePresentation,
+				Title:            "발표",
+				Purpose:          "각 전문가가 세부 주제에 대해 병렬 독립 발산하여 핵심 데이터와 쟁점 제시",
+				ExecutionMode:    ExecBlindParallel,
+				RequiredArtifact: ArtifactPresentationEvidence,
+				AllowDynamicNext: true,
+			},
+			{
+				ID:               "panel-debate",
+				Stage:            StagePanel,
+				Title:            "패널 토의",
+				Purpose:          "발표자와 초청 패널이 핵심 쟁점에 대해 교차 반박·질의·수렴",
+				ExecutionMode:    ExecInteractiveBoard,
+				RequiredArtifact: ArtifactDebatePositions,
+				AllowDynamicNext: true,
+			},
+			{
+				ID:               "audience-qa",
+				Stage:            StageQA,
+				Title:            "청중 질의응답",
+				Purpose:          "청중 보드의 경험·대안 덧붙이기와 upvote 우선순위화로 걸러진 핵심 쟁점 답변",
+				ExecutionMode:    ExecBoardPrioritized,
+				RequiredArtifact: ArtifactQAAnswers,
+				AllowDynamicNext: true,
+			},
+		},
+	}
+}
+
+// OrderedStages returns the canonical four-stage progression of the standard blueprint.
+func OrderedStages() []Stage {
+	bp := DefaultStandardForumBlueprint()
+	stages := make([]Stage, len(bp.Phases))
+	for i, phase := range bp.Phases {
+		stages[i] = phase.Stage
+	}
+	return stages
+}
+
+// InsertPhase inserts a dynamic phase (e.g. supplemental presentation or 2nd panel round)
+// immediately after `afterIndex`, preserving extensibility without breaking prior history.
+func (bp ForumBlueprint) InsertPhase(afterIndex int, spec PhaseSpec) (ForumBlueprint, error) {
+	if afterIndex < 0 || afterIndex >= len(bp.Phases) {
+		return bp, errors.New("phase insertion index out of range")
+	}
+	if !bp.Phases[afterIndex].AllowDynamicNext {
+		return bp, errors.New("current phase does not allow dynamic phase insertion")
+	}
+	if spec.ID == "" || spec.Stage == "" {
+		return bp, errors.New("inserted phase requires id and stage")
+	}
+	next := make([]PhaseSpec, 0, len(bp.Phases)+1)
+	next = append(next, bp.Phases[:afterIndex+1]...)
+	next = append(next, spec)
+	next = append(next, bp.Phases[afterIndex+1:]...)
+	bp.Phases = next
+	return bp, nil
+}
+
+// ValidateAdvance checks whether the session may move from `currentIndex` to `nextIndex`.
+// Unless `userOverride` is true, the current phase's required artifact must be present (FORUM-001).
+func (bp ForumBlueprint) ValidateAdvance(
+	currentIndex int,
+	nextIndex int,
+	produced map[ArtifactKey]bool,
+	userOverride bool,
+) error {
+	if currentIndex < 0 || currentIndex >= len(bp.Phases) {
+		return errors.New("current phase index out of range")
+	}
+	if nextIndex != currentIndex+1 || nextIndex >= len(bp.Phases) {
+		return errors.New("phase transition must advance to the immediate next phase")
+	}
+	req := bp.Phases[currentIndex].RequiredArtifact
+	if !userOverride && req != "" && !produced[req] {
+		return errors.New("missing required phase artifact: " + string(req))
+	}
+	return nil
+}
+
+// CanTransition reports whether advancing from `from` to `to` follows the default 4-stage progression.
+func CanTransition(from, to Stage) bool {
+	stages := OrderedStages()
+	for i := 0; i < len(stages)-1; i++ {
+		if stages[i] == from && stages[i+1] == to {
+			return true
+		}
+	}
+	return false
 }
