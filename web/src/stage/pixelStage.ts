@@ -139,7 +139,7 @@ export function mountPixelStage(container: HTMLElement, options?: StageOptions):
   let lastSessionId: string | null = currentSnapshot?.session.id ?? null;
   let manualVenueOverride = false;
 
-  let venueRenderer: VenueRenderer | null = null;
+  const rendererCache = new Map<VenueTheme, VenueRenderer>();
   let compositor: Hd2dCompositor | null = null;
   let canvasSource: CanvasSource | null = null;
   let stageTexture: Texture | null = null;
@@ -174,10 +174,13 @@ export function mountPixelStage(container: HTMLElement, options?: StageOptions):
   };
 
   const ensureRenderer = (venue: VenueTheme): VenueRenderer => {
-    if (!venueRenderer || venueRenderer.venue !== venue) {
-      venueRenderer = createVenueRenderer(venue);
+    const cached = rendererCache.get(venue);
+    if (cached) {
+      return cached;
     }
-    return venueRenderer;
+    const created = createVenueRenderer(venue);
+    rendererCache.set(venue, created);
+    return created;
   };
 
   const spawnParticles = (
@@ -607,6 +610,7 @@ export function mountPixelStage(container: HTMLElement, options?: StageOptions):
         app.ticker.remove(onTick);
         hitNodes.clear();
         hopTimers.clear();
+        rendererCache.clear();
         particles.length = 0;
         stageTexture?.destroy(true);
         stageTexture = null;

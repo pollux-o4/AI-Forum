@@ -820,7 +820,7 @@ export function App() {
               </div>
 
               {/* 16:9 HD-2D / Hi-Bit Pixel Digital Twin Stage */}
-              <div className="relative aspect-video w-full max-h-[430px] overflow-hidden rounded-2xl border border-slate-800 bg-[#0a0f1e]">
+              <div className="relative aspect-video w-full overflow-hidden rounded-2xl border border-slate-800 bg-[#0a0f1e]">
                 <div ref={stageContainerRef} className="h-full w-full" />
                 <CharacterPopover
                   selection={selectedCharacter}
