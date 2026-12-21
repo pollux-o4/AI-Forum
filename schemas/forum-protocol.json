@@ -1,0 +1,540 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ai-forum.local/schemas/forum-protocol.json",
+  "title": "AI-Forum Protocol",
+  "description": "DATA-001 canonical JSON Schema Draft 2020-12 definitions for AI-Forum sessions, artifacts, stage events, Q&A board items, proceedings, and MCP agent bridge envelopes.",
+  "x-schema-version": "1.0.0",
+  "$defs": {
+    "SchemaVersion": {
+      "type": "string",
+      "const": "1.0.0"
+    },
+    "Stage": {
+      "type": "string",
+      "enum": ["keynote", "presentation", "panel", "qa"]
+    },
+    "ExecutionMode": {
+      "type": "string",
+      "enum": ["sequential", "blind_parallel", "interactive_debate", "board_prioritized"]
+    },
+    "ArtifactKey": {
+      "type": "string",
+      "enum": [
+        "discussion_frame",
+        "presentation_evidence",
+        "debate_positions",
+        "qa_answers",
+        "proceedings"
+      ]
+    },
+    "ControlMode": {
+      "type": "string",
+      "enum": ["auto_mode", "manual_intervention"]
+    },
+    "SessionStatus": {
+      "type": "string",
+      "enum": ["draft", "running", "paused", "completed"]
+    },
+    "ParticipantRole": {
+      "type": "string",
+      "enum": [
+        "keynote_speaker",
+        "presenter",
+        "guest_panelist",
+        "moderator",
+        "audience"
+      ]
+    },
+    "FrameAuthor": {
+      "type": "string",
+      "enum": ["user", "moderator_ai", "keynote_speaker"]
+    },
+    "SpeechAct": {
+      "type": "string",
+      "enum": [
+        "frame",
+        "present",
+        "claim",
+        "rebuttal",
+        "evidence",
+        "question",
+        "synthesis",
+        "concession",
+        "answer"
+      ]
+    },
+    "InterventionKind": {
+      "type": "string",
+      "enum": [
+        "pause",
+        "resume",
+        "select_speaker",
+        "inject_issue",
+        "summon_guest",
+        "direct_rebuttal",
+        "adjust_tone",
+        "insert_phase",
+        "advance_phase",
+        "user_speech"
+      ]
+    },
+    "QuestionKind": {
+      "type": "string",
+      "enum": ["counter_opinion", "deeper_question", "follow_up"]
+    },
+    "ContributionKind": {
+      "type": "string",
+      "enum": [
+        "experience",
+        "alternative",
+        "social_convention",
+        "belief",
+        "heuristic"
+      ]
+    },
+    "QaItemStatus": {
+      "type": "string",
+      "enum": ["open", "answered", "merged", "deferred"]
+    },
+    "McpToolName": {
+      "type": "string",
+      "enum": [
+        "join_forum",
+        "get_stage_context",
+        "submit_speech",
+        "submit_issue_summary",
+        "list_qa_board",
+        "answer_qa_item"
+      ]
+    },
+    "PhaseSpec": {
+      "type": "object",
+      "required": [
+        "id",
+        "stage",
+        "title",
+        "purpose",
+        "execution_mode",
+        "required_artifact",
+        "allow_dynamic_next"
+      ],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "stage": { "$ref": "#/$defs/Stage" },
+        "title": { "type": "string", "minLength": 1 },
+        "purpose": { "type": "string" },
+        "execution_mode": { "$ref": "#/$defs/ExecutionMode" },
+        "required_artifact": { "$ref": "#/$defs/ArtifactKey" },
+        "allow_dynamic_next": { "type": "boolean" }
+      }
+    },
+    "ForumBlueprint": {
+      "type": "object",
+      "required": ["id", "name", "phases"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1 },
+        "phases": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/PhaseSpec" }
+        }
+      }
+    },
+    "Perspective": {
+      "type": "object",
+      "required": ["domain", "lens", "provocation_level"],
+      "properties": {
+        "domain": { "type": "string" },
+        "lens": { "type": "string" },
+        "stance": { "type": "string" },
+        "provocation_level": { "type": "integer", "minimum": 0, "maximum": 100 }
+      }
+    },
+    "Participant": {
+      "type": "object",
+      "required": ["id", "name", "role", "perspective"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1 },
+        "role": { "$ref": "#/$defs/ParticipantRole" },
+        "subtopic": { "type": "string" },
+        "perspective": { "$ref": "#/$defs/Perspective" }
+      }
+    },
+    "DiscussionFrame": {
+      "type": "object",
+      "required": [
+        "id",
+        "session_id",
+        "schema_version",
+        "framed_by",
+        "core_questions",
+        "created_at"
+      ],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "session_id": { "type": "string", "minLength": 1 },
+        "schema_version": { "$ref": "#/$defs/SchemaVersion" },
+        "framed_by": { "$ref": "#/$defs/FrameAuthor" },
+        "core_questions": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "scope_and_rules": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "subtopics": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "tension_axes": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "created_at": { "type": "string", "format": "date-time" }
+      }
+    },
+    "Evidence": {
+      "type": "object",
+      "required": ["id", "summary"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "summary": { "type": "string", "minLength": 1 },
+        "source_ref": { "type": "string" }
+      }
+    },
+    "Issue": {
+      "type": "object",
+      "required": ["id", "title", "raised_by"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "title": { "type": "string", "minLength": 1 },
+        "description": { "type": "string" },
+        "raised_by": { "type": "string", "minLength": 1 }
+      }
+    },
+    "PresentationArtifact": {
+      "type": "object",
+      "required": [
+        "id",
+        "session_id",
+        "schema_version",
+        "speaker_id",
+        "subtopic",
+        "monologue",
+        "evidence",
+        "issues",
+        "created_at"
+      ],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "session_id": { "type": "string", "minLength": 1 },
+        "schema_version": { "$ref": "#/$defs/SchemaVersion" },
+        "speaker_id": { "type": "string", "minLength": 1 },
+        "subtopic": { "type": "string", "minLength": 1 },
+        "monologue": { "type": "string", "minLength": 1 },
+        "evidence": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/Evidence" }
+        },
+        "issues": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/Issue" }
+        },
+        "summary": { "type": "string" },
+        "created_at": { "type": "string", "format": "date-time" }
+      }
+    },
+    "IssueSummary": {
+      "type": "object",
+      "required": [
+        "id",
+        "session_id",
+        "schema_version",
+        "speaker_id",
+        "subtopic",
+        "summary",
+        "evidence",
+        "issues",
+        "created_at"
+      ],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "session_id": { "type": "string", "minLength": 1 },
+        "schema_version": { "$ref": "#/$defs/SchemaVersion" },
+        "speaker_id": { "type": "string", "minLength": 1 },
+        "subtopic": { "type": "string", "minLength": 1 },
+        "summary": { "type": "string", "minLength": 1 },
+        "evidence": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/Evidence" }
+        },
+        "issues": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/Issue" }
+        },
+        "created_at": { "type": "string", "format": "date-time" }
+      }
+    },
+    "ReusableTurnState": {
+      "type": "object",
+      "required": ["participant_id", "turn_thread_id", "turn_count", "memory_digest"],
+      "properties": {
+        "participant_id": { "type": "string", "minLength": 1 },
+        "turn_thread_id": { "type": "string", "minLength": 1 },
+        "turn_count": { "type": "integer", "minimum": 0 },
+        "memory_digest": { "type": "string" },
+        "active_claims": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "StageChoreography": {
+      "type": "object",
+      "required": ["spotlight_id", "heat_delta"],
+      "properties": {
+        "spotlight_id": { "type": "string" },
+        "focus_target": { "type": "string" },
+        "heat_delta": { "type": "integer" },
+        "reactions": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        }
+      }
+    },
+    "StageEvent": {
+      "type": "object",
+      "required": [
+        "id",
+        "session_id",
+        "schema_version",
+        "seq",
+        "phase_id",
+        "stage",
+        "speaker_id",
+        "speech_act",
+        "summary",
+        "body",
+        "token_count",
+        "timestamp"
+      ],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "session_id": { "type": "string", "minLength": 1 },
+        "schema_version": { "$ref": "#/$defs/SchemaVersion" },
+        "seq": { "type": "integer", "minimum": 1 },
+        "phase_id": { "type": "string", "minLength": 1 },
+        "stage": { "$ref": "#/$defs/Stage" },
+        "speaker_id": { "type": "string", "minLength": 1 },
+        "speech_act": { "$ref": "#/$defs/SpeechAct" },
+        "target_id": { "type": "string" },
+        "issue_id": { "type": "string" },
+        "summary": { "type": "string", "minLength": 1 },
+        "body": { "type": "string", "minLength": 1 },
+        "inner_thought": { "type": "string" },
+        "choreography": { "$ref": "#/$defs/StageChoreography" },
+        "token_count": { "type": "integer", "minimum": 0 },
+        "timestamp": { "type": "string", "format": "date-time" }
+      }
+    },
+    "Intervention": {
+      "type": "object",
+      "required": ["id", "session_id", "schema_version", "kind", "timestamp"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "session_id": { "type": "string", "minLength": 1 },
+        "schema_version": { "$ref": "#/$defs/SchemaVersion" },
+        "kind": { "$ref": "#/$defs/InterventionKind" },
+        "target_id": { "type": "string" },
+        "content": { "type": "string" },
+        "tone_offset": { "type": "integer" },
+        "payload": {
+          "type": "object",
+          "additionalProperties": true
+        },
+        "timestamp": { "type": "string", "format": "date-time" }
+      }
+    },
+    "AudienceContribution": {
+      "type": "object",
+      "required": ["id", "author_id", "kind", "body"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "author_id": { "type": "string", "minLength": 1 },
+        "kind": { "$ref": "#/$defs/ContributionKind" },
+        "body": { "type": "string", "minLength": 1 },
+        "created_at": { "type": "string", "format": "date-time" }
+      }
+    },
+    "HigherOrderAnswer": {
+      "type": "object",
+      "required": ["speaker_id", "elevated_synthesis"],
+      "properties": {
+        "speaker_id": { "type": "string", "minLength": 1 },
+        "convention_audit": { "type": "string" },
+        "tradeoff_analysis": { "type": "string" },
+        "elevated_synthesis": { "type": "string", "minLength": 1 },
+        "referenced_contributions": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "answered_at": { "type": "string", "format": "date-time" }
+      }
+    },
+    "QaBoardItem": {
+      "type": "object",
+      "required": ["id", "kind", "prompt", "upvotes"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "session_id": { "type": "string" },
+        "schema_version": { "$ref": "#/$defs/SchemaVersion" },
+        "issue_id": { "type": "string" },
+        "kind": { "$ref": "#/$defs/QuestionKind" },
+        "prompt": { "type": "string", "minLength": 1 },
+        "contributions": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/AudienceContribution" }
+        },
+        "upvotes": { "type": "integer", "minimum": 0 },
+        "priority_score": { "type": "number", "minimum": 0 },
+        "merged_from": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "status": { "$ref": "#/$defs/QaItemStatus" },
+        "answer": { "$ref": "#/$defs/HigherOrderAnswer" },
+        "created_at": { "type": "string", "format": "date-time" },
+        "updated_at": { "type": "string", "format": "date-time" }
+      }
+    },
+    "ForumProceedings": {
+      "type": "object",
+      "required": [
+        "id",
+        "session_id",
+        "schema_version",
+        "topic",
+        "frame",
+        "created_at"
+      ],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "session_id": { "type": "string", "minLength": 1 },
+        "schema_version": { "$ref": "#/$defs/SchemaVersion" },
+        "topic": { "type": "string", "minLength": 1 },
+        "frame": { "$ref": "#/$defs/DiscussionFrame" },
+        "key_evidence": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/Evidence" }
+        },
+        "issues": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/Issue" }
+        },
+        "agreements": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "open_tradeoffs": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "top_qa": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/QaBoardItem" }
+        },
+        "spinoff_seed_topics": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "created_at": { "type": "string", "format": "date-time" }
+      }
+    },
+    "ForumSession": {
+      "type": "object",
+      "required": [
+        "id",
+        "schema_version",
+        "topic",
+        "blueprint",
+        "current_phase_index",
+        "current_stage",
+        "control_mode",
+        "status",
+        "participants",
+        "created_at",
+        "updated_at"
+      ],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "schema_version": { "$ref": "#/$defs/SchemaVersion" },
+        "topic": { "type": "string", "minLength": 1 },
+        "blueprint": { "$ref": "#/$defs/ForumBlueprint" },
+        "current_phase_index": { "type": "integer", "minimum": 0 },
+        "current_stage": { "$ref": "#/$defs/Stage" },
+        "control_mode": { "$ref": "#/$defs/ControlMode" },
+        "status": { "$ref": "#/$defs/SessionStatus" },
+        "participants": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/Participant" }
+        },
+        "frame": { "$ref": "#/$defs/DiscussionFrame" },
+        "proceedings": { "$ref": "#/$defs/ForumProceedings" },
+        "created_at": { "type": "string", "format": "date-time" },
+        "updated_at": { "type": "string", "format": "date-time" }
+      }
+    },
+    "McpAgentBridge": {
+      "type": "object",
+      "required": [
+        "schema_version",
+        "tool",
+        "session_id",
+        "participant_id",
+        "request_id",
+        "timestamp"
+      ],
+      "properties": {
+        "schema_version": { "$ref": "#/$defs/SchemaVersion" },
+        "tool": { "$ref": "#/$defs/McpToolName" },
+        "session_id": { "type": "string", "minLength": 1 },
+        "participant_id": { "type": "string", "minLength": 1 },
+        "request_id": { "type": "string", "minLength": 1 },
+        "payload": {
+          "type": "object",
+          "additionalProperties": true
+        },
+        "timestamp": { "type": "string", "format": "date-time" }
+      }
+    },
+    "SessionSnapshot": {
+      "type": "object",
+      "required": ["session"],
+      "properties": {
+        "session": { "$ref": "#/$defs/ForumSession" },
+        "frame": { "$ref": "#/$defs/DiscussionFrame" },
+        "issue_summaries": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/IssueSummary" }
+        },
+        "stage_events": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/StageEvent" }
+        },
+        "qa_items": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/QaBoardItem" }
+        },
+        "proceedings": { "$ref": "#/$defs/ForumProceedings" }
+      }
+    }
+  }
+}

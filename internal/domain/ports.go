@@ -46,3 +46,19 @@ type ChoreographyTranslator interface {
 type EventBroadcaster interface {
 	Publish(sessionID string, payload any)
 }
+
+// ForumStore is the persistence outbound port for DATA-001 forum records.
+type ForumStore interface {
+	SaveSession(ctx context.Context, session ForumSession) error
+	GetSession(ctx context.Context, sessionID string) (ForumSession, error)
+	ListSessions(ctx context.Context) ([]ForumSession, error)
+	SaveDiscussionFrame(ctx context.Context, frame DiscussionFrame) error
+	SaveIssueSummary(ctx context.Context, summary IssueSummary) error
+	AppendStageEvent(ctx context.Context, event StageEvent) error
+	ListStageEvents(ctx context.Context, sessionID string, afterSeq int64) ([]StageEvent, error)
+	SaveQaItem(ctx context.Context, item QaBoardItem) error
+	AddQaContribution(ctx context.Context, sessionID, qaItemID string, contrib AudienceContribution) error
+	RecordQaUpvote(ctx context.Context, rec QaUpvoteRecord) (int, error)
+	SaveProceedings(ctx context.Context, proceedings ForumProceedings) error
+	LoadSessionSnapshot(ctx context.Context, sessionID string) (SessionSnapshot, error)
+}

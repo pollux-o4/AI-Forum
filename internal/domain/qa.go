@@ -26,12 +26,33 @@ const (
 	ContributionHeuristic        ContributionKind = "heuristic"
 )
 
+// QaItemStatus tracks the lifecycle of a Q&A board item (DATA-001).
+type QaItemStatus string
+
+const (
+	QaStatusOpen     QaItemStatus = "open"
+	QaStatusAnswered QaItemStatus = "answered"
+	QaStatusMerged   QaItemStatus = "merged"
+	QaStatusDeferred QaItemStatus = "deferred"
+)
+
+// Validate checks that s is a supported QaItemStatus.
+func (s QaItemStatus) Validate() error {
+	switch s {
+	case QaStatusOpen, QaStatusAnswered, QaStatusMerged, QaStatusDeferred:
+		return nil
+	default:
+		return errors.New("unsupported qa item status: " + string(s))
+	}
+}
+
 // AudienceContribution is an experience, alternative, convention, belief, or heuristic attached to a board item.
 type AudienceContribution struct {
-	ID       string           `json:"id"`
-	AuthorID string           `json:"author_id"`
-	Kind     ContributionKind `json:"kind"`
-	Body     string           `json:"body"`
+	ID        string           `json:"id"`
+	AuthorID  string           `json:"author_id"`
+	Kind      ContributionKind `json:"kind"`
+	Body      string           `json:"body"`
+	CreatedAt string           `json:"created_at,omitempty"`
 }
 
 // HigherOrderAnswer synthesizes audience contributions (experience, conventions, heuristics, alternatives)
@@ -42,21 +63,28 @@ type HigherOrderAnswer struct {
 	TradeoffAnalysis        string   `json:"tradeoff_analysis,omitempty"`
 	ElevatedSynthesis       string   `json:"elevated_synthesis"`
 	ReferencedContributions []string `json:"referenced_contributions,omitempty"`
+	AnsweredAt              string   `json:"answered_at,omitempty"`
 }
 
 // QaBoardItem represents a prioritized audience question card on the Q&A board (FORUM-002).
 type QaBoardItem struct {
 	ID            string                 `json:"id"`
+	SessionID     string                 `json:"session_id,omitempty"`
+	SchemaVersion string                 `json:"schema_version,omitempty"`
 	IssueID       string                 `json:"issue_id,omitempty"`
 	Kind          QuestionKind           `json:"kind"`
 	Prompt        string                 `json:"prompt"`
 	Contributions []AudienceContribution `json:"contributions,omitempty"`
 	Upvotes       int                    `json:"upvotes"`
+	PriorityScore float64                `json:"priority_score,omitempty"`
+	MergedFrom    []string               `json:"merged_from,omitempty"`
+	Status        QaItemStatus           `json:"status,omitempty"`
 	Answer        *HigherOrderAnswer     `json:"answer,omitempty"`
+	CreatedAt     string                 `json:"created_at,omitempty"`
+	UpdatedAt     string                 `json:"updated_at,omitempty"`
 }
 
-// AddContribution validates and attaches an audience experience, alternative, convention, belief, or heuristic.
-func (item *QaBoardItem) AddContribution(c AudienceContribution) error {
+func validateContribution(c AudienceContribution) error {
 	if strings.TrimSpace(c.ID) == "" || strings.TrimSpace(c.Body) == "" {
 		return errors.New("audience contribution requires id and body")
 	}
@@ -66,8 +94,45 @@ func (item *QaBoardItem) AddContribution(c AudienceContribution) error {
 		ContributionSocialConvention,
 		ContributionBelief,
 		ContributionHeuristic:
+		return nil
 	default:
 		return errors.New("unsupported audience contribution kind: " + string(c.Kind))
+	}
+}
+
+// Validate checks DATA-001 invariants for a QaBoardItem.
+func (item QaBoardItem) Validate() error {
+	if strings.TrimSpace(item.ID) == "" || strings.TrimSpace(item.Prompt) == "" {
+		return errors.New("qa item requires id and prompt")
+	}
+	switch item.Kind {
+	case QuestionCounterOpinion, QuestionDeeper, QuestionFollowUp:
+	default:
+		return errors.New("unsupported question kind: " + string(item.Kind))
+	}
+	if item.Upvotes < 0 {
+		return errors.New("upvote count cannot be negative")
+	}
+	if item.PriorityScore < 0 {
+		return errors.New("priority_score cannot be negative")
+	}
+	if item.Status != "" {
+		if err := item.Status.Validate(); err != nil {
+			return err
+		}
+	}
+	for _, c := range item.Contributions {
+		if err := validateContribution(c); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// AddContribution validates and attaches an audience experience, alternative, convention, belief, or heuristic.
+func (item *QaBoardItem) AddContribution(c AudienceContribution) error {
+	if err := validateContribution(c); err != nil {
+		return err
 	}
 	item.Contributions = append(item.Contributions, c)
 	return nil
