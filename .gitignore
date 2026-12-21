@@ -2,6 +2,7 @@
 /bin/
 /dist/
 /web/dist/
+/reports/
 internal/webui/dist/*
 !internal/webui/dist/.gitkeep
 

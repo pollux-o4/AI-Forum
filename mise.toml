@@ -85,3 +85,7 @@ run = [
   "mise run check",
   "mise run test",
 ]
+
+[tasks.report]
+description = "Generate visual HTML infographic report for recent work"
+run = "node scripts/report-infographic.mjs --verify"
