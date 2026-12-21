@@ -11,7 +11,8 @@ type HealthStatus struct {
 
 // Service is the application core entrypoint wired by the composition root (ADR-0008).
 type Service struct {
-	store domain.ForumStore
+	store        domain.ForumStore
+	orchestrator *Orchestrator
 }
 
 func NewService() *Service {
@@ -26,6 +27,16 @@ func NewServiceWithStore(store domain.ForumStore) *Service {
 // Store returns the configured persistence store, or nil if running statelessly.
 func (s *Service) Store() domain.ForumStore {
 	return s.store
+}
+
+// SetOrchestrator attaches the forum orchestrator to the service.
+func (s *Service) SetOrchestrator(o *Orchestrator) {
+	s.orchestrator = o
+}
+
+// Orchestrator returns the configured forum orchestrator, or nil if unset.
+func (s *Service) Orchestrator() *Orchestrator {
+	return s.orchestrator
 }
 
 func (s *Service) Health() HealthStatus {
