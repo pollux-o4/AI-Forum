@@ -16,7 +16,7 @@ import {
   type SpriteProvider,
 } from "./pixelSprites";
 
-export interface StageOptions {
+interface StageOptions {
   onCharacterSelect?: (selection: StageCharacterSelection) => void;
   initialSnapshot?: SessionSnapshot | null;
 }

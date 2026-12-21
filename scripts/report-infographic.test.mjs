@@ -19,7 +19,11 @@ describe("report-infographic", () => {
     assert.equal(classifyLayer("internal/domain/protocol.go"), "Go 도메인 코어");
     assert.equal(classifyLayer("internal/adapters/sqlite/store.go"), "SQLite 영속 어댑터");
     assert.equal(classifyLayer("web/src/protocol/forum.ts"), "TS 프로토콜");
-    assert.equal(classifyLayer("cmd/aiforum/main.go"), "앱 · 배선");
+    assert.equal(classifyLayer("cmd/aiforum/main.go"), "HTTP · WebSocket · 배선");
+    assert.equal(classifyLayer("internal/app/orchestrator.go"), "Go 오케스트레이션");
+    assert.equal(classifyLayer("internal/adapters/mcp/server.go"), "Mock · MCP 어댑터");
+    assert.equal(classifyLayer("web/src/stage/pixelStage.ts"), "2D Pixel 무대 · 동기화");
+    assert.equal(classifyLayer("web/src/qa/QaBoard.tsx"), "Q&A 보드 · Director HUD");
     assert.equal(classifyLayer("scripts/report-infographic.mjs"), "자동화 · CI");
     assert.equal(classifyLayer("specs/data/DATA-001--forum-protocol.md"), "문서 · 명세");
     assert.equal(classifyLayer("README.md"), "기타");

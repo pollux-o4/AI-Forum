@@ -27,7 +27,7 @@ export interface SpriteProvider {
   ): void;
 }
 
-export interface SpeechActEffectSpec {
+interface SpeechActEffectSpec {
   kind: "spark" | "pulse" | "ring" | "wave" | "none";
   color: string;
   heatBoost: number;
@@ -200,7 +200,7 @@ export function deriveCharacterStates(
 /**
  * Draws a crisp procedural pixel-art character centered around (0, 0) on an integer grid.
  */
-export function drawPixelCharacter(
+function drawPixelCharacter(
   graphics: Graphics,
   role: ParticipantRole,
   actionState: CharacterActionState,

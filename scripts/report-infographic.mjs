@@ -8,9 +8,14 @@ import { pathToFileURL } from "node:url";
 const LAYER_ORDER = [
   "데이터 계약 (Schema)",
   "Go 도메인 코어",
+  "Go 오케스트레이션",
   "SQLite 영속 어댑터",
+  "Mock · MCP 어댑터",
+  "HTTP · WebSocket · 배선",
   "TS 프로토콜",
-  "앱 · 배선",
+  "2D Pixel 무대 · 동기화",
+  "Q&A 보드 · Director HUD",
+  "앱 셸 · PWA",
   "자동화 · CI",
   "문서 · 명세",
   "기타",
@@ -47,16 +52,39 @@ export function classifyLayer(filePath) {
   const normalized = String(filePath ?? "").replaceAll("\\", "/");
   if (normalized.startsWith("schemas/")) return "데이터 계약 (Schema)";
   if (normalized.startsWith("internal/domain/")) return "Go 도메인 코어";
+  if (normalized.startsWith("internal/app/")) return "Go 오케스트레이션";
   if (normalized.startsWith("internal/adapters/sqlite/")) return "SQLite 영속 어댑터";
-  if (normalized.startsWith("web/src/protocol/")) return "TS 프로토콜";
   if (
-    normalized.startsWith("internal/app/") ||
+    normalized.startsWith("internal/adapters/mock/") ||
+    normalized.startsWith("internal/adapters/mcp/")
+  ) {
+    return "Mock · MCP 어댑터";
+  }
+  if (normalized.startsWith("web/src/protocol/")) return "TS 프로토콜";
+  if (normalized.startsWith("web/src/stage/") || normalized.startsWith("web/src/sync/")) {
+    return "2D Pixel 무대 · 동기화";
+  }
+  if (normalized.startsWith("web/src/qa/") || normalized.startsWith("web/src/hud/")) {
+    return "Q&A 보드 · Director HUD";
+  }
+  if (
+    normalized.startsWith("web/src/App.tsx") ||
+    normalized.startsWith("web/src/index.css") ||
+    normalized === "web/index.html" ||
+    normalized === "web/vite.config.ts" ||
+    normalized.startsWith("web/public/") ||
+    normalized === "web/package.json" ||
+    normalized === "web/pnpm-lock.yaml"
+  ) {
+    return "앱 셸 · PWA";
+  }
+  if (
     normalized.startsWith("cmd/") ||
     normalized.startsWith("internal/adapters/http/") ||
     normalized === "go.mod" ||
     normalized === "go.sum"
   ) {
-    return "앱 · 배선";
+    return "HTTP · WebSocket · 배선";
   }
   if (
     normalized.startsWith("scripts/") ||
