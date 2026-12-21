@@ -10,10 +10,22 @@ type HealthStatus struct {
 }
 
 // Service is the application core entrypoint wired by the composition root (ADR-0008).
-type Service struct{}
+type Service struct {
+	store domain.ForumStore
+}
 
 func NewService() *Service {
 	return &Service{}
+}
+
+// NewServiceWithStore constructs a Service backed by the provided ForumStore.
+func NewServiceWithStore(store domain.ForumStore) *Service {
+	return &Service{store: store}
+}
+
+// Store returns the configured persistence store, or nil if running statelessly.
+func (s *Service) Store() domain.ForumStore {
+	return s.store
 }
 
 func (s *Service) Health() HealthStatus {

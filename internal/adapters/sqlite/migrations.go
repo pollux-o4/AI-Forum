@@ -1,0 +1,206 @@
+package sqlite
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+	"time"
+)
+
+type migration struct {
+	version int
+	name    string
+	sql     string
+}
+
+var migrations = []migration{
+	{
+		version: 1,
+		name:    "initial_forum_schema",
+		sql: `
+CREATE TABLE IF NOT EXISTS sessions (
+	id TEXT PRIMARY KEY,
+	schema_version TEXT NOT NULL,
+	topic TEXT NOT NULL,
+	blueprint_json TEXT NOT NULL,
+	current_phase_index INTEGER NOT NULL,
+	current_stage TEXT NOT NULL,
+	control_mode TEXT NOT NULL,
+	status TEXT NOT NULL,
+	created_at TEXT NOT NULL,
+	updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS participants (
+	session_id TEXT NOT NULL,
+	id TEXT NOT NULL,
+	name TEXT NOT NULL,
+	role TEXT NOT NULL,
+	subtopic TEXT NOT NULL DEFAULT '',
+	perspective_domain TEXT NOT NULL DEFAULT '',
+	perspective_lens TEXT NOT NULL DEFAULT '',
+	perspective_stance TEXT NOT NULL DEFAULT '',
+	provocation_level INTEGER NOT NULL DEFAULT 0,
+	position INTEGER NOT NULL DEFAULT 0,
+	PRIMARY KEY (session_id, id),
+	FOREIGN KEY (session_id) REFERENCES sessions(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS stage_events (
+	id TEXT PRIMARY KEY,
+	session_id TEXT NOT NULL,
+	schema_version TEXT NOT NULL,
+	seq INTEGER NOT NULL,
+	phase_id TEXT NOT NULL,
+	stage TEXT NOT NULL,
+	speaker_id TEXT NOT NULL,
+	speech_act TEXT NOT NULL,
+	target_id TEXT NOT NULL DEFAULT '',
+	issue_id TEXT NOT NULL DEFAULT '',
+	summary TEXT NOT NULL,
+	body TEXT NOT NULL,
+	inner_thought TEXT NOT NULL DEFAULT '',
+	choreography_json TEXT NOT NULL DEFAULT '',
+	token_count INTEGER NOT NULL DEFAULT 0,
+	timestamp TEXT NOT NULL,
+	UNIQUE (session_id, seq),
+	FOREIGN KEY (session_id) REFERENCES sessions(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS discussion_frames (
+	id TEXT PRIMARY KEY,
+	session_id TEXT NOT NULL UNIQUE,
+	schema_version TEXT NOT NULL,
+	framed_by TEXT NOT NULL,
+	core_questions_json TEXT NOT NULL,
+	scope_and_rules_json TEXT NOT NULL,
+	subtopics_json TEXT NOT NULL,
+	tension_axes_json TEXT NOT NULL,
+	created_at TEXT NOT NULL,
+	FOREIGN KEY (session_id) REFERENCES sessions(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS issue_summaries (
+	id TEXT PRIMARY KEY,
+	session_id TEXT NOT NULL,
+	schema_version TEXT NOT NULL,
+	speaker_id TEXT NOT NULL,
+	subtopic TEXT NOT NULL,
+	summary TEXT NOT NULL,
+	evidence_json TEXT NOT NULL,
+	issues_json TEXT NOT NULL,
+	created_at TEXT NOT NULL,
+	FOREIGN KEY (session_id) REFERENCES sessions(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS qa_items (
+	id TEXT PRIMARY KEY,
+	session_id TEXT NOT NULL,
+	schema_version TEXT NOT NULL,
+	issue_id TEXT NOT NULL DEFAULT '',
+	kind TEXT NOT NULL,
+	prompt TEXT NOT NULL,
+	upvotes INTEGER NOT NULL CHECK (upvotes >= 0),
+	priority_score REAL NOT NULL CHECK (priority_score >= 0),
+	merged_from_json TEXT NOT NULL DEFAULT '[]',
+	status TEXT NOT NULL DEFAULT 'open',
+	answer_json TEXT NOT NULL DEFAULT '',
+	created_at TEXT NOT NULL DEFAULT '',
+	updated_at TEXT NOT NULL DEFAULT '',
+	FOREIGN KEY (session_id) REFERENCES sessions(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS qa_comments (
+	id TEXT PRIMARY KEY,
+	session_id TEXT NOT NULL,
+	qa_item_id TEXT NOT NULL,
+	author_id TEXT NOT NULL DEFAULT '',
+	kind TEXT NOT NULL,
+	body TEXT NOT NULL,
+	created_at TEXT NOT NULL DEFAULT '',
+	FOREIGN KEY (qa_item_id) REFERENCES qa_items(id) ON DELETE CASCADE,
+	FOREIGN KEY (session_id) REFERENCES sessions(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS qa_upvotes (
+	id TEXT PRIMARY KEY,
+	session_id TEXT NOT NULL,
+	qa_item_id TEXT NOT NULL,
+	voter_id TEXT NOT NULL,
+	delta INTEGER NOT NULL,
+	created_at TEXT NOT NULL,
+	FOREIGN KEY (qa_item_id) REFERENCES qa_items(id) ON DELETE CASCADE,
+	FOREIGN KEY (session_id) REFERENCES sessions(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS proceedings (
+	id TEXT PRIMARY KEY,
+	session_id TEXT NOT NULL UNIQUE,
+	schema_version TEXT NOT NULL,
+	topic TEXT NOT NULL,
+	frame_json TEXT NOT NULL,
+	key_evidence_json TEXT NOT NULL,
+	issues_json TEXT NOT NULL,
+	agreements_json TEXT NOT NULL,
+	open_tradeoffs_json TEXT NOT NULL,
+	top_qa_json TEXT NOT NULL,
+	spinoff_seed_topics_json TEXT NOT NULL,
+	created_at TEXT NOT NULL,
+	FOREIGN KEY (session_id) REFERENCES sessions(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_stage_events_session_seq ON stage_events(session_id, seq);
+CREATE INDEX IF NOT EXISTS idx_issue_summaries_session ON issue_summaries(session_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_qa_items_session ON qa_items(session_id, upvotes DESC);
+CREATE INDEX IF NOT EXISTS idx_qa_comments_item ON qa_comments(qa_item_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_qa_upvotes_item ON qa_upvotes(qa_item_id, created_at);
+`,
+	},
+}
+
+// Migrate applies all pending versioned schema migrations idempotently.
+func (s *Store) Migrate(ctx context.Context) error {
+	const createTable = `
+CREATE TABLE IF NOT EXISTS schema_migrations (
+	version INTEGER PRIMARY KEY,
+	name TEXT NOT NULL,
+	applied_at TEXT NOT NULL
+);`
+	if _, err := s.db.ExecContext(ctx, createTable); err != nil {
+		return fmt.Errorf("create schema_migrations table: %w", err)
+	}
+
+	for _, m := range migrations {
+		var exists int
+		err := s.db.QueryRowContext(ctx, `SELECT 1 FROM schema_migrations WHERE version = ?`, m.version).Scan(&exists)
+		if err == nil {
+			continue
+		}
+		if err != sql.ErrNoRows {
+			return fmt.Errorf("check migration %d: %w", m.version, err)
+		}
+
+		tx, err := s.db.BeginTx(ctx, nil)
+		if err != nil {
+			return fmt.Errorf("begin migration %d: %w", m.version, err)
+		}
+		if _, err := tx.ExecContext(ctx, m.sql); err != nil {
+			_ = tx.Rollback()
+			return fmt.Errorf("apply migration %d (%s): %w", m.version, m.name, err)
+		}
+		if _, err := tx.ExecContext(
+			ctx,
+			`INSERT INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)`,
+			m.version,
+			m.name,
+			formatTime(time.Now().UTC()),
+		); err != nil {
+			_ = tx.Rollback()
+			return fmt.Errorf("record migration %d: %w", m.version, err)
+		}
+		if err := tx.Commit(); err != nil {
+			return fmt.Errorf("commit migration %d: %w", m.version, err)
+		}
+	}
+	return nil
+}
