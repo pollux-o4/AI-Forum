@@ -61,7 +61,7 @@ export function extractSqliteTables(rootDir) {
     return { count: 0, tables: [] };
   }
   const source = readFileSync(migPath, "utf8");
-  const matches = [...source.matchAll(/CREATE TABLE IF NOT EXISTS\s+([a-z0-9_]+)/gi)];
+  const matches = [...source.matchAll(/CREATE TABLE(?: IF NOT EXISTS)?\s+([a-z0-9_]+)/gi)];
   const tables = [...new Set(matches.map((m) => m[1]))].filter((t) => t !== "schema_migrations");
   return { count: tables.length, tables };
 }
