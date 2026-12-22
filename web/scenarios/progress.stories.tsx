@@ -16,7 +16,7 @@ export const CreateFirst: Story = {
   name: "포럼이 없을 때 → 주제를 골라 만들면",
   args: { empty: true },
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(await canvas.findByRole("button", { name: "주제 고르기" }));
+    await userEvent.click(await canvas.findByRole("button", { name: "시작하기" }));
     await userEvent.click(await canvas.findByRole("button", { name: "포럼 만들기" }));
     await expect(await canvas.findByRole("button", { name: "포럼 시작" })).toBeEnabled();
   },

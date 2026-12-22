@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { ForumProceedings } from "../protocol/forum";
+import { DecisionView } from "./DecisionView";
 import { Dialog } from "./Dialog";
 
 interface ProceedingsModalProps {
@@ -48,6 +49,7 @@ export function ProceedingsModal(props: ProceedingsModalProps) {
       }
     >
       <div className="flex flex-col gap-3">
+        {proceedings.decision ? <DecisionView decision={proceedings.decision} /> : null}
         <Section title="핵심 질문" items={proceedings.frame.core_questions} keyOf={self}>
           {self}
         </Section>

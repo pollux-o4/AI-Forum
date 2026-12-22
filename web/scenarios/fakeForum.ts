@@ -9,8 +9,19 @@ import {
   type StageEvent,
   type WsMessageType,
 } from "../src/protocol/forum";
+import { RequestError } from "../src/sync/forumClient";
 import type { WebSocketLike } from "../src/sync/wsClient";
-import { answer, answerEvent, frameAt, LAST_FRAME, MOMENTS, type Moment, presets } from "./moments";
+import { fakeAccount } from "./fakeAccount";
+import {
+  answer,
+  answerEvent,
+  decision,
+  frameAt,
+  LAST_FRAME,
+  MOMENTS,
+  type Moment,
+  presets,
+} from "./moments";
 
 type Request = keyof ForumClient;
 
@@ -23,6 +34,12 @@ export interface Situation {
   offline?: boolean;
   /** 아직 포럼이 하나도 없다. */
   empty?: boolean;
+  /** 이번 달 남은 이용량. 없으면 서비스의 AI가 연결되지 않은 서버다. */
+  credits?: number;
+  /** 결제가 열려 있다. */
+  canBuy?: boolean;
+  /** 남이 연 포럼을 주소로 열었다. */
+  watching?: boolean;
   /** 끝나지 않는 요청. 기다리는 화면을 붙잡아 둔다. */
   waiting?: readonly Request[];
   /** 실패하는 요청과 서버가 준 이유. */
@@ -117,9 +134,37 @@ export function fakeConnection(situation: Situation = {}): ForumConnection {
     return change({}, {});
   };
 
+  const { credits, canBuy } = situation;
+  let used = 0;
+  const account = () => fakeAccount({ credits, used, canBuy });
+  const spend = (cost: number) => {
+    if ((credits ?? 0) - used < cost)
+      throw new RequestError("이번 달 이용량을 모두 썼습니다.", "allowance_spent");
+    used += cost;
+  };
+
   const client: ForumClient = {
+    getAccount: () => reply("getAccount", account),
+    createAccountKey: () => reply("createAccountKey", () => ({ key: "EXAMPLEKEY7Q2M" })),
+    restoreAccount: () => reply("restoreAccount", account),
+    checkout: () => reply("checkout", () => ({ url: "#" })),
+    openPortal: () => reply("openPortal", () => ({ url: "#" })),
+    listAnalyses: () => reply("listAnalyses", () => []),
+    createAnalysis: (topic) =>
+      reply("createAnalysis", () => {
+        spend(account().costs.quick);
+        return {
+          id: `analysis-${++serial}`,
+          decision: { ...decision, topic },
+          created_at: stamp(),
+        };
+      }),
+    inviteGuest: () => reply("inviteGuest", () => ({ code: "EXAMPLECODE", expires_at: stamp() })),
+    listGuests: () => reply("listGuests", () => []),
+
     listPresets: () => reply("listPresets", () => presets),
-    listSessions: () => reply("listSessions", () => (situation.empty ? [] : [now.session])),
+    listSessions: () =>
+      reply("listSessions", () => (situation.empty || situation.watching ? [] : [now.session])),
     getSnapshot: () => reply("getSnapshot", () => now),
     createSession: (input) =>
       reply("createSession", () => {
@@ -127,13 +172,18 @@ export function fakeConnection(situation: Situation = {}): ForumConnection {
         return change(
           {},
           {
+            engine: input.engine === "hosted" ? "light" : "demo",
             venue_theme: input.venue_theme,
             participants: input.participants ?? now.session.participants,
           },
         );
       }),
     createSpinOff: (_, topic) => reply("createSpinOff", () => newForum(topic)),
-    startSession: () => reply("startSession", () => change({}, { status: "running" })),
+    startSession: () =>
+      reply("startSession", () => {
+        if (now.session.engine === "light") spend(account().costs.forum);
+        return change({}, { status: "running" });
+      }),
     stepSession: () => reply("stepSession", advance),
     setControlMode: (_, control_mode) =>
       reply("setControlMode", () => change({}, { control_mode })),
@@ -240,5 +290,9 @@ export function fakeConnection(situation: Situation = {}): ForumConnection {
   };
 
   // 스토리의 주소를 앱이 바꾸지 못하게 한다.
-  return { client, openSocket, address: { read: () => null, write: () => {} } };
+  return {
+    client,
+    openSocket,
+    address: { read: () => (situation.watching ? now.session.id : null), write: () => {} },
+  };
 }

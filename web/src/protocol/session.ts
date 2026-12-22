@@ -1,4 +1,5 @@
 // 세션·블루프린트·참여자·회의록·프리셋 계약 및 검증기.
+import type { Decision } from "./decision";
 import type { QaBoardItem } from "./qa";
 import type {
   DiscussionFrame,
@@ -27,6 +28,10 @@ export const ARTIFACT_KEYS = [
   "proceedings",
 ] as const;
 type ArtifactKey = (typeof ARTIFACT_KEYS)[number];
+
+/** 발언을 쓰는 쪽. demo는 예시 대본, 나머지는 서비스가 부르는 모델 등급이다 (ADR-0015). */
+export const ENGINES = ["demo", "light", "standard", "deep"] as const;
+export type Engine = (typeof ENGINES)[number];
 
 export const CONTROL_MODES = ["auto_mode", "manual_intervention"] as const;
 export type ControlMode = (typeof CONTROL_MODES)[number];
@@ -115,11 +120,14 @@ export interface ForumProceedings {
   open_tradeoffs?: string[];
   top_qa?: QaBoardItem[];
   spinoff_seed_topics?: string[];
+  decision?: Decision;
   created_at: string;
 }
 
 export interface ForumSession {
   id: string;
+  /** 없는 기록은 예시 대본(demo)으로 본다. */
+  engine?: Engine;
   schema_version: typeof PROTOCOL_SCHEMA_VERSION;
   topic: string;
   blueprint: ForumBlueprint;

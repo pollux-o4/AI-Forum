@@ -35,10 +35,10 @@ export const CreateFails: Story = {
   name: "새 포럼 → 만들기에 실패하면",
   args: { failing: { createSession: "invalid topic" } },
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(await canvas.findByRole("button", { name: "새 포럼" }));
+    await userEvent.click(await canvas.findByRole("button", { name: "새로 시작" }));
     await userEvent.click(await canvas.findByRole("button", { name: "포럼 만들기" }));
     await expect(await canvas.findByRole("alert")).toHaveTextContent("입력 내용을 다시 확인");
-    const dialog = canvas.getByRole("dialog", { name: "새 포럼" });
+    const dialog = canvas.getByRole("dialog", { name: "새로 시작하기" });
     await waitFor(() => expect(dialog).toBeVisible());
   },
 };

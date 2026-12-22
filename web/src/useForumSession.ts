@@ -4,12 +4,11 @@ import type { ForumPreset, ForumSession, SessionSnapshot } from "./protocol/foru
 import { createSessionActions } from "./sessionActions";
 import { formatKoreanError } from "./sessionErrors";
 import { SessionSyncClient, type SyncConnectionState } from "./sync/wsClient";
+import { useAccount } from "./useAccount";
 
 const NOTICE_MS = 6000;
 
-/** connect는 앱이 사는 동안 바뀌지 않는 함수여야 한다. */
-export function useForumSession(connect: () => ForumConnection) {
-  const { client, openSocket, address } = useMemo(connect, [connect]);
+export function useForumSession({ client, openSocket, address }: ForumConnection) {
   const [presets, setPresets] = useState<ForumPreset[]>([]);
   const [sessions, setSessions] = useState<ForumSession[]>([]);
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
@@ -28,13 +27,15 @@ export function useForumSession(connect: () => ForumConnection) {
   const latest = useRef({ sessionId: activeSessionId, snapshot, sessions });
   latest.current = { sessionId: activeSessionId, snapshot, sessions };
 
-  const reportError = useCallback((err: unknown) => setNotice(formatKoreanError(err)), []);
+  const notify = useCallback((err: unknown) => setNotice(formatKoreanError(err)), []);
+  const account = useAccount(client, notify);
+  const { explain: reportError, refresh: refreshAccount } = account;
 
   const accept = useCallback((next: SessionSnapshot) => {
     setSnapshot(next);
     setSessions((prev) => {
       const index = prev.findIndex((item) => item.id === next.session.id);
-      if (index === -1) return [next.session, ...prev];
+      if (index === -1) return prev; // 주소로 들어와 구경하는 남의 포럼은 내 목록에 넣지 않는다.
       return prev[index] === next.session ? prev : prev.with(index, next.session);
     });
   }, []);
@@ -61,10 +62,10 @@ export function useForumSession(connect: () => ForumConnection) {
         setPresets(loadedPresets);
         setSessions(loadedSessions);
         const requested = address.read();
-        const first = loadedSessions.find((item) => item.id === requested) ?? loadedSessions[0];
+        const first = requested ?? loadedSessions[0]?.id;
         if (!first) return;
-        setActiveSessionId(first.id);
-        address.write(first.id, "replace");
+        setActiveSessionId(first);
+        address.write(first, "replace");
       })
       .catch((err) => !cancelled && reportError(err))
       .finally(() => !cancelled && setLoading(false));
@@ -118,6 +119,21 @@ export function useForumSession(connect: () => ForumConnection) {
     };
   }, [activeSessionId, accept, client, openSocket, reportError]);
 
+  /** 이용량은 포럼이 처음 시작될 때 줄어든다. */
+  const started = snapshot?.session.status !== "draft";
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 시작한 순간에만 다시 읽는다.
+  useEffect(() => {
+    if (activeSessionId && started) void refreshAccount();
+  }, [activeSessionId, started]);
+
+  const enter = useCallback(
+    (next: SessionSnapshot) => {
+      setSessions((prev) => [next.session, ...prev]);
+      accept(next);
+      open(next.session.id);
+    },
+    [accept, open],
+  );
   const actions = useMemo(
     () =>
       createSessionActions({
@@ -129,14 +145,16 @@ export function useForumSession(connect: () => ForumConnection) {
         setSpeaking,
         setNotice,
         setToneLevel,
-        accept,
-        open,
+        enter,
         reportError,
       }),
-    [accept, client, open, reportError],
+    [client, enter, reportError],
   );
 
   return {
+    account,
+    /** 내가 연 포럼만 진행하고 바꿀 수 있다. */
+    mine: sessions.some((item) => item.id === activeSessionId),
     presets,
     sessions,
     activeSessionId,

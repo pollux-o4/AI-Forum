@@ -67,7 +67,7 @@
       "name": "웹 전체",
       "path": "../internal/webui/dist/**/*.{js,css}",
       "gzip": true,
-      "limit": "140 kB"
+      "limit": "150 kB"
     }
   ]
 }

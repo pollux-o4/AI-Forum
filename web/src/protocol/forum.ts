@@ -1,4 +1,5 @@
 // 포럼 프로토콜 모듈 재수출 창구 (외부 import 경로 및 이름 불변).
+export type { Decision, DecisionOption } from "./decision";
 export {
   CONTRIBUTION_KINDS,
   type ContributionKind,
@@ -17,6 +18,7 @@ export {
   CONTROL_MODES,
   type ControlMode,
   DEFAULT_BLUEPRINT,
+  ENGINES,
   EXECUTION_MODES,
   type ForumBlueprint,
   type ForumPreset,
@@ -50,7 +52,6 @@ export { VENUE_CATALOG, VENUE_THEMES, type VenueTheme } from "./venue";
 export {
   CHARACTER_ACTION_STATES,
   type CharacterActionState,
-  MCP_TOOL_NAMES,
   type PerfQualityTier,
   type PerfTelemetry,
   PROTOCOL_SCHEMA_VERSION,

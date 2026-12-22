@@ -373,7 +373,8 @@
   ],
   "draft": {
     "session": {
-      "id": "demo-solo-ai-vs-saas",
+      "id": "session-DNR6A2TLAZTCSHC3FHVG2XWNKL",
+      "engine": "demo",
       "schema_version": "1.0.0",
       "topic": "1인 AI 스타트업은 기존 SaaS의 해자를 무너뜨릴 수 있는가?",
       "blueprint": {
@@ -486,8 +487,8 @@
         }
       ],
       "frame": {
-        "id": "frame-1797951702707031721-1",
-        "session_id": "demo-solo-ai-vs-saas",
+        "id": "frame-1797955744320144555-1",
+        "session_id": "session-DNR6A2TLAZTCSHC3FHVG2XWNKL",
         "schema_version": "1.0.0",
         "framed_by": "keynote_speaker",
         "core_questions": [
@@ -509,14 +510,14 @@
           "단일 워크플로우 대체 vs 복합 시스템 통합 해자",
           "마진 압박형 초저가 모델 vs 고부가가치 번들링 전략"
         ],
-        "created_at": "2026-12-22T15:01:42.707025714Z"
+        "created_at": "2026-12-22T16:09:04.320138743Z"
       },
-      "created_at": "2026-12-22T15:01:42.707025714Z",
-      "updated_at": "2026-12-22T15:01:42.707025714Z"
+      "created_at": "2026-12-22T16:09:04.320138743Z",
+      "updated_at": "2026-12-22T16:09:04.320138743Z"
     },
     "frame": {
-      "id": "frame-1797951702707031721-1",
-      "session_id": "demo-solo-ai-vs-saas",
+      "id": "frame-1797955744320144555-1",
+      "session_id": "session-DNR6A2TLAZTCSHC3FHVG2XWNKL",
       "schema_version": "1.0.0",
       "framed_by": "keynote_speaker",
       "core_questions": [
@@ -538,12 +539,12 @@
         "단일 워크플로우 대체 vs 복합 시스템 통합 해자",
         "마진 압박형 초저가 모델 vs 고부가가치 번들링 전략"
       ],
-      "created_at": "2026-12-22T15:01:42.707025714Z"
+      "created_at": "2026-12-22T16:09:04.320138743Z"
     },
     "qa_items": [
       {
         "id": "qa-solo-1",
-        "session_id": "demo-solo-ai-vs-saas",
+        "session_id": "session-DNR6A2TLAZTCSHC3FHVG2XWNKL",
         "schema_version": "1.0.0",
         "kind": "counter_opinion",
         "prompt": "단순 CRM이나 헬프데스크는 대체되어도, 감사 로그와 권한 체계가 얽힌 ERP는 1인 팀이 감당하기 어렵지 않나요?",
@@ -558,26 +559,27 @@
         "upvotes": 14,
         "priority_score": 14.5,
         "status": "open",
-        "created_at": "2026-12-22T15:01:42.707025714Z",
-        "updated_at": "2026-12-22T15:01:42.707025714Z"
+        "created_at": "2026-12-22T16:09:04.320138743Z",
+        "updated_at": "2026-12-22T16:09:04.320138743Z"
       },
       {
         "id": "qa-solo-2",
-        "session_id": "demo-solo-ai-vs-saas",
+        "session_id": "session-DNR6A2TLAZTCSHC3FHVG2XWNKL",
         "schema_version": "1.0.0",
         "kind": "deeper_question",
         "prompt": "1인 AI 스타트업이 살아남으려면 SaaS를 대체하는 것이 아니라 기존 SaaS의 유통망 위에 얹히는 편이 유리한가요?",
         "upvotes": 9,
         "priority_score": 9,
         "status": "open",
-        "created_at": "2026-12-22T15:01:42.707025714Z",
-        "updated_at": "2026-12-22T15:01:42.707025714Z"
+        "created_at": "2026-12-22T16:09:04.320138743Z",
+        "updated_at": "2026-12-22T16:09:04.320138743Z"
       }
     ]
   },
   "last": {
     "session": {
-      "id": "demo-solo-ai-vs-saas",
+      "id": "session-DNR6A2TLAZTCSHC3FHVG2XWNKL",
+      "engine": "demo",
       "schema_version": "1.0.0",
       "topic": "1인 AI 스타트업은 기존 SaaS의 해자를 무너뜨릴 수 있는가?",
       "blueprint": {
@@ -690,8 +692,8 @@
         }
       ],
       "frame": {
-        "id": "frame-1797951702707031721-1",
-        "session_id": "demo-solo-ai-vs-saas",
+        "id": "frame-1797955744320144555-1",
+        "session_id": "session-DNR6A2TLAZTCSHC3FHVG2XWNKL",
         "schema_version": "1.0.0",
         "framed_by": "keynote_speaker",
         "core_questions": [
@@ -713,16 +715,16 @@
           "단일 워크플로우 대체 vs 복합 시스템 통합 해자",
           "마진 압박형 초저가 모델 vs 고부가가치 번들링 전략"
         ],
-        "created_at": "2026-12-22T15:01:42.707025714Z"
+        "created_at": "2026-12-22T16:09:04.320138743Z"
       },
       "proceedings": {
-        "id": "proc-1797951702762468498-17",
-        "session_id": "demo-solo-ai-vs-saas",
+        "id": "proc-1797955744359055561-17",
+        "session_id": "session-DNR6A2TLAZTCSHC3FHVG2XWNKL",
         "schema_version": "1.0.0",
         "topic": "1인 AI 스타트업은 기존 SaaS의 해자를 무너뜨릴 수 있는가?",
         "frame": {
-          "id": "frame-1797951702707031721-1",
-          "session_id": "demo-solo-ai-vs-saas",
+          "id": "frame-1797955744320144555-1",
+          "session_id": "session-DNR6A2TLAZTCSHC3FHVG2XWNKL",
           "schema_version": "1.0.0",
           "framed_by": "keynote_speaker",
           "core_questions": [
@@ -744,7 +746,7 @@
             "단일 워크플로우 대체 vs 복합 시스템 통합 해자",
             "마진 압박형 초저가 모델 vs 고부가가치 번들링 전략"
           ],
-          "created_at": "2026-12-22T15:01:42.707025714Z"
+          "created_at": "2026-12-22T16:09:04.320138743Z"
         },
         "key_evidence": [
           {
@@ -805,7 +807,7 @@
         "top_qa": [
           {
             "id": "qa-solo-1",
-            "session_id": "demo-solo-ai-vs-saas",
+            "session_id": "session-DNR6A2TLAZTCSHC3FHVG2XWNKL",
             "schema_version": "1.0.0",
             "kind": "counter_opinion",
             "prompt": "단순 CRM이나 헬프데스크는 대체되어도, 감사 로그와 권한 체계가 얽힌 ERP는 1인 팀이 감당하기 어렵지 않나요?",
@@ -826,14 +828,14 @@
               "tradeoff_analysis": "청중이 바로 가져다 쓸 수 있는 판단 기준으로 답변을 압축하자.",
               "elevated_synthesis": "청중 질문에 담긴 현장 경험과 대안을 Unit Economics & Velocity 관점에서 종합해 답변드리겠습니다. \"1인 AI 스타트업은 기존 SaaS의 해자를 무너뜨릴 수 있는가?\" 문제의 핵심은 단일 해법이 아니라, 단기 실험의 속도와 장기 운영의 신뢰를 단계적으로 분리해 관리하는 데 있습니다. 따라서 첫 단계에서는 되돌리기 쉬운 구간부터 검증하고, 핵심 위험 구간에는 명확한 감사·복구 기준을 두는 것이 가장 현실적인 선택입니다.",
               "referenced_contributions": ["contrib-solo-1"],
-              "answered_at": "2026-12-22T15:01:42.760271962Z"
+              "answered_at": "2026-12-22T16:09:04.354767132Z"
             },
-            "created_at": "2026-12-22T15:01:42.707025714Z",
-            "updated_at": "2026-12-22T15:01:42.760271962Z"
+            "created_at": "2026-12-22T16:09:04.320138743Z",
+            "updated_at": "2026-12-22T16:09:04.354767132Z"
           },
           {
             "id": "qa-solo-2",
-            "session_id": "demo-solo-ai-vs-saas",
+            "session_id": "session-DNR6A2TLAZTCSHC3FHVG2XWNKL",
             "schema_version": "1.0.0",
             "kind": "deeper_question",
             "prompt": "1인 AI 스타트업이 살아남으려면 SaaS를 대체하는 것이 아니라 기존 SaaS의 유통망 위에 얹히는 편이 유리한가요?",
@@ -845,24 +847,184 @@
               "convention_audit": "[Unit Economics & Velocity] Q&A 종합 답변: 1인 AI 스타트업은 기존 SaaS의 해자를 무너뜨릴 수 있는가? 실행 프레임",
               "tradeoff_analysis": "청중이 바로 가져다 쓸 수 있는 판단 기준으로 답변을 압축하자.",
               "elevated_synthesis": "청중 질문에 담긴 현장 경험과 대안을 Unit Economics & Velocity 관점에서 종합해 답변드리겠습니다. \"1인 AI 스타트업은 기존 SaaS의 해자를 무너뜨릴 수 있는가?\" 문제의 핵심은 단일 해법이 아니라, 단기 실험의 속도와 장기 운영의 신뢰를 단계적으로 분리해 관리하는 데 있습니다. 따라서 첫 단계에서는 되돌리기 쉬운 구간부터 검증하고, 핵심 위험 구간에는 명확한 감사·복구 기준을 두는 것이 가장 현실적인 선택입니다.",
-              "answered_at": "2026-12-22T15:01:42.761963243Z"
+              "answered_at": "2026-12-22T16:09:04.358018001Z"
             },
-            "created_at": "2026-12-22T15:01:42.707025714Z",
-            "updated_at": "2026-12-22T15:01:42.761963243Z"
+            "created_at": "2026-12-22T16:09:04.320138743Z",
+            "updated_at": "2026-12-22T16:09:04.358018001Z"
           }
         ],
+        "decision": {
+          "topic": "1인 AI 스타트업은 기존 SaaS의 해자를 무너뜨릴 수 있는가?",
+          "criteria": [
+            {
+              "id": "effect",
+              "name": "효과",
+              "weight": 0.3333333333333333
+            },
+            {
+              "id": "cost",
+              "name": "비용",
+              "weight": 0.2222222222222222
+            },
+            {
+              "id": "reversible",
+              "name": "되돌리기 쉬움",
+              "weight": 0.2222222222222222
+            },
+            {
+              "id": "speed",
+              "name": "실행 속도",
+              "weight": 0.2222222222222222
+            }
+          ],
+          "options": [
+            {
+              "id": "small-first",
+              "title": "작게 시험하고 넓히기",
+              "summary": "일부에서 먼저 해 보고 결과가 좋으면 범위를 넓힌다.",
+              "scores": [
+                {
+                  "criterion_id": "effect",
+                  "score": 4,
+                  "reason": "효과를 확인한 뒤 넓히므로 큰 효과는 늦게 나온다"
+                },
+                {
+                  "criterion_id": "cost",
+                  "score": 4,
+                  "reason": "처음 드는 돈과 사람이 적다"
+                },
+                {
+                  "criterion_id": "reversible",
+                  "score": 5,
+                  "reason": "문제가 생겨도 시험 범위만 되돌리면 된다"
+                },
+                {
+                  "criterion_id": "speed",
+                  "score": 3,
+                  "reason": "시험과 확대 단계를 거쳐 시간이 걸린다"
+                }
+              ],
+              "total": 4
+            },
+            {
+              "id": "keep-current",
+              "title": "지금 방식 유지하기",
+              "summary": "지금 하는 방식을 그대로 두고 문제만 관찰한다.",
+              "scores": [
+                {
+                  "criterion_id": "effect",
+                  "score": 2,
+                  "reason": "문제의 원인을 그대로 둔다"
+                },
+                {
+                  "criterion_id": "cost",
+                  "score": 5,
+                  "reason": "새로 드는 비용이 거의 없다"
+                },
+                {
+                  "criterion_id": "reversible",
+                  "score": 4,
+                  "reason": "바꾸지 않아 되돌릴 일은 없지만 문제가 쌓이면 되돌리기 어렵다"
+                },
+                {
+                  "criterion_id": "speed",
+                  "score": 5,
+                  "reason": "지금 하던 대로 바로 진행한다"
+                }
+              ],
+              "total": 3.7777777780000004
+            },
+            {
+              "id": "big-bang",
+              "title": "한 번에 바꾸기",
+              "summary": "전체를 한꺼번에 바꾸고 바로 적용한다.",
+              "scores": [
+                {
+                  "criterion_id": "effect",
+                  "score": 5,
+                  "reason": "전체를 바꾸므로 효과가 가장 크게 날 수 있다"
+                },
+                {
+                  "criterion_id": "cost",
+                  "score": 2,
+                  "reason": "전환과 교육 비용이 한꺼번에 든다"
+                },
+                {
+                  "criterion_id": "reversible",
+                  "score": 1,
+                  "reason": "실패하면 전체를 다시 되돌려야 한다"
+                },
+                {
+                  "criterion_id": "speed",
+                  "score": 4,
+                  "reason": "한 번에 끝나 결과가 빨리 보인다"
+                }
+              ],
+              "total": 3.222222222
+            }
+          ],
+          "recommended_id": "small-first",
+          "flips": [
+            {
+              "criterion_id": "speed",
+              "option_id": "keep-current",
+              "from_share": 0.2222222222222222,
+              "to_share": 0.29999999992999987
+            },
+            {
+              "criterion_id": "effect",
+              "option_id": "keep-current",
+              "from_share": 0.3333333333333333,
+              "to_share": 0.2500000000937501
+            },
+            {
+              "criterion_id": "cost",
+              "option_id": "keep-current",
+              "from_share": 0.2222222222222222,
+              "to_share": 0.3636363635206609
+            },
+            {
+              "criterion_id": "reversible",
+              "option_id": "big-bang",
+              "from_share": 0.2222222222222222,
+              "to_share": 0.03448275855410227
+            }
+          ],
+          "views": [
+            {
+              "lens": "Macro Structure",
+              "summary": "개회 프레임 확정: 기존 SaaS 고객이 전환 비용을 감수하고 1인 AI 스타트업으로 이동할 결정적 계기는 무엇인가? / 에이전트가 UI를 대체할 때 기존 SaaS의 워크플로우 락인은 얼마나 지속될 수 있는가? / 1인 창업자가 B2B 보안·SLA·유통 병목을 돌파할 현실적인 해법은 무엇인가?"
+            },
+            {
+              "lens": "Unit Economics & Velocity",
+              "summary": "청중 질문에 담긴 현장 경험과 대안을 Unit Economics & Velocity 관점에서 종합해 답변드리겠습니다. \"1인 AI 스타트업은 기존 SaaS의 해자를 무너뜨릴 수 있는가?\" 문제의 핵심은 단일 해법이 아니라, 단기 실험의 속도와 장기 운영의 신뢰를 단계적으로 분리해 관리하는 데 있습니다. 따라서 첫 단계에서는 되돌리기 쉬운 구간부터 검증하고, 핵심 위험 구간에는 명확한 감사·복구 기준을 두는 것이 가장 현실적인 선택입니다."
+            },
+            {
+              "lens": "Enterprise Trust & Moat",
+              "summary": "양측의 주장을 Enterprise Trust & Moat 관점으로 종합해 보면, 초소형 팀의 제품 반복 속도와 마진 구조의 지속 가능성는 전면 대체냐 유지냐의 문제가 아니라 적용 구간과 책임 경계의 문제로 수렴합니다."
+            },
+            {
+              "lens": "Capital & Distribution",
+              "summary": "양측의 주장을 Capital & Distribution 관점으로 종합해 보면, 초소형 팀의 제품 반복 속도와 마진 구조의 지속 가능성는 전면 대체냐 유지냐의 문제가 아니라 적용 구간과 책임 경계의 문제로 수렴합니다."
+            }
+          ],
+          "caveats": [
+            "예시 대본으로 만든 결과입니다. 실제 분석이 아닙니다.",
+            "실제 현장의 비용과 효과 수치는 확인하지 않았습니다."
+          ]
+        },
         "spinoff_seed_topics": [
           "1인 AI 스타트업은 기존 SaaS의 해자를 무너뜨릴 수 있는가? — 심화 후속 포럼",
           "초소형 팀의 제품 반복 속도와 마진 구조의 지속 가능성 집중 토론"
         ],
-        "created_at": "2026-12-22T15:01:42.762466695Z"
+        "created_at": "2026-12-22T16:09:04.359050454Z"
       },
-      "created_at": "2026-12-22T15:01:42.707025714Z",
-      "updated_at": "2026-12-22T15:01:42.762677087Z"
+      "created_at": "2026-12-22T16:09:04.320138743Z",
+      "updated_at": "2026-12-22T16:09:04.359842466Z"
     },
     "frame": {
-      "id": "frame-1797951702707031721-1",
-      "session_id": "demo-solo-ai-vs-saas",
+      "id": "frame-1797955744320144555-1",
+      "session_id": "session-DNR6A2TLAZTCSHC3FHVG2XWNKL",
       "schema_version": "1.0.0",
       "framed_by": "keynote_speaker",
       "core_questions": [
@@ -884,12 +1046,12 @@
         "단일 워크플로우 대체 vs 복합 시스템 통합 해자",
         "마진 압박형 초저가 모델 vs 고부가가치 번들링 전략"
       ],
-      "created_at": "2026-12-22T15:01:42.707025714Z"
+      "created_at": "2026-12-22T16:09:04.320138743Z"
     },
     "issue_summaries": [
       {
-        "id": "sum-1797951702747177860-3",
-        "session_id": "demo-solo-ai-vs-saas",
+        "id": "sum-1797955744336502391-3",
+        "session_id": "session-DNR6A2TLAZTCSHC3FHVG2XWNKL",
         "schema_version": "1.0.0",
         "speaker_id": "presenter-seo",
         "subtopic": "초소형 팀의 제품 반복 속도와 마진 구조",
@@ -920,11 +1082,11 @@
             "raised_by": "presenter-seo"
           }
         ],
-        "created_at": "2026-12-22T15:01:42.747177764Z"
+        "created_at": "2026-12-22T16:09:04.33650205Z"
       },
       {
-        "id": "sum-1797951702747416494-5",
-        "session_id": "demo-solo-ai-vs-saas",
+        "id": "sum-1797955744336821463-5",
+        "session_id": "session-DNR6A2TLAZTCSHC3FHVG2XWNKL",
         "schema_version": "1.0.0",
         "speaker_id": "presenter-min",
         "subtopic": "데이터 거버넌스, SLA, 유통 채널의 방어력",
@@ -955,13 +1117,13 @@
             "raised_by": "presenter-min"
           }
         ],
-        "created_at": "2026-12-22T15:01:42.747177764Z"
+        "created_at": "2026-12-22T16:09:04.33650205Z"
       }
     ],
     "stage_events": [
       {
-        "id": "ev-1797951702745439372-2",
-        "session_id": "demo-solo-ai-vs-saas",
+        "id": "ev-1797955744334347910-2",
+        "session_id": "session-DNR6A2TLAZTCSHC3FHVG2XWNKL",
         "schema_version": "1.0.0",
         "seq": 1,
         "phase_id": "opening-keynote",
@@ -982,11 +1144,11 @@
           }
         },
         "token_count": 0,
-        "timestamp": "2026-12-22T15:01:42.745440846Z"
+        "timestamp": "2026-12-22T16:09:04.334349574Z"
       },
       {
-        "id": "ev-1797951702747278892-4",
-        "session_id": "demo-solo-ai-vs-saas",
+        "id": "ev-1797955744336647554-4",
+        "session_id": "session-DNR6A2TLAZTCSHC3FHVG2XWNKL",
         "schema_version": "1.0.0",
         "seq": 2,
         "phase_id": "expert-presentations",
@@ -1009,11 +1171,11 @@
           }
         },
         "token_count": 208,
-        "timestamp": "2026-12-22T15:01:42.747279713Z"
+        "timestamp": "2026-12-22T16:09:04.336648888Z"
       },
       {
-        "id": "ev-1797951702747461283-6",
-        "session_id": "demo-solo-ai-vs-saas",
+        "id": "ev-1797955744336901541-6",
+        "session_id": "session-DNR6A2TLAZTCSHC3FHVG2XWNKL",
         "schema_version": "1.0.0",
         "seq": 3,
         "phase_id": "expert-presentations",
@@ -1036,11 +1198,11 @@
           }
         },
         "token_count": 210,
-        "timestamp": "2026-12-22T15:01:42.747461791Z"
+        "timestamp": "2026-12-22T16:09:04.336902695Z"
       },
       {
-        "id": "ev-1797951702749341540-7",
-        "session_id": "demo-solo-ai-vs-saas",
+        "id": "ev-1797955744341257768-7",
+        "session_id": "session-DNR6A2TLAZTCSHC3FHVG2XWNKL",
         "schema_version": "1.0.0",
         "seq": 4,
         "phase_id": "panel-debate",
@@ -1065,11 +1227,11 @@
           }
         },
         "token_count": 72,
-        "timestamp": "2026-12-22T15:01:42.749342454Z"
+        "timestamp": "2026-12-22T16:09:04.341259767Z"
       },
       {
-        "id": "ev-1797951702751014932-8",
-        "session_id": "demo-solo-ai-vs-saas",
+        "id": "ev-1797955744344659078-8",
+        "session_id": "session-DNR6A2TLAZTCSHC3FHVG2XWNKL",
         "schema_version": "1.0.0",
         "seq": 5,
         "phase_id": "panel-debate",
@@ -1094,11 +1256,11 @@
           }
         },
         "token_count": 80,
-        "timestamp": "2026-12-22T15:01:42.751015541Z"
+        "timestamp": "2026-12-22T16:09:04.344661146Z"
       },
       {
-        "id": "ev-1797951702752591651-9",
-        "session_id": "demo-solo-ai-vs-saas",
+        "id": "ev-1797955744347742514-9",
+        "session_id": "session-DNR6A2TLAZTCSHC3FHVG2XWNKL",
         "schema_version": "1.0.0",
         "seq": 6,
         "phase_id": "panel-debate",
@@ -1123,11 +1285,11 @@
           }
         },
         "token_count": 80,
-        "timestamp": "2026-12-22T15:01:42.752592244Z"
+        "timestamp": "2026-12-22T16:09:04.347744029Z"
       },
       {
-        "id": "ev-1797951702754337992-10",
-        "session_id": "demo-solo-ai-vs-saas",
+        "id": "ev-1797955744349729632-10",
+        "session_id": "session-DNR6A2TLAZTCSHC3FHVG2XWNKL",
         "schema_version": "1.0.0",
         "seq": 7,
         "phase_id": "panel-debate",
@@ -1152,11 +1314,11 @@
           }
         },
         "token_count": 81,
-        "timestamp": "2026-12-22T15:01:42.754338905Z"
+        "timestamp": "2026-12-22T16:09:04.349730606Z"
       },
       {
-        "id": "ev-1797951702756562056-11",
-        "session_id": "demo-solo-ai-vs-saas",
+        "id": "ev-1797955744351451813-11",
+        "session_id": "session-DNR6A2TLAZTCSHC3FHVG2XWNKL",
         "schema_version": "1.0.0",
         "seq": 8,
         "phase_id": "panel-debate",
@@ -1181,11 +1343,11 @@
           }
         },
         "token_count": 80,
-        "timestamp": "2026-12-22T15:01:42.756562958Z"
+        "timestamp": "2026-12-22T16:09:04.351452554Z"
       },
       {
-        "id": "ev-1797951702758205847-12",
-        "session_id": "demo-solo-ai-vs-saas",
+        "id": "ev-1797955744352972748-12",
+        "session_id": "session-DNR6A2TLAZTCSHC3FHVG2XWNKL",
         "schema_version": "1.0.0",
         "seq": 9,
         "phase_id": "panel-debate",
@@ -1210,11 +1372,11 @@
           }
         },
         "token_count": 80,
-        "timestamp": "2026-12-22T15:01:42.758206914Z"
+        "timestamp": "2026-12-22T16:09:04.352973358Z"
       },
       {
-        "id": "ev-1797951702760419921-14",
-        "session_id": "demo-solo-ai-vs-saas",
+        "id": "ev-1797955744354935551-14",
+        "session_id": "session-DNR6A2TLAZTCSHC3FHVG2XWNKL",
         "schema_version": "1.0.0",
         "seq": 10,
         "phase_id": "audience-qa",
@@ -1236,11 +1398,11 @@
           }
         },
         "token_count": 143,
-        "timestamp": "2026-12-22T15:01:42.760420798Z"
+        "timestamp": "2026-12-22T16:09:04.354936575Z"
       },
       {
-        "id": "ev-1797951702762062142-16",
-        "session_id": "demo-solo-ai-vs-saas",
+        "id": "ev-1797955744358236716-16",
+        "session_id": "session-DNR6A2TLAZTCSHC3FHVG2XWNKL",
         "schema_version": "1.0.0",
         "seq": 11,
         "phase_id": "audience-qa",
@@ -1262,13 +1424,13 @@
           }
         },
         "token_count": 143,
-        "timestamp": "2026-12-22T15:01:42.762063189Z"
+        "timestamp": "2026-12-22T16:09:04.358238258Z"
       }
     ],
     "qa_items": [
       {
         "id": "qa-solo-1",
-        "session_id": "demo-solo-ai-vs-saas",
+        "session_id": "session-DNR6A2TLAZTCSHC3FHVG2XWNKL",
         "schema_version": "1.0.0",
         "kind": "counter_opinion",
         "prompt": "단순 CRM이나 헬프데스크는 대체되어도, 감사 로그와 권한 체계가 얽힌 ERP는 1인 팀이 감당하기 어렵지 않나요?",
@@ -1289,14 +1451,14 @@
           "tradeoff_analysis": "청중이 바로 가져다 쓸 수 있는 판단 기준으로 답변을 압축하자.",
           "elevated_synthesis": "청중 질문에 담긴 현장 경험과 대안을 Unit Economics & Velocity 관점에서 종합해 답변드리겠습니다. \"1인 AI 스타트업은 기존 SaaS의 해자를 무너뜨릴 수 있는가?\" 문제의 핵심은 단일 해법이 아니라, 단기 실험의 속도와 장기 운영의 신뢰를 단계적으로 분리해 관리하는 데 있습니다. 따라서 첫 단계에서는 되돌리기 쉬운 구간부터 검증하고, 핵심 위험 구간에는 명확한 감사·복구 기준을 두는 것이 가장 현실적인 선택입니다.",
           "referenced_contributions": ["contrib-solo-1"],
-          "answered_at": "2026-12-22T15:01:42.760271962Z"
+          "answered_at": "2026-12-22T16:09:04.354767132Z"
         },
-        "created_at": "2026-12-22T15:01:42.707025714Z",
-        "updated_at": "2026-12-22T15:01:42.760271962Z"
+        "created_at": "2026-12-22T16:09:04.320138743Z",
+        "updated_at": "2026-12-22T16:09:04.354767132Z"
       },
       {
         "id": "qa-solo-2",
-        "session_id": "demo-solo-ai-vs-saas",
+        "session_id": "session-DNR6A2TLAZTCSHC3FHVG2XWNKL",
         "schema_version": "1.0.0",
         "kind": "deeper_question",
         "prompt": "1인 AI 스타트업이 살아남으려면 SaaS를 대체하는 것이 아니라 기존 SaaS의 유통망 위에 얹히는 편이 유리한가요?",
@@ -1308,20 +1470,20 @@
           "convention_audit": "[Unit Economics & Velocity] Q&A 종합 답변: 1인 AI 스타트업은 기존 SaaS의 해자를 무너뜨릴 수 있는가? 실행 프레임",
           "tradeoff_analysis": "청중이 바로 가져다 쓸 수 있는 판단 기준으로 답변을 압축하자.",
           "elevated_synthesis": "청중 질문에 담긴 현장 경험과 대안을 Unit Economics & Velocity 관점에서 종합해 답변드리겠습니다. \"1인 AI 스타트업은 기존 SaaS의 해자를 무너뜨릴 수 있는가?\" 문제의 핵심은 단일 해법이 아니라, 단기 실험의 속도와 장기 운영의 신뢰를 단계적으로 분리해 관리하는 데 있습니다. 따라서 첫 단계에서는 되돌리기 쉬운 구간부터 검증하고, 핵심 위험 구간에는 명확한 감사·복구 기준을 두는 것이 가장 현실적인 선택입니다.",
-          "answered_at": "2026-12-22T15:01:42.761963243Z"
+          "answered_at": "2026-12-22T16:09:04.358018001Z"
         },
-        "created_at": "2026-12-22T15:01:42.707025714Z",
-        "updated_at": "2026-12-22T15:01:42.761963243Z"
+        "created_at": "2026-12-22T16:09:04.320138743Z",
+        "updated_at": "2026-12-22T16:09:04.358018001Z"
       }
     ],
     "proceedings": {
-      "id": "proc-1797951702762468498-17",
-      "session_id": "demo-solo-ai-vs-saas",
+      "id": "proc-1797955744359055561-17",
+      "session_id": "session-DNR6A2TLAZTCSHC3FHVG2XWNKL",
       "schema_version": "1.0.0",
       "topic": "1인 AI 스타트업은 기존 SaaS의 해자를 무너뜨릴 수 있는가?",
       "frame": {
-        "id": "frame-1797951702707031721-1",
-        "session_id": "demo-solo-ai-vs-saas",
+        "id": "frame-1797955744320144555-1",
+        "session_id": "session-DNR6A2TLAZTCSHC3FHVG2XWNKL",
         "schema_version": "1.0.0",
         "framed_by": "keynote_speaker",
         "core_questions": [
@@ -1343,7 +1505,7 @@
           "단일 워크플로우 대체 vs 복합 시스템 통합 해자",
           "마진 압박형 초저가 모델 vs 고부가가치 번들링 전략"
         ],
-        "created_at": "2026-12-22T15:01:42.707025714Z"
+        "created_at": "2026-12-22T16:09:04.320138743Z"
       },
       "key_evidence": [
         {
@@ -1404,7 +1566,7 @@
       "top_qa": [
         {
           "id": "qa-solo-1",
-          "session_id": "demo-solo-ai-vs-saas",
+          "session_id": "session-DNR6A2TLAZTCSHC3FHVG2XWNKL",
           "schema_version": "1.0.0",
           "kind": "counter_opinion",
           "prompt": "단순 CRM이나 헬프데스크는 대체되어도, 감사 로그와 권한 체계가 얽힌 ERP는 1인 팀이 감당하기 어렵지 않나요?",
@@ -1425,14 +1587,14 @@
             "tradeoff_analysis": "청중이 바로 가져다 쓸 수 있는 판단 기준으로 답변을 압축하자.",
             "elevated_synthesis": "청중 질문에 담긴 현장 경험과 대안을 Unit Economics & Velocity 관점에서 종합해 답변드리겠습니다. \"1인 AI 스타트업은 기존 SaaS의 해자를 무너뜨릴 수 있는가?\" 문제의 핵심은 단일 해법이 아니라, 단기 실험의 속도와 장기 운영의 신뢰를 단계적으로 분리해 관리하는 데 있습니다. 따라서 첫 단계에서는 되돌리기 쉬운 구간부터 검증하고, 핵심 위험 구간에는 명확한 감사·복구 기준을 두는 것이 가장 현실적인 선택입니다.",
             "referenced_contributions": ["contrib-solo-1"],
-            "answered_at": "2026-12-22T15:01:42.760271962Z"
+            "answered_at": "2026-12-22T16:09:04.354767132Z"
           },
-          "created_at": "2026-12-22T15:01:42.707025714Z",
-          "updated_at": "2026-12-22T15:01:42.760271962Z"
+          "created_at": "2026-12-22T16:09:04.320138743Z",
+          "updated_at": "2026-12-22T16:09:04.354767132Z"
         },
         {
           "id": "qa-solo-2",
-          "session_id": "demo-solo-ai-vs-saas",
+          "session_id": "session-DNR6A2TLAZTCSHC3FHVG2XWNKL",
           "schema_version": "1.0.0",
           "kind": "deeper_question",
           "prompt": "1인 AI 스타트업이 살아남으려면 SaaS를 대체하는 것이 아니라 기존 SaaS의 유통망 위에 얹히는 편이 유리한가요?",
@@ -1444,17 +1606,177 @@
             "convention_audit": "[Unit Economics & Velocity] Q&A 종합 답변: 1인 AI 스타트업은 기존 SaaS의 해자를 무너뜨릴 수 있는가? 실행 프레임",
             "tradeoff_analysis": "청중이 바로 가져다 쓸 수 있는 판단 기준으로 답변을 압축하자.",
             "elevated_synthesis": "청중 질문에 담긴 현장 경험과 대안을 Unit Economics & Velocity 관점에서 종합해 답변드리겠습니다. \"1인 AI 스타트업은 기존 SaaS의 해자를 무너뜨릴 수 있는가?\" 문제의 핵심은 단일 해법이 아니라, 단기 실험의 속도와 장기 운영의 신뢰를 단계적으로 분리해 관리하는 데 있습니다. 따라서 첫 단계에서는 되돌리기 쉬운 구간부터 검증하고, 핵심 위험 구간에는 명확한 감사·복구 기준을 두는 것이 가장 현실적인 선택입니다.",
-            "answered_at": "2026-12-22T15:01:42.761963243Z"
+            "answered_at": "2026-12-22T16:09:04.358018001Z"
           },
-          "created_at": "2026-12-22T15:01:42.707025714Z",
-          "updated_at": "2026-12-22T15:01:42.761963243Z"
+          "created_at": "2026-12-22T16:09:04.320138743Z",
+          "updated_at": "2026-12-22T16:09:04.358018001Z"
         }
       ],
+      "decision": {
+        "topic": "1인 AI 스타트업은 기존 SaaS의 해자를 무너뜨릴 수 있는가?",
+        "criteria": [
+          {
+            "id": "effect",
+            "name": "효과",
+            "weight": 0.3333333333333333
+          },
+          {
+            "id": "cost",
+            "name": "비용",
+            "weight": 0.2222222222222222
+          },
+          {
+            "id": "reversible",
+            "name": "되돌리기 쉬움",
+            "weight": 0.2222222222222222
+          },
+          {
+            "id": "speed",
+            "name": "실행 속도",
+            "weight": 0.2222222222222222
+          }
+        ],
+        "options": [
+          {
+            "id": "small-first",
+            "title": "작게 시험하고 넓히기",
+            "summary": "일부에서 먼저 해 보고 결과가 좋으면 범위를 넓힌다.",
+            "scores": [
+              {
+                "criterion_id": "effect",
+                "score": 4,
+                "reason": "효과를 확인한 뒤 넓히므로 큰 효과는 늦게 나온다"
+              },
+              {
+                "criterion_id": "cost",
+                "score": 4,
+                "reason": "처음 드는 돈과 사람이 적다"
+              },
+              {
+                "criterion_id": "reversible",
+                "score": 5,
+                "reason": "문제가 생겨도 시험 범위만 되돌리면 된다"
+              },
+              {
+                "criterion_id": "speed",
+                "score": 3,
+                "reason": "시험과 확대 단계를 거쳐 시간이 걸린다"
+              }
+            ],
+            "total": 4
+          },
+          {
+            "id": "keep-current",
+            "title": "지금 방식 유지하기",
+            "summary": "지금 하는 방식을 그대로 두고 문제만 관찰한다.",
+            "scores": [
+              {
+                "criterion_id": "effect",
+                "score": 2,
+                "reason": "문제의 원인을 그대로 둔다"
+              },
+              {
+                "criterion_id": "cost",
+                "score": 5,
+                "reason": "새로 드는 비용이 거의 없다"
+              },
+              {
+                "criterion_id": "reversible",
+                "score": 4,
+                "reason": "바꾸지 않아 되돌릴 일은 없지만 문제가 쌓이면 되돌리기 어렵다"
+              },
+              {
+                "criterion_id": "speed",
+                "score": 5,
+                "reason": "지금 하던 대로 바로 진행한다"
+              }
+            ],
+            "total": 3.7777777780000004
+          },
+          {
+            "id": "big-bang",
+            "title": "한 번에 바꾸기",
+            "summary": "전체를 한꺼번에 바꾸고 바로 적용한다.",
+            "scores": [
+              {
+                "criterion_id": "effect",
+                "score": 5,
+                "reason": "전체를 바꾸므로 효과가 가장 크게 날 수 있다"
+              },
+              {
+                "criterion_id": "cost",
+                "score": 2,
+                "reason": "전환과 교육 비용이 한꺼번에 든다"
+              },
+              {
+                "criterion_id": "reversible",
+                "score": 1,
+                "reason": "실패하면 전체를 다시 되돌려야 한다"
+              },
+              {
+                "criterion_id": "speed",
+                "score": 4,
+                "reason": "한 번에 끝나 결과가 빨리 보인다"
+              }
+            ],
+            "total": 3.222222222
+          }
+        ],
+        "recommended_id": "small-first",
+        "flips": [
+          {
+            "criterion_id": "speed",
+            "option_id": "keep-current",
+            "from_share": 0.2222222222222222,
+            "to_share": 0.29999999992999987
+          },
+          {
+            "criterion_id": "effect",
+            "option_id": "keep-current",
+            "from_share": 0.3333333333333333,
+            "to_share": 0.2500000000937501
+          },
+          {
+            "criterion_id": "cost",
+            "option_id": "keep-current",
+            "from_share": 0.2222222222222222,
+            "to_share": 0.3636363635206609
+          },
+          {
+            "criterion_id": "reversible",
+            "option_id": "big-bang",
+            "from_share": 0.2222222222222222,
+            "to_share": 0.03448275855410227
+          }
+        ],
+        "views": [
+          {
+            "lens": "Macro Structure",
+            "summary": "개회 프레임 확정: 기존 SaaS 고객이 전환 비용을 감수하고 1인 AI 스타트업으로 이동할 결정적 계기는 무엇인가? / 에이전트가 UI를 대체할 때 기존 SaaS의 워크플로우 락인은 얼마나 지속될 수 있는가? / 1인 창업자가 B2B 보안·SLA·유통 병목을 돌파할 현실적인 해법은 무엇인가?"
+          },
+          {
+            "lens": "Unit Economics & Velocity",
+            "summary": "청중 질문에 담긴 현장 경험과 대안을 Unit Economics & Velocity 관점에서 종합해 답변드리겠습니다. \"1인 AI 스타트업은 기존 SaaS의 해자를 무너뜨릴 수 있는가?\" 문제의 핵심은 단일 해법이 아니라, 단기 실험의 속도와 장기 운영의 신뢰를 단계적으로 분리해 관리하는 데 있습니다. 따라서 첫 단계에서는 되돌리기 쉬운 구간부터 검증하고, 핵심 위험 구간에는 명확한 감사·복구 기준을 두는 것이 가장 현실적인 선택입니다."
+          },
+          {
+            "lens": "Enterprise Trust & Moat",
+            "summary": "양측의 주장을 Enterprise Trust & Moat 관점으로 종합해 보면, 초소형 팀의 제품 반복 속도와 마진 구조의 지속 가능성는 전면 대체냐 유지냐의 문제가 아니라 적용 구간과 책임 경계의 문제로 수렴합니다."
+          },
+          {
+            "lens": "Capital & Distribution",
+            "summary": "양측의 주장을 Capital & Distribution 관점으로 종합해 보면, 초소형 팀의 제품 반복 속도와 마진 구조의 지속 가능성는 전면 대체냐 유지냐의 문제가 아니라 적용 구간과 책임 경계의 문제로 수렴합니다."
+          }
+        ],
+        "caveats": [
+          "예시 대본으로 만든 결과입니다. 실제 분석이 아닙니다.",
+          "실제 현장의 비용과 효과 수치는 확인하지 않았습니다."
+        ]
+      },
       "spinoff_seed_topics": [
         "1인 AI 스타트업은 기존 SaaS의 해자를 무너뜨릴 수 있는가? — 심화 후속 포럼",
         "초소형 팀의 제품 반복 속도와 마진 구조의 지속 가능성 집중 토론"
       ],
-      "created_at": "2026-12-22T15:01:42.762466695Z"
+      "created_at": "2026-12-22T16:09:04.359050454Z"
     }
   },
   "frames": [
@@ -1552,11 +1874,11 @@
     "convention_audit": "[Unit Economics & Velocity] Q&A 종합 답변: 1인 AI 스타트업은 기존 SaaS의 해자를 무너뜨릴 수 있는가? 실행 프레임",
     "tradeoff_analysis": "청중이 바로 가져다 쓸 수 있는 판단 기준으로 답변을 압축하자.",
     "elevated_synthesis": "청중 질문에 담긴 현장 경험과 대안을 Unit Economics & Velocity 관점에서 종합해 답변드리겠습니다. \"1인 AI 스타트업은 기존 SaaS의 해자를 무너뜨릴 수 있는가?\" 문제의 핵심은 단일 해법이 아니라, 단기 실험의 속도와 장기 운영의 신뢰를 단계적으로 분리해 관리하는 데 있습니다. 따라서 첫 단계에서는 되돌리기 쉬운 구간부터 검증하고, 핵심 위험 구간에는 명확한 감사·복구 기준을 두는 것이 가장 현실적인 선택입니다.",
-    "answered_at": "2026-12-22T15:01:42.769568397Z"
+    "answered_at": "2026-12-22T16:09:04.374297516Z"
   },
   "answerEvent": {
-    "id": "ev-1797951702769704418-22",
-    "session_id": "session-1797951702765639320-18",
+    "id": "ev-1797955744374514219-21",
+    "session_id": "session-KALFNFBSHPIVUJKH66BYC3NPC6",
     "schema_version": "1.0.0",
     "seq": 2,
     "phase_id": "expert-presentations",
@@ -1578,6 +1900,6 @@
       }
     },
     "token_count": 143,
-    "timestamp": "2026-12-22T15:01:42.769705437Z"
+    "timestamp": "2026-12-22T16:09:04.374516464Z"
   }
 }

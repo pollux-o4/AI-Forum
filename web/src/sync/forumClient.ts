@@ -1,3 +1,4 @@
+import type { Account, Analysis, Guest, Invite, PlanId } from "../protocol/account";
 import type {
   ContributionKind,
   ControlMode,
@@ -21,6 +22,8 @@ interface CreateSessionRequest {
   frame?: DiscussionFrame;
   control_mode?: ControlMode;
   venue_theme?: VenueTheme;
+  /** hosted면 서비스의 AI가, 아니면 예시 대본이 말한다. */
+  engine?: "hosted" | "demo";
 }
 
 interface SubmitQaItemRequest {
@@ -30,13 +33,11 @@ interface SubmitQaItemRequest {
 }
 
 interface AddQaContributionRequest {
-  author_id?: string;
   kind: ContributionKind;
   body: string;
 }
 
 interface UpvoteQaItemRequest {
-  voter_id?: string;
   delta: number;
 }
 
@@ -51,6 +52,17 @@ interface ForumClientOptions {
 
 interface ErrorPayload {
   error?: string;
+  code?: string;
+}
+
+/** 서버가 거절한 요청. code로 이유를 구분한다. */
+export class RequestError extends Error {
+  constructor(
+    message: string,
+    readonly code?: string,
+  ) {
+    super(message);
+  }
 }
 
 function normalizeBaseUrl(baseUrl?: string): string {
@@ -64,26 +76,28 @@ function encodeId(id: string): string {
   return encodeURIComponent(id);
 }
 
-async function readErrorMessage(response: Response): Promise<string> {
+async function readError(response: Response): Promise<RequestError> {
   const fallback = `Request failed with status ${response.status}${response.statusText ? ` ${response.statusText}` : ""}`;
   try {
     const contentType = response.headers.get("content-type") ?? "";
     if (contentType.includes("application/json")) {
       const data = (await response.json()) as ErrorPayload;
       if (typeof data?.error === "string" && data.error.trim().length > 0) {
-        return data.error;
+        return new RequestError(data.error, data.code);
       }
     } else {
       const text = (await response.text()).trim();
       if (text.length > 0) {
-        return text;
+        return new RequestError(text);
       }
     }
   } catch {
     // Fall back to HTTP status message when response body cannot be parsed.
   }
-  return fallback;
+  return new RequestError(fallback);
 }
+
+const ACCOUNT = "/api/account";
 
 export function createForumClient(options: ForumClientOptions = {}) {
   const baseUrl = normalizeBaseUrl(options.baseUrl);
@@ -94,25 +108,48 @@ export function createForumClient(options: ForumClientOptions = {}) {
     if (init?.body !== undefined && !headers.has("content-type")) {
       headers.set("content-type", "application/json");
     }
-    const response = await fetchImpl(`${baseUrl}${path}`, {
-      ...init,
-      headers,
-    });
-    if (!response.ok) {
-      throw new Error(await readErrorMessage(response));
+    const send = () => fetchImpl(`${baseUrl}${path}`, { ...init, headers });
+    let response = await send();
+    if (response.status === 401 && path !== ACCOUNT) {
+      // 첫 방문에는 계정을 여는 요청이 끝난 뒤 한 번만 다시 보낸다.
+      await getAccount();
+      response = await send();
     }
+    if (!response.ok) throw await readError(response);
     return (await response.json()) as T;
   }
+
+  /** 동시에 여러 번 불러도 계정은 하나만 열린다. */
+  let opening: Promise<Account> | null = null;
+  function getAccount(): Promise<Account> {
+    opening ??= requestJson<Account>(ACCOUNT).finally(() => {
+      opening = null;
+    });
+    return opening;
+  }
+  const post = <T>(path: string, body: unknown = {}) =>
+    requestJson<T>(path, { method: "POST", body: JSON.stringify(body) });
 
   async function requestText(path: string, init?: RequestInit): Promise<string> {
     const response = await fetchImpl(`${baseUrl}${path}`, init);
     if (!response.ok) {
-      throw new Error(await readErrorMessage(response));
+      throw await readError(response);
     }
     return response.text();
   }
 
   return {
+    getAccount,
+    createAccountKey: () => post<{ key: string }>(`${ACCOUNT}/keys`),
+    restoreAccount: (key: string) => post<Account>(`${ACCOUNT}/restore`, { key }),
+    checkout: (plan: PlanId) => post<{ url: string }>(`${ACCOUNT}/checkout`, { plan }),
+    openPortal: () => post<{ url: string }>(`${ACCOUNT}/portal`),
+    listAnalyses: () => requestJson<Analysis[]>("/api/analyses"),
+    createAnalysis: (topic: string) => post<Analysis>("/api/analyses", { topic }),
+    inviteGuest: (sessionId: string) => post<Invite>(`/api/sessions/${encodeId(sessionId)}/invite`),
+    listGuests: (sessionId: string) =>
+      requestJson<Guest[]>(`/api/sessions/${encodeId(sessionId)}/guests`),
+
     listPresets(): Promise<ForumPreset[]> {
       return requestJson<ForumPreset[]>("/api/presets");
     },

@@ -43,7 +43,7 @@ export const SpeakUp: Story = {
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(await canvas.findByRole("tab", { name: "사회자 도구" }));
     await userEvent.type(
-      canvas.getByRole("textbox", { name: "무대에서 하고 싶은 말" }),
+      await canvas.findByRole("textbox", { name: "무대에서 하고 싶은 말" }),
       "전환 비용부터 따져 봅시다{Enter}",
     );
     await expect(await canvas.findByText("전환 비용부터 따져 봅시다")).toBeVisible();
@@ -53,7 +53,7 @@ export const InsertPhase: Story = {
   name: "진행 중 → 발표를 추가하면",
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(await canvas.findByRole("tab", { name: "사회자 도구" }));
-    await userEvent.click(canvas.getByRole("button", { name: "발표 추가" }));
+    await userEvent.click(await canvas.findByRole("button", { name: "발표 추가" }));
     await expect(await canvas.findByText("보충 발표")).toBeInTheDocument();
   },
 };

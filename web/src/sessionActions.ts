@@ -1,27 +1,19 @@
 import type { Dispatch, MutableRefObject, SetStateAction } from "react";
 import type { ForumClient } from "./connection";
+import type { NewForum } from "./hud/ForumForm";
 import type {
   ContributionKind,
   ControlMode,
   ForumStage,
   InterventionKind,
-  Participant,
   QaBoardItem,
   QuestionKind,
   SessionSnapshot,
   StageCommand,
-  VenueTheme,
 } from "./protocol/forum";
 import { toIntervention } from "./sessionErrors";
 import { saveMarkdown } from "./sessionUrl";
 import type { SessionSyncClient } from "./sync/wsClient";
-
-interface NewForum {
-  topic: string;
-  presetId?: string;
-  venueTheme: VenueTheme;
-  participants: Participant[];
-}
 
 interface SessionActionDeps {
   client: ForumClient;
@@ -32,8 +24,8 @@ interface SessionActionDeps {
   setSpeaking: Dispatch<SetStateAction<number>>;
   setNotice: Dispatch<SetStateAction<string | null>>;
   setToneLevel: Dispatch<SetStateAction<number>>;
-  accept: (next: SessionSnapshot) => void;
-  open: (id: string) => void;
+  /** 새로 만든 포럼으로 들어간다. */
+  enter: (next: SessionSnapshot) => void;
   reportError: (err: unknown) => void;
 }
 
@@ -47,8 +39,7 @@ export function createSessionActions(deps: SessionActionDeps) {
     setSpeaking,
     setNotice,
     setToneLevel,
-    accept,
-    open,
+    enter,
     reportError,
   } = deps;
 
@@ -93,10 +84,6 @@ export function createSessionActions(deps: SessionActionDeps) {
     return step(sessionId);
   };
   const toBoard = (item: QaBoardItem) => sync.current?.applyQaItem(item);
-  const enter = (next: SessionSnapshot) => {
-    accept(next);
-    open(next.session.id);
-  };
   const act = async (
     call: (sessionId: string) => Promise<SessionSnapshot>,
     quiet = false,
@@ -118,6 +105,7 @@ export function createSessionActions(deps: SessionActionDeps) {
             topic: input.topic,
             venue_theme: input.venueTheme,
             participants: input.participants,
+            engine: input.engine,
           }),
         );
         return true;

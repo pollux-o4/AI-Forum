@@ -21,10 +21,18 @@ interface QaCardProps extends QaActions {
   item: QaBoardItem;
   mergeCandidates: readonly QaBoardItem[];
   busy: boolean;
+  readOnly?: boolean;
   speakerName: (id: string) => string;
 }
 
-export function QaCard({ item, mergeCandidates, busy, speakerName, ...actions }: QaCardProps) {
+export function QaCard({
+  item,
+  mergeCandidates,
+  busy,
+  readOnly,
+  speakerName,
+  ...actions
+}: QaCardProps) {
   const [panel, setPanel] = useState<"contribute" | "merge" | null>(null);
   const status = item.status ?? "open";
   const isOpen = status === "open";
@@ -35,7 +43,7 @@ export function QaCard({ item, mergeCandidates, busy, speakerName, ...actions }:
     <li className="card flex items-start gap-4">
       <UpvoteButton
         count={item.upvotes}
-        disabled={status === "merged"}
+        disabled={readOnly || status === "merged"}
         onUpvote={() => actions.onUpvote(item.id)}
       />
       <div className="min-w-0 flex-1">
@@ -59,7 +67,7 @@ export function QaCard({ item, mergeCandidates, busy, speakerName, ...actions }:
         {item.answer ? (
           <AnswerView answer={item.answer} speaker={speakerName(item.answer.speaker_id)} />
         ) : null}
-        <div className="mt-3 flex flex-wrap gap-1">
+        <div hidden={readOnly} className="mt-3 flex flex-wrap gap-1">
           {canAnswer ? (
             <button
               type="button"

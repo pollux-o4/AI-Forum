@@ -6,13 +6,15 @@ import {
   CHARACTER_ACTION_STATES,
   CONTRIBUTION_KINDS,
   CONTROL_MODES,
+  type Decision,
+  ENGINES,
   EXECUTION_MODES,
   FORUM_STAGES,
   type ForumBlueprint,
+  type ForumProceedings,
   FRAME_AUTHORS,
   INTERVENTION_KINDS,
   type IssueSummary,
-  MCP_TOOL_NAMES,
   PARTICIPANT_ROLES,
   type Participant,
   PROTOCOL_SCHEMA_VERSION,
@@ -53,7 +55,7 @@ const ENUM_PARITY: ReadonlyArray<[string, readonly string[]]> = [
   ["QuestionKind", QUESTION_KINDS],
   ["ContributionKind", CONTRIBUTION_KINDS],
   ["QaItemStatus", QA_ITEM_STATUSES],
-  ["McpToolName", MCP_TOOL_NAMES],
+  ["Engine", ENGINES],
   ["VenueTheme", VENUE_THEMES],
 ];
 
@@ -77,7 +79,12 @@ const OBJECT_DEFS = [
   "QaBoardItem",
   "ForumProceedings",
   "ForumSession",
-  "McpAgentBridge",
+  "Criterion",
+  "OptionScore",
+  "Option",
+  "ExpertView",
+  "Flip",
+  "Decision",
   "SessionSnapshot",
 ] as const;
 
@@ -218,6 +225,63 @@ describe("data_001 schema parity", () => {
 
   it.each(ENUM_PARITY)("matches %s enum verbatim with JSON Schema", (defName, values) => {
     expect(values).toEqual(protocolSchema.$defs[defName].enum);
+  });
+});
+
+describe("data_001 decision contract (DATA-002)", () => {
+  it("round-trips a decision with engine-tagged sessions and keeps the optional fields optional", () => {
+    const decision: Decision = {
+      topic: "메신저 교체",
+      criteria: [
+        { id: "speed", name: "속도", weight: 0.6 },
+        { id: "trust", name: "신뢰", weight: 0.4 },
+      ],
+      options: [
+        {
+          id: "local",
+          title: "로컬",
+          summary: "기기에 둔다",
+          scores: [
+            { criterion_id: "speed", score: 4, reason: "빠르다" },
+            { criterion_id: "trust", score: 5, reason: "데이터가 남는다" },
+          ],
+          total: 4.4,
+        },
+        {
+          id: "cloud",
+          title: "클라우드",
+          summary: "서버에 둔다",
+          scores: [
+            { criterion_id: "speed", score: 5, reason: "가장 빠르다" },
+            { criterion_id: "trust", score: 2, reason: "외부로 나간다" },
+          ],
+          total: 3.8,
+        },
+      ],
+      recommended_id: "local",
+      flips: [{ criterion_id: "speed", option_id: "cloud", from_share: 0.6, to_share: 0.75 }],
+    };
+    expect(JSON.parse(JSON.stringify(decision))).toEqual(decision);
+
+    const { snapshot } = buildFixture();
+    const withEngine: SessionSnapshot = {
+      ...snapshot,
+      session: { ...snapshot.session, engine: "light" },
+    };
+    expect(JSON.parse(JSON.stringify(withEngine)).session.engine).toBe("light");
+    expect(snapshot.session.engine).toBeUndefined();
+    const { frame } = snapshot;
+    if (!frame) throw new Error("fixture must carry a frame");
+    const proceedings: ForumProceedings = {
+      id: "proc-1",
+      session_id: "sess-1",
+      schema_version: PROTOCOL_SCHEMA_VERSION,
+      topic: "메신저 교체",
+      frame,
+      created_at: "2026-12-21T09:00:00Z",
+      decision,
+    };
+    expect(JSON.parse(JSON.stringify(proceedings)).decision).toEqual(decision);
   });
 });
 

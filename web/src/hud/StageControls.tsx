@@ -12,6 +12,10 @@ interface StageControlsProps {
   busy: boolean;
   /** 연사가 다음 발언을 만드는 중인지. */
   speaking: boolean;
+  /** 정해진 예시 대본으로 말하는 포럼. */
+  scripted: boolean;
+  /** 남이 연 포럼을 구경하는 중이라 진행 단추가 없다. */
+  watching: boolean;
   onStart: () => void;
   onNextTurn: () => void;
   onPauseToggle: () => void;
@@ -79,7 +83,7 @@ function TransportDock(props: StageControlsProps) {
   return (
     <div className="material fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-30 mx-auto flex max-w-xl items-center gap-2 rounded-full p-2 lg:static lg:mx-0 lg:w-full lg:max-w-none lg:shrink-0">
       <MainAction {...props} />
-      {props.replaying || status === "draft" || ended ? null : (
+      {props.watching || props.replaying || status === "draft" || ended ? null : (
         // 긴 발언을 기다리는 동안에도 언제든 멈출 수 있어야 한다.
         <button
           type="button"
@@ -91,18 +95,20 @@ function TransportDock(props: StageControlsProps) {
           <Icon name={paused ? "play" : "pause"} filled={paused} />
         </button>
       )}
-      <span className="flex items-center gap-2 pr-2 pl-1 text-[0.8125rem] font-medium text-label">
-        <span id="auto-mode-label">자동 진행</span>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={isAuto}
-          aria-labelledby="auto-mode-label"
-          disabled={busy || ended}
-          onClick={() => props.onModeChange(isAuto ? "manual_intervention" : "auto_mode")}
-          className="switch"
-        />
-      </span>
+      {props.watching ? null : (
+        <span className="flex items-center gap-2 pr-2 pl-1 text-[0.8125rem] font-medium text-label">
+          <span id="auto-mode-label">자동 진행</span>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={isAuto}
+            aria-labelledby="auto-mode-label"
+            disabled={busy || ended}
+            onClick={() => props.onModeChange(isAuto ? "manual_intervention" : "auto_mode")}
+            className="switch"
+          />
+        </span>
+      )}
     </div>
   );
 }
@@ -126,6 +132,8 @@ export function StageControls(props: StageControlsProps) {
               <SpeakerLine name={speakerName} act={event.speech_act} />
               {replaying ? (
                 <span className="text-sm font-medium text-accent">다시 보는 중</span>
+              ) : props.scripted ? (
+                <span className="text-sm font-medium text-faint">예시 대본</span>
               ) : null}
             </div>
             <p className="mt-2.5 text-[1.0625rem] leading-[1.7] text-label">{event.body}</p>
@@ -137,7 +145,13 @@ export function StageControls(props: StageControlsProps) {
           </div>
         )}
       </div>
-      <TransportDock {...props} />
+      {props.watching && !replaying ? (
+        <p className="px-1 text-sm text-muted">
+          구경하는 중입니다. 진행은 포럼을 연 사람이 합니다.
+        </p>
+      ) : (
+        <TransportDock {...props} />
+      )}
     </section>
   );
 }

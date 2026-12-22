@@ -5,6 +5,9 @@ import { Select } from "../ui/Select";
 interface TopBarProps {
   sessions: readonly ForumSession[];
   activeSessionId: string | null;
+  /** 이번 달 남은 이용량. 서비스의 AI가 없으면 넘기지 않는다. */
+  creditsLeft?: number;
+  onOpenPlans: () => void;
   /** 연결이 평소와 다를 때만 알린다. */
   syncNotice?: string;
   onSelectSession: (id: string) => void;
@@ -38,6 +41,27 @@ export function TopBar(props: TopBarProps) {
             <span className="max-sm:sr-only">{syncNotice}</span>
           </span>
         ) : null}
+        <button
+          type="button"
+          onClick={props.onOpenPlans}
+          aria-label={
+            props.creditsLeft === undefined ? "이용 방법" : `남은 이용량 ${props.creditsLeft}`
+          }
+          className="btn btn-plain tabular-nums"
+        >
+          {props.creditsLeft === undefined ? (
+            "이용 방법"
+          ) : (
+            <>
+              <span>
+                <span className="max-sm:hidden">남은 </span>이용량
+              </span>{" "}
+              <span className={props.creditsLeft === 0 ? "text-alert" : "text-label"}>
+                {props.creditsLeft}
+              </span>
+            </>
+          )}
+        </button>
         {onOpenProceedings ? (
           <button
             type="button"
@@ -51,14 +75,14 @@ export function TopBar(props: TopBarProps) {
         ) : null}
         <button
           type="button"
-          aria-label="새 포럼"
+          aria-label="새로 시작"
           onPointerEnter={onApproachCreator}
           onFocus={onApproachCreator}
           onClick={props.onOpenCreator}
           className="btn max-sm:w-11 max-sm:px-0"
         >
           <Icon name="plus" size={18} />
-          <span className="max-sm:hidden">새 포럼</span>
+          <span className="max-sm:hidden">새로 시작</span>
         </button>
       </div>
     </header>

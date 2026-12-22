@@ -1,125 +1,154 @@
-import { type FormEvent, useState } from "react";
-import {
-  type ForumPreset,
-  type Participant,
-  type VenueTheme,
-  validateLineupDiversity,
-} from "../protocol/forum";
-import { Icon } from "../ui/Icon";
+import { useState } from "react";
+import type { Account, Analysis } from "../protocol/account";
+import type { ForumPreset, VenueTheme } from "../protocol/forum";
+import { Segmented } from "../ui/Segmented";
+import { DecisionView } from "./DecisionView";
 import { Dialog } from "./Dialog";
-import { DEFAULT_PARTICIPANTS, LineupEditor } from "./LineupEditor";
-import { VenuePicker } from "./VenuePicker";
+import { ForumForm, type NewForum, useForumDraft } from "./ForumForm";
+import { QuickAnalysisForm } from "./QuickAnalysisForm";
 
 interface SessionCreatorModalProps {
   presets: readonly ForumPreset[];
+  account: Account | null;
+  analyses: readonly Analysis[];
   busy: boolean;
   renderPreview: (venue: VenueTheme) => Promise<string>;
   onClose: () => void;
   /** 성공하면 true. 실패하면 입력한 내용을 그대로 둔다. */
-  onCreate: (input: {
-    topic: string;
-    presetId?: string;
-    venueTheme: VenueTheme;
-    participants: Participant[];
-  }) => Promise<boolean>;
+  onCreate: (input: NewForum) => Promise<boolean>;
+  onAnalyze: (topic: string) => Promise<Analysis | null>;
+  /** 이용량이 모자라거나 다른 길이 필요할 때. */
+  onOpenPlans: (blocked: boolean) => void;
 }
 
+const WAYS = [
+  { id: "quick", label: "핵심만 빠르게" },
+  { id: "forum", label: "토론 지켜보기" },
+] as const;
+
+/** 시작하는 한 곳. 결과만 볼지, 토론을 지켜볼지 먼저 고른다. */
 export function SessionCreatorModal(props: SessionCreatorModalProps) {
-  const { presets, busy, renderPreview, onClose, onCreate } = props;
-  const [preset, setPreset] = useState<ForumPreset | undefined>(presets[0]);
-  const [topic, setTopic] = useState(preset?.topic ?? "");
-  const [venueTheme, setVenueTheme] = useState<VenueTheme>(preset?.venue_theme ?? "hd2d_hall");
-  const [participants, setParticipants] = useState(preset?.participants ?? DEFAULT_PARTICIPANTS);
+  const { presets, account, analyses, busy, onOpenPlans } = props;
+  const hosted = account?.hosted ?? false;
+  const [way, setWay] = useState<(typeof WAYS)[number]["id"]>(hosted ? "quick" : "forum");
+  const [question, setQuestion] = useState("");
+  const [result, setResult] = useState<Analysis | null>(null);
+  const draft = useForumDraft(presets, hosted);
 
-  const lineupError = validateLineupDiversity(participants);
-  const canSubmit = topic.trim() !== "" && lineupError === null && !busy;
+  const quick = way === "quick";
+  const paid = hosted && (quick || draft.value.engine === "hosted");
+  const cost = account ? (quick ? account.costs.quick : account.costs.forum) : 0;
+  const left = account?.allowance.left ?? 0;
+  const short = paid && left < cost;
+  const ready = quick ? hosted && question.trim() !== "" : draft.ready;
 
-  const choosePreset = (next: ForumPreset) => {
-    setPreset(next);
-    setTopic(next.topic);
-    setVenueTheme(next.venue_theme ?? venueTheme);
-    setParticipants(next.participants);
+  const analyze = async () => {
+    if (!ready || busy) return;
+    if (short) return onOpenPlans(true);
+    const made = await props.onAnalyze(question.trim());
+    if (made) setResult(made);
+  };
+  const create = async () => {
+    if (!ready || busy) return;
+    if (await props.onCreate(draft.value)) props.onClose();
   };
 
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
-    if (!canSubmit) return;
-    const input = { topic: topic.trim(), presetId: preset?.id, venueTheme, participants };
-    if (await onCreate(input)) onClose();
-  };
+  if (result) {
+    return (
+      <Dialog
+        key="result"
+        title={result.decision.topic}
+        eyebrow="분석 결과"
+        onClose={props.onClose}
+        actions={
+          <button type="button" onClick={() => setResult(null)} className="btn">
+            다른 결정 비교하기
+          </button>
+        }
+      >
+        <DecisionView decision={result.decision} />
+      </Dialog>
+    );
+  }
 
   return (
     <Dialog
-      title="새 포럼"
-      onClose={onClose}
+      key="form"
+      title="새로 시작하기"
+      onClose={props.onClose}
       actions={
-        <button
-          type="submit"
-          form="new-forum"
-          disabled={!canSubmit}
-          className="btn btn-primary w-full sm:w-auto sm:min-w-40"
-        >
-          {busy ? "만드는 중" : "포럼 만들기"}
-        </button>
-      }
-    >
-      <form id="new-forum" onSubmit={submit} className="flex flex-col gap-7">
-        {presets.length > 0 ? (
-          <fieldset>
-            <legend className="title">추천 주제</legend>
-            <div className="mt-3 grid gap-2 sm:grid-cols-3">
-              {presets.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  aria-pressed={preset?.id === item.id}
-                  onClick={() => choosePreset(item)}
-                  className="choice p-4"
-                >
-                  <span className="block text-[0.9375rem] font-semibold">{item.title}</span>
-                  <span className="hint mt-1 line-clamp-2">{item.description}</span>
-                </button>
-              ))}
-            </div>
-          </fieldset>
-        ) : null}
-        <label className="flex flex-col gap-2">
-          <span className="title">토론 주제</span>
-          <input
-            value={topic}
-            onChange={(event) => {
-              setTopic(event.target.value);
-              setPreset(undefined);
-            }}
-            placeholder="예: AI가 코드 리뷰를 대신하면 개발자는 무엇을 할까?"
-            aria-describedby="topic-help"
-            className="field"
-          />
-          {topic.trim() ? null : (
-            <span id="topic-help" className="text-[0.8125rem] text-alert">
-              주제를 적으면 포럼을 만들 수 있습니다.
-            </span>
-          )}
-        </label>
-        <VenuePicker value={venueTheme} renderPreview={renderPreview} onChange={setVenueTheme} />
-        <details
-          className="group rounded-3xl bg-fill p-4 sm:p-5"
-          open={lineupError ? true : undefined}
-        >
-          <summary className="flex cursor-pointer list-none items-center justify-between title">
-            참여자 {participants.length}명
-            <span className="text-faint transition-transform duration-300 ease-soft group-open:rotate-180">
-              <Icon name="chevron" />
-            </span>
-          </summary>
-          {lineupError ? (
-            <p role="alert" className="mt-2 text-[0.8125rem] text-alert">
-              서로 다른 관점을 가진 토론자가 두 명 이상 필요합니다.
+        <div className="flex w-full flex-wrap items-center justify-end gap-x-4 gap-y-2">
+          {paid ? (
+            <p className={`text-sm tabular-nums ${short ? "text-alert" : "text-muted"}`}>
+              {quick ? "이용량" : "시작할 때 이용량"} {cost} · 남은 양 {left}
             </p>
           ) : null}
-          <LineupEditor participants={participants} onChange={setParticipants} />
-        </details>
-      </form>
+          {quick && !hosted ? (
+            <button
+              type="button"
+              onClick={() => onOpenPlans(false)}
+              className="btn btn-primary w-full sm:w-auto"
+            >
+              내 AI로 쓰는 방법
+            </button>
+          ) : quick && short ? (
+            <button
+              type="button"
+              onClick={() => onOpenPlans(true)}
+              className="btn btn-primary w-full sm:w-auto"
+            >
+              이어 쓰는 방법 보기
+            </button>
+          ) : (
+            <button
+              type="submit"
+              form={quick ? "quick-analysis" : "new-forum"}
+              disabled={!ready || busy}
+              className="btn btn-primary w-full sm:w-auto sm:min-w-40"
+            >
+              {quick ? (
+                busy ? (
+                  <span className="animate-breathe">전문가들이 검토하는 중…</span>
+                ) : (
+                  "분석하기"
+                )
+              ) : busy ? (
+                "만드는 중"
+              ) : (
+                "포럼 만들기"
+              )}
+            </button>
+          )}
+        </div>
+      }
+    >
+      <div className="flex flex-col gap-7">
+        <Segmented
+          label="시작하는 방식"
+          options={WAYS}
+          value={way}
+          onChange={setWay}
+          disabled={busy}
+        />
+        {quick ? (
+          <QuickAnalysisForm
+            topic={question}
+            hosted={hosted}
+            analyses={analyses}
+            onTopicChange={setQuestion}
+            onSubmit={() => void analyze()}
+            onOpen={setResult}
+          />
+        ) : (
+          <ForumForm
+            draft={draft}
+            presets={presets}
+            hosted={hosted}
+            renderPreview={props.renderPreview}
+            onSubmit={() => void create()}
+          />
+        )}
+      </div>
     </Dialog>
   );
 }

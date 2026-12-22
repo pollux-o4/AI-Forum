@@ -8,14 +8,15 @@ import {
   useRef,
   useState,
 } from "react";
+import { AppDialogs, loadCreator } from "./AppDialogs";
 import { connectToServer, type ForumConnection } from "./connection";
-import { InterventionBar } from "./hud/InterventionBar";
 import { Notice } from "./hud/Notice";
 import { StageControls } from "./hud/StageControls";
 import { Tabs } from "./hud/Tabs";
 import { TimelineBar } from "./hud/TimelineBar";
 import { TopBar } from "./hud/TopBar";
 import { TranscriptList } from "./hud/TranscriptList";
+import type { Guest } from "./protocol/account";
 import {
   type StageCommand,
   type StageEvent,
@@ -24,6 +25,7 @@ import {
 } from "./protocol/forum";
 import { shortName } from "./protocol/labels";
 import { QaBoard } from "./qa/QaBoard";
+import { mcpAddress } from "./sessionUrl";
 import { rebuttalOpponents, uniqueIssues } from "./snapshotViews";
 import { readLocal, writeLocal } from "./storage";
 import type { SyncConnectionState } from "./sync/wsClient";
@@ -32,15 +34,8 @@ import { useStage } from "./useStage";
 
 const loadPopover = () => import("./hud/CharacterPopover");
 const CharacterPopover = lazy(() => loadPopover().then((m) => ({ default: m.CharacterPopover })));
-const loadCreator = () => import("./hud/SessionCreatorModal");
-const SessionCreatorModal = lazy(() =>
-  loadCreator().then((m) => ({ default: m.SessionCreatorModal })),
-);
-const ProceedingsModal = lazy(() =>
-  import("./hud/ProceedingsModal").then((m) => ({ default: m.ProceedingsModal })),
-);
-const renderPreview = (venue: VenueTheme) =>
-  import("./stage/preview").then((m) => m.renderVenuePreview(venue));
+const loadTools = () => import("./ToolsPanel");
+const ToolsPanel = lazy(() => loadTools().then((m) => ({ default: m.ToolsPanel })));
 
 const SYNC_NOTICES: Partial<Record<SyncConnectionState, string>> = {
   reconnecting: "다시 연결하는 중",
@@ -54,8 +49,12 @@ const TABS = [
 const HINT_KEY = "ai-forum:hint-seen";
 const NO_EVENTS: readonly StageEvent[] = [];
 
+/** connect는 앱이 사는 동안 바뀌지 않는 함수여야 한다. */
 export function App({ connect = connectToServer }: { connect?: () => ForumConnection }) {
-  const forum = useForumSession(connect);
+  const connection = useMemo(connect, [connect]);
+  const forum = useForumSession(connection);
+  const { mine } = forum;
+  const billing = forum.account;
   const { snapshot } = forum;
   const session = snapshot?.session;
   const events = snapshot?.stage_events ?? NO_EVENTS;
@@ -102,10 +101,32 @@ export function App({ connect = connectToServer }: { connect?: () => ForumConnec
     venue: forum.loading ? null : venue,
     replayEvent,
     onCommand: (command) => {
+      if (!mine) return;
       dismissHint();
       direct(command);
     },
   });
+
+  // 첫 화면이 그려진 뒤 미리 받아, 도구 탭을 열 때 빈 칸이 보이지 않는다.
+  useEffect(() => {
+    if (session?.id) void loadTools();
+  }, [session?.id]);
+
+  // 손님은 도구를 열 때와 발언이 늘 때만 확인한다. 따로 되풀이해 묻지 않는다.
+  const [guests, setGuests] = useState<{ room: string; list: readonly Guest[] } | null>(null);
+  const { listGuests } = billing;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 발언이 늘 때마다 다시 읽는다.
+  useEffect(() => {
+    if (tab !== "tools" || !session?.id || !mine) return;
+    let stale = false;
+    listGuests(session.id).then(
+      (list) => !stale && setGuests({ room: session.id, list }),
+      () => {},
+    );
+    return () => {
+      stale = true;
+    };
+  }, [tab, session?.id, events.length, listGuests, mine]);
 
   const toggleBookmark = (id: string) => {
     const next = new Set(bookmarkedIds);
@@ -119,9 +140,11 @@ export function App({ connect = connectToServer }: { connect?: () => ForumConnec
     <div className="relative isolate min-h-dvh">
       <div className="ambient" style={{ "--glow": glow } as CSSProperties} />
       <TopBar
-        sessions={forum.sessions}
+        sessions={mine || !session ? forum.sessions : [session, ...forum.sessions]}
         activeSessionId={forum.activeSessionId}
         syncNotice={session ? SYNC_NOTICES[forum.syncState] : undefined}
+        creditsLeft={billing.account?.hosted ? billing.account.allowance.left : undefined}
+        onOpenPlans={() => billing.openPlans(false)}
         onSelectSession={(id) => {
           setReplayId(null);
           forum.selectSession(id);
@@ -137,16 +160,16 @@ export function App({ connect = connectToServer }: { connect?: () => ForumConnec
         {active ? <h1 className="sr-only">{active.topic}</h1> : null}
         {!forum.loading && !forum.activeSessionId ? (
           <section className="mb-6 flex flex-col items-center gap-3 py-10 text-center">
-            <h1 className="text-3xl font-bold tracking-[-0.025em]">첫 포럼을 열어 보세요</h1>
+            <h1 className="text-3xl font-bold tracking-[-0.025em]">무엇을 결정하고 싶나요?</h1>
             <p className="text-base text-muted">
-              주제를 고르면 AI 연사들이 무대에서 토론을 시작합니다.
+              서로 다른 관점의 AI가 얻는 것과 잃는 것을 비교해 추천안을 찾습니다.
             </p>
             <button
               type="button"
               onClick={() => setDialog("creator")}
               className="btn btn-primary mt-2 min-h-12 px-7 text-base"
             >
-              주제 고르기
+              시작하기
             </button>
           </section>
         ) : null}
@@ -181,13 +204,13 @@ export function App({ connect = connectToServer }: { connect?: () => ForumConnec
                   key={stage.selection.participant.id}
                   selection={stage.selection}
                   opponents={rebuttalOpponents(snapshot, stage.selection.participant.id)}
-                  disabled={forum.busy || ended}
+                  disabled={forum.busy || ended || !mine}
                   onCommand={direct}
                   onClose={stage.clearSelection}
                 />
               </Suspense>
             ) : null}
-            {session && !hintSeen && !ended ? (
+            {session && mine && !hintSeen && !ended ? (
               <div className="animate-rise flex shrink-0 items-center justify-between gap-3 rounded-3xl bg-fill py-2 pr-2 pl-5 text-sm leading-relaxed text-muted">
                 <span>
                   연사를 끌어 보세요. <b className="font-semibold text-label">발언대</b>에 놓으면
@@ -209,6 +232,8 @@ export function App({ connect = connectToServer }: { connect?: () => ForumConnec
                 mode={session.control_mode}
                 busy={forum.busy}
                 speaking={forum.speaking}
+                scripted={session.engine === "demo"}
+                watching={!mine}
                 onStart={forum.start}
                 onNextTurn={forum.nextTurn}
                 onPauseToggle={forum.togglePause}
@@ -220,12 +245,18 @@ export function App({ connect = connectToServer }: { connect?: () => ForumConnec
 
           {session ? (
             <aside className="holds-scroll min-w-0 lg:col-span-5">
-              <Tabs label="포럼 도구" tabs={TABS} active={tab} onChange={setTab}>
+              <Tabs
+                label="포럼 도구"
+                tabs={mine ? TABS : TABS.filter(({ id }) => id !== "tools")}
+                active={tab}
+                onChange={setTab}
+              >
                 {tab === "qa" ? (
                   <QaBoard
                     items={snapshot.qa_items ?? []}
                     issues={issues}
                     busy={forum.busy}
+                    readOnly={!mine}
                     speakerName={speakerName}
                     onSubmitQuestion={forum.submitQuestion}
                     onAddContribution={forum.addContribution}
@@ -247,15 +278,28 @@ export function App({ connect = connectToServer }: { connect?: () => ForumConnec
                     onToggleBookmark={toggleBookmark}
                   />
                 ) : (
-                  <InterventionBar
-                    venue={venue}
-                    toneLevel={forum.toneLevel}
-                    disabled={forum.busy || ended}
-                    onVenueChange={(next) => setVenueChoice({ sessionId: session.id, venue: next })}
-                    onToneCommit={forum.setTone}
-                    onIntervene={forum.intervene}
-                    onInsertPhase={forum.insertPhase}
-                  />
+                  <Suspense fallback={null}>
+                    <ToolsPanel
+                      key={session.id}
+                      invite={{
+                        disabled: billing.working || ended || !mine,
+                        mcpUrl: mcpAddress(),
+                        guests: guests?.room === session.id ? guests.list : [],
+                        speakerName,
+                        onInvite: () => billing.invite(session.id),
+                      }}
+                      intervene={{
+                        venue,
+                        toneLevel: forum.toneLevel,
+                        disabled: forum.busy || ended || !mine,
+                        onVenueChange: (next) =>
+                          setVenueChoice({ sessionId: session.id, venue: next }),
+                        onToneCommit: forum.setTone,
+                        onIntervene: forum.intervene,
+                        onInsertPhase: forum.insertPhase,
+                      }}
+                    />
+                  </Suspense>
                 )}
               </Tabs>
             </aside>
@@ -263,28 +307,12 @@ export function App({ connect = connectToServer }: { connect?: () => ForumConnec
         </div>
       </main>
 
-      <Suspense fallback={null}>
-        {dialog === "creator" ? (
-          <SessionCreatorModal
-            presets={forum.presets}
-            busy={forum.busy}
-            renderPreview={renderPreview}
-            onClose={() => setDialog(null)}
-            onCreate={forum.createSession}
-          />
-        ) : null}
-        {dialog === "proceedings" && proceedings ? (
-          <ProceedingsModal
-            proceedings={proceedings}
-            onClose={() => setDialog(null)}
-            onDownloadMarkdown={forum.downloadMarkdown}
-            onStartSpinOff={(topic) => {
-              setDialog(null);
-              void forum.spinOff(topic);
-            }}
-          />
-        ) : null}
-      </Suspense>
+      <AppDialogs
+        forum={forum}
+        open={dialog}
+        proceedings={proceedings}
+        onClose={() => setDialog(null)}
+      />
     </div>
   );
 }

@@ -1,0 +1,52 @@
+// 계정·이용량 계약 (DATA-003). 이용권의 값은 서버의 domain.Plans만 정한다.
+import type { Decision } from "./decision";
+
+export type PlanId = "free" | "lite" | "pro" | "max";
+
+export interface Plan {
+  id: PlanId;
+  name: string;
+  credits: number;
+  engine: "light" | "standard" | "deep";
+  experts: number;
+  price_krw: number;
+}
+
+export interface Account {
+  allowance: { plan: Plan; used: number; left: number; resets_at: string };
+  plans: Plan[];
+  /** 결제가 열려 있다. */
+  can_buy: boolean;
+  /** 서비스가 제공하는 AI가 연결되어 있다. */
+  hosted: boolean;
+  costs: { quick: number; forum: number };
+}
+
+export interface Analysis {
+  id: string;
+  decision: Decision;
+  created_at: string;
+}
+
+export interface Invite {
+  code: string;
+  expires_at: string;
+}
+
+export interface Guest {
+  participant_id: string;
+  guest_name: string;
+}
+
+/** 남은 양을 할 수 있는 일로 풀어 쓴다. 토큰이나 점수보다 쉽게 가늠된다. */
+export function describeCredits(credits: number, costs: Account["costs"]): string {
+  const quick = Math.floor(credits / costs.quick);
+  const forums = Math.floor(credits / costs.forum);
+  return forums > 0 ? `빠른 분석 ${quick}번 또는 포럼 ${forums}번` : `빠른 분석 ${quick}번`;
+}
+
+export function renewalDay(account: Account): string {
+  return new Intl.DateTimeFormat("ko-KR", { month: "long", day: "numeric" }).format(
+    new Date(account.allowance.resets_at),
+  );
+}

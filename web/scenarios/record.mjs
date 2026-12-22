@@ -25,11 +25,14 @@ try {
       if (address) resolve(`http://${address}/api`);
     });
   });
+  // 계정을 먼저 열고, 그 열쇠로 이어서 부른다.
+  const opened = await fetch(`${base}/account`);
+  const cookie = opened.headers.getSetCookie()[0].split(";")[0];
   const call = async (method, url, body) => {
     const response = await fetch(base + url, {
       method,
       body: body && JSON.stringify(body),
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", cookie },
     });
     if (!response.ok) throw new Error(`${method} ${url}: ${response.status}`);
     return response.json();

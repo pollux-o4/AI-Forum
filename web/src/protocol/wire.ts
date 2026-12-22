@@ -1,14 +1,5 @@
-// 와이어 프로토콜 공통 상수, MCP/WS 봉투, 캐릭터 상태 및 문자열 검사 헬퍼.
+// 와이어 프로토콜 공통 상수, WS 봉투, 캐릭터 상태 및 문자열 검사 헬퍼.
 export const PROTOCOL_SCHEMA_VERSION = "1.0.0" as const;
-
-export const MCP_TOOL_NAMES = [
-  "join_forum",
-  "get_stage_context",
-  "submit_speech",
-  "submit_issue_summary",
-  "list_qa_board",
-  "answer_qa_item",
-] as const;
 
 export const WS_MESSAGE_TYPES = [
   "snapshot",

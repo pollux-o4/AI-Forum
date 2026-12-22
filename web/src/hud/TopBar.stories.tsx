@@ -10,6 +10,8 @@ const meta = {
   component: TopBar,
   parameters: { layout: "fullscreen" },
   args: {
+    creditsLeft: 7,
+    onOpenPlans: fn(),
     sessions: [session, { ...session, id: "other", topic: "오픈소스 AI는 독점을 막을 수 있는가?" }],
     activeSessionId: session.id,
     onSelectSession: fn(),
@@ -23,7 +25,7 @@ type Story = StoryObj<typeof meta>;
 export const Default: Story = {
   name: "기본",
   play: async ({ args, canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole("button", { name: "새 포럼" }));
+    await userEvent.click(canvas.getByRole("button", { name: "새로 시작" }));
     await expect(args.onOpenCreator).toHaveBeenCalledOnce();
   },
 };
