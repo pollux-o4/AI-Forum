@@ -353,3 +353,94 @@ func TestRateLimitErrorResponse(t *testing.T) {
 		t.Fatalf("expected retry_after_ms in error data, got %+v", second.Error.Data)
 	}
 }
+
+func TestToolsListAndInvalidCallsTable(t *testing.T) {
+	srv := mcp.NewServer(newFakeFacade())
+	ts := httptest.NewServer(srv)
+	defer ts.Close()
+
+	// Pin exact tools/list contract (name, description, required fields, property types).
+	listRes := postRPC(t, ts.URL, 1, "tools/list", nil)
+	if listRes.Error != nil {
+		t.Fatalf("tools/list error: %+v", listRes.Error)
+	}
+	var listed struct {
+		Tools []struct {
+			Name        string `json:"name"`
+			Description string `json:"description"`
+			InputSchema struct {
+				Type       string                       `json:"type"`
+				Required   []string                     `json:"required"`
+				Properties map[string]map[string]string `json:"properties"`
+			} `json:"inputSchema"`
+		} `json:"tools"`
+	}
+	if err := json.Unmarshal(listRes.Result, &listed); err != nil {
+		t.Fatalf("unmarshal tools/list: %v", err)
+	}
+	want := []struct {
+		name     string
+		desc     string
+		required []string
+		props    map[string]string
+	}{
+		{"join_forum", "Register a participant agent in a forum session and return the updated snapshot.", []string{"session_id", "participant"}, map[string]string{"session_id": "string", "participant": "object"}},
+		{"get_stage_context", "Retrieve the current stage context and snapshot for a participant.", []string{"session_id", "participant_id"}, map[string]string{"session_id": "string", "participant_id": "string"}},
+		{"submit_speech", "Append a StageEvent speech turn to a forum session.", []string{"session_id", "event"}, map[string]string{"session_id": "string", "event": "object"}},
+		{"submit_issue_summary", "Submit a compressed IssueSummary handoff for a presentation.", []string{"summary"}, map[string]string{"summary": "object"}},
+		{"list_qa_board", "List prioritized Q&A board items for a forum session.", []string{"session_id"}, map[string]string{"session_id": "string"}},
+		{"answer_qa_item", "Attach a HigherOrderAnswer to a Q&A board item.", []string{"session_id", "qa_item_id", "answer"}, map[string]string{"session_id": "string", "qa_item_id": "string", "answer": "object"}},
+	}
+	if len(listed.Tools) != len(want) {
+		t.Fatalf("tools count: got %d, want %d", len(listed.Tools), len(want))
+	}
+	for i, w := range want {
+		got := listed.Tools[i]
+		if got.Name != w.name || got.Description != w.desc || got.InputSchema.Type != "object" || !slices.Equal(got.InputSchema.Required, w.required) {
+			t.Fatalf("tool[%d] mismatch: got %+v, want %+v", i, got, w)
+		}
+		for k, typ := range w.props {
+			if got.InputSchema.Properties[k]["type"] != typ {
+				t.Fatalf("tool %s prop %s type: got %q, want %q", w.name, k, got.InputSchema.Properties[k]["type"], typ)
+			}
+		}
+	}
+
+	// Pin invalid params responses.
+	cases := []struct {
+		name     string
+		params   map[string]any
+		wantCode int
+	}{
+		{"unknown tool", map[string]any{"name": "no_such_tool", "arguments": map[string]any{}}, mcp.ErrCodeInvalidParams},
+		{"join_forum missing session_id", map[string]any{"name": "join_forum", "arguments": map[string]any{}}, mcp.ErrCodeInvalidParams},
+		{"get_stage_context missing ids", map[string]any{"name": "get_stage_context", "arguments": map[string]any{"session_id": "s"}}, mcp.ErrCodeInvalidParams},
+		{"submit_speech missing session_id", map[string]any{"name": "submit_speech", "arguments": map[string]any{}}, mcp.ErrCodeInvalidParams},
+		{"list_qa_board missing session_id", map[string]any{"name": "list_qa_board", "arguments": map[string]any{}}, mcp.ErrCodeInvalidParams},
+		{"answer_qa_item missing ids", map[string]any{"name": "answer_qa_item", "arguments": map[string]any{"session_id": "s"}}, mcp.ErrCodeInvalidParams},
+	}
+	for i, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			res := postRPC(t, ts.URL, 100+i, "tools/call", tc.params)
+			if res.Error == nil || res.Error.Code != tc.wantCode {
+				t.Fatalf("want error code %d, got %+v", tc.wantCode, res.Error)
+			}
+		})
+	}
+}
+
+func TestMCPPostBodyLimit413(t *testing.T) {
+	srv := mcp.NewServer(newFakeFacade())
+	ts := httptest.NewServer(srv)
+	defer ts.Close()
+
+	oversized := `{"jsonrpc":"2.0","id":1,"method":"ping","params":{"pad":"` + string(bytes.Repeat([]byte("a"), (1<<20)+16)) + `"}}`
+	resp, err := http.Post(ts.URL, "application/json", bytes.NewBufferString(oversized))
+	if err != nil {
+		t.Fatalf("POST oversized: %v", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusRequestEntityTooLarge {
+		t.Fatalf("expected 413, got %d", resp.StatusCode)
+	}
+}
