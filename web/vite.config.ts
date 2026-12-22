@@ -48,14 +48,5 @@ export default defineConfig({
   build: {
     outDir,
     emptyOutDir: true,
-    rollupOptions: {
-      output: {
-        manualChunks: {
-          pixi: ["pixi.js"],
-          motion: ["motion"],
-          react: ["react", "react-dom", "@base-ui/react"],
-        },
-      },
-    },
   },
 });

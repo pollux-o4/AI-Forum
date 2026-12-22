@@ -15,9 +15,6 @@
     "check:deps": "depcruise src --config .dependency-cruiser.cjs"
   },
   "dependencies": {
-    "@base-ui/react": "^1.0.0",
-    "motion": "^12.18.1",
-    "pixi.js": "^8.10.2",
     "react": "^19.1.0",
     "react-dom": "^19.1.0"
   },
@@ -29,6 +26,7 @@
     "@types/react-dom": "^19.1.6",
     "@vitejs/plugin-react": "^4.5.2",
     "dependency-cruiser": "^16.10.4",
+    "fast-check": "^5.0.1",
     "knip": "^5.61.2",
     "tailwindcss": "^4.1.10",
     "typescript": "^5.8.3",

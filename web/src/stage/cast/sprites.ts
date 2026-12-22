@@ -1,7 +1,7 @@
-// Pass 2 sculpted 32-bit Hi-Bit pixel characters (~52px tall on 480x270) with frame caching.
+// 약 52px 키의 Hi-Bit 배우와 객석 실루엣. 자세별로 한 번만 굽는다.
 
-import type { CharacterActionState, VenueTheme } from "../protocol/forum";
-import { clamp, makeRamp, PixelSurface, type RGB, sampleRamp } from "./pixelCore";
+import type { CharacterActionState, VenueTheme } from "../../protocol/forum";
+import { clamp, makeRamp, PixelSurface, type RGB, sampleRamp } from "../raster/surface";
 
 export type CharacterVariantId = "keynote" | "moderator" | "founder" | "cto" | "guest";
 
@@ -32,9 +32,24 @@ interface RimSpec {
   a: number;
 }
 
-interface CachedCharacterSprite {
-  sprite: PixelSurface;
-  emissive: PixelSurface;
+/** 몸체와, 번짐 효과에만 쓰는 발광 마스크. */
+export interface Sprite {
+  body: HTMLCanvasElement;
+  glow: HTMLCanvasElement;
+}
+
+/** 스프라이트에 보이는 차이를 만드는 값 전부. 이 값이 곧 캐시 키다. */
+interface ActorPose {
+  variant: CharacterVariantId;
+  venue: VenueTheme;
+  seated: boolean;
+  /** 걷는 중이면 0 또는 1, 서 있으면 null. */
+  stride: 0 | 1 | null;
+  speaking: boolean;
+  rebutting: boolean;
+  mouthOpen: boolean;
+  blink: boolean;
+  gesture: 0 | 1;
 }
 
 const SKIN_LIGHT = makeRamp(["#6e3a35", "#ad6a50", "#d99c77", "#f5ccb0", "#ffead8"]);
@@ -42,7 +57,7 @@ const SKIN_WARM = makeRamp(["#5f312c", "#985a44", "#c78762", "#ebb994", "#ffe0c8
 const SKIN_DEEP = makeRamp(["#3e2020", "#69382f", "#965842", "#c2805e", "#e4aa84"]);
 const OUT_DARK: RGB = [12, 10, 22];
 
-const spriteCache = new Map<string, CachedCharacterSprite>();
+const spriteCache = new Map<string, Sprite>();
 
 function applyOutlineAndRim(
   sprite: PixelSurface,
@@ -262,8 +277,9 @@ function drawTorsoAndCoat(
   cx: number,
   ty: number,
   cfg: HairStyleConfig,
-  seated: boolean,
+  stride: 0 | 1 | null,
 ): void {
+  const seated = cfg.seated;
   const darkC = sampleRamp(cfg.coat, 0.18);
   const midC = sampleRamp(cfg.coat, 0.54);
   const hiC = sampleRamp(cfg.coat, 0.84);
@@ -314,15 +330,17 @@ function drawTorsoAndCoat(
     const legY = ty + 19;
     s.fillRect(cx - 8, legY - 2, 4, 5, darkC);
     s.fillRect(cx + 5, legY - 2, 4, 5, darkC);
-    const pants = cfg.pants;
-    s.fillRect(cx - 6, legY + 1, 5, 13, sampleRamp(pants, 0.56));
-    s.fillRect(cx - 6, legY + 1, 2, 13, sampleRamp(pants, 0.78));
-    s.fillRect(cx + 1, legY + 1, 5, 13, sampleRamp(pants, 0.4));
-    s.fillRect(cx + 4, legY + 1, 2, 13, sampleRamp(pants, 0.22));
-    s.fillRect(cx - 7, legY + 13, 6, 3, [22, 18, 30]);
-    s.fillRect(cx - 6, legY + 13, 4, 1, [82, 72, 98]);
-    s.fillRect(cx + 1, legY + 13, 6, 3, [22, 18, 30]);
-    s.fillRect(cx + 2, legY + 13, 4, 1, [68, 60, 84]);
+    const { pants } = cfg;
+    const liftLeft = stride === 0 ? 3 : 0;
+    const liftRight = stride === 1 ? 3 : 0;
+    s.fillRect(cx - 6, legY + 1, 5, 13 - liftLeft, sampleRamp(pants, 0.56));
+    s.fillRect(cx - 6, legY + 1, 2, 13 - liftLeft, sampleRamp(pants, 0.78));
+    s.fillRect(cx + 1, legY + 1, 5, 13 - liftRight, sampleRamp(pants, 0.4));
+    s.fillRect(cx + 4, legY + 1, 2, 13 - liftRight, sampleRamp(pants, 0.22));
+    s.fillRect(cx - 7, legY + 13 - liftLeft, 6, 3, [22, 18, 30]);
+    s.fillRect(cx - 6, legY + 13 - liftLeft, 4, 1, [82, 72, 98]);
+    s.fillRect(cx + 1, legY + 13 - liftRight, 6, 3, [22, 18, 30]);
+    s.fillRect(cx + 2, legY + 13 - liftRight, 4, 1, [68, 60, 84]);
   }
 }
 
@@ -436,36 +454,47 @@ function getCharacterConfig(variant: CharacterVariantId, venue: VenueTheme): Hai
   }
 }
 
-export function getCharacterSprite(
+/** 시각과 상태에서 자세를 고른다. offset은 배우마다 박자를 어긋나게 한다. */
+export function poseAt(
   variant: CharacterVariantId,
   venue: VenueTheme,
-  actionState: CharacterActionState,
+  state: CharacterActionState,
+  seated: boolean,
+  walking: boolean,
   t: number,
-  isPreview = false,
-): CachedCharacterSprite {
-  const isSpeaking =
-    actionState === "speaking" ||
-    (isPreview && (variant === "keynote" || (venue === "cyber_neon" && variant === "guest")));
-  const isRebuttal = actionState === "rebuttal_ready";
-  const animPhase = Math.floor(t * 4) & 3;
-  const speakingOpen = isSpeaking && (animPhase === 0 || animPhase === 2);
-  const blink = !isPreview && Math.floor(t * 0.5 + variant.length) % 7 === 0 && animPhase === 3;
-  const gestureStep = animPhase & 1;
+  offset: number,
+): ActorPose {
+  const beat = Math.floor(t * 4 + offset) & 3;
+  const gesture = (beat & 1) as 0 | 1;
+  const speaking = state === "speaking";
+  return {
+    variant,
+    venue,
+    seated,
+    stride: walking ? ((Math.floor(t * 9) & 1) as 0 | 1) : null,
+    speaking,
+    rebutting: state === "rebuttal_ready",
+    mouthOpen: speaking && gesture === 0,
+    blink: beat === 3 && Math.floor(t * 0.5 + offset) % 7 === 0,
+    gesture,
+  };
+}
 
-  const key = `${variant}|${venue}|${isSpeaking ? 1 : 0}|${isRebuttal ? 1 : 0}|${speakingOpen ? 1 : 0}|${blink ? 1 : 0}|${gestureStep}`;
+export function getActorSprite(pose: ActorPose): Sprite {
+  const { variant, venue, speaking: isSpeaking, rebutting: isRebuttal } = pose;
+  const { mouthOpen: speakingOpen, blink, gesture: gestureStep } = pose;
+  const key = `${variant}|${venue}|${pose.seated}|${pose.stride}|${isSpeaking}|${isRebuttal}|${speakingOpen}|${blink}|${gestureStep}`;
   const cached = spriteCache.get(key);
-  if (cached) {
-    return cached;
-  }
+  if (cached) return cached;
 
   const s = new PixelSurface(64, 76);
   const emissive = new PixelSurface(64, 76);
   const cx = 32;
-  const cfg = getCharacterConfig(variant, venue);
+  const cfg = { ...getCharacterConfig(variant, venue), seated: pose.seated };
   const headY = cfg.seated ? 25 : 18;
   const torsoY = headY + 11;
 
-  drawTorsoAndCoat(s, cx, torsoY, cfg, cfg.seated);
+  drawTorsoAndCoat(s, cx, torsoY, cfg, pose.stride);
 
   const coatMid = sampleRamp(cfg.coat, 0.54);
   const coatHi = sampleRamp(cfg.coat, 0.84);
@@ -590,65 +619,68 @@ export function getCharacterSprite(
             top: { c: [255, 230, 168] as RGB, a: 0.46 },
           };
 
-  const result: CachedCharacterSprite = {
-    sprite: applyOutlineAndRim(s, rimConfig.left, rimConfig.right, rimConfig.top, OUT_DARK),
-    emissive,
-  };
+  const outlined = applyOutlineAndRim(s, rimConfig.left, rimConfig.right, rimConfig.top, OUT_DARK);
+  const result: Sprite = { body: outlined.commit(), glow: emissive.commit() };
   spriteCache.set(key, result);
   return result;
 }
 
-export function drawAudienceSilhouette(
-  surf: PixelSurface,
-  emissive: PixelSurface,
-  cx: number,
-  cy: number,
-  baseCol: RGB,
-  rimCol: RGB,
-  seatCol: RGB,
-  variant: number,
-  clapping: boolean,
-  t: number,
-): void {
-  const lift = clapping ? Math.round(Math.abs(Math.sin(t * 7 + variant * 1.4)) * -2) : 0;
-  const y = cy + lift;
+export interface AudiencePose {
+  lift: number;
+  /** 박수 치는 손의 높이. 박수를 치지 않으면 null. */
+  hand: number | null;
+}
 
-  surf.fillRect(cx - 12, cy + 4, 24, 22, seatCol);
-  surf.fillRect(cx - 11, cy + 2, 22, 3, seatCol);
-  surf.fillRect(cx - 10, cy + 2, 20, 1, rimCol, 72);
-  const armCol: RGB = [
-    Math.max(0, seatCol[0] - 8),
-    Math.max(0, seatCol[1] - 6),
-    Math.max(0, seatCol[2] - 8),
-  ];
-  surf.fillRect(cx - 13, cy + 12, 2, 14, armCol);
-  surf.fillRect(cx + 11, cy + 12, 2, 14, armCol);
+export const AUDIENCE_ORIGIN = { x: 16, y: 14 } as const;
+const IDLE: AudiencePose = { lift: 0, hand: null };
 
-  surf.fillEllipse(cx, y + 12, 9.6, 8, baseCol);
-  surf.fillRect(cx - 9, y + 11, 18, 15, baseCol);
+export function audiencePoseAt(clapping: boolean, variant: number, t: number): AudiencePose {
+  if (!clapping) return IDLE;
+  return {
+    lift: Math.round(Math.abs(Math.sin(t * 7 + variant * 1.4)) * -2),
+    hand: -1 - Math.round(Math.sin(t * 10 + variant) * 2),
+  };
+}
+
+export function bakeAudienceSprite(
+  look: { base: RGB; rim: RGB; seat: RGB; variant: number },
+  pose: AudiencePose,
+): Sprite {
+  const { base, rim, seat, variant } = look;
+  const surf = new PixelSurface(32, 42);
+  const glow = new PixelSurface(32, 42);
+  const cx = AUDIENCE_ORIGIN.x;
+  const cy = AUDIENCE_ORIGIN.y;
+  const y = cy + pose.lift;
+
+  surf.fillRect(cx - 12, cy + 4, 24, 22, seat);
+  surf.fillRect(cx - 11, cy + 2, 22, 3, seat);
+  surf.fillRect(cx - 10, cy + 2, 20, 1, rim, 72);
+  const arm: RGB = [Math.max(0, seat[0] - 8), Math.max(0, seat[1] - 6), Math.max(0, seat[2] - 8)];
+  surf.fillRect(cx - 13, cy + 12, 2, 14, arm);
+  surf.fillRect(cx + 11, cy + 12, 2, 14, arm);
+
+  surf.fillEllipse(cx, y + 12, 9.6, 8, base);
+  surf.fillRect(cx - 9, y + 11, 18, 15, base);
   for (let dx = -8; dx <= 8; dx += 1) {
-    const sy = y + Math.round(12 - Math.sqrt(Math.max(0, 1 - (dx / 9.6) ** 2)) * 8);
-    surf.setPx(cx + dx, sy, rimCol, 205);
+    const top = Math.round(12 - Math.sqrt(Math.max(0, 1 - (dx / 9.6) ** 2)) * 8);
+    surf.setPx(cx + dx, y + top, rim, 205);
   }
 
-  const headR = 5.0 + (variant % 2) * 0.5;
-  surf.fillEllipse(cx, y + 2, headR, headR + 0.5, baseCol);
-  if (variant % 3 === 1) {
-    surf.fillEllipse(cx, y - 4, 3.0, 2.2, baseCol);
-  } else if (variant % 3 === 2) {
-    surf.fillRect(cx - 6, y + 1, 12, 6, baseCol);
-  }
+  const headR = 5 + (variant % 2) * 0.5;
+  surf.fillEllipse(cx, y + 2, headR, headR + 0.5, base);
+  if (variant % 3 === 1) surf.fillEllipse(cx, y - 4, 3, 2.2, base);
+  if (variant % 3 === 2) surf.fillRect(cx - 6, y + 1, 12, 6, base);
   for (let dx = -4; dx <= 4; dx += 1) {
-    const hy = y + Math.round(2 - Math.sqrt(Math.max(0, 1 - (dx / headR) ** 2)) * (headR + 0.5));
-    surf.setPx(cx + dx, hy, rimCol, 225);
-    emissive.setPx(cx + dx, hy, rimCol, 50);
+    const top = Math.round(2 - Math.sqrt(Math.max(0, 1 - (dx / headR) ** 2)) * (headR + 0.5));
+    surf.setPx(cx + dx, y + top, rim, 225);
+    glow.setPx(cx + dx, y + top, rim, 50);
   }
 
-  if (clapping) {
-    const handY = y - 1 - Math.round(Math.sin(t * 10 + variant) * 2);
-    surf.fillRect(cx - 8, handY, 3, 4, baseCol);
-    surf.fillRect(cx + 6, handY, 3, 4, baseCol);
-    surf.setPx(cx - 7, handY, rimCol, 195);
-    surf.setPx(cx + 7, handY, rimCol, 195);
+  if (pose.hand !== null) {
+    for (const hx of [cx - 8, cx + 6]) surf.fillRect(hx, y + pose.hand, 3, 4, base);
+    surf.setPx(cx - 7, y + pose.hand, rim, 195);
+    surf.setPx(cx + 7, y + pose.hand, rim, 195);
   }
+  return { body: surf.commit(), glow: glow.commit() };
 }

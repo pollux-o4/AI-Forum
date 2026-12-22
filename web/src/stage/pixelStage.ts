@@ -1,624 +1,357 @@
-import { Application, CanvasSource, Container, Graphics, Sprite, Text, Texture } from "pixi.js";
+// 디지털 트윈 무대의 공개 창구: 의정 상태를 받아 매 프레임 장면으로 옮긴다(TWIN-001, TWIN-002).
 import type {
-  CharacterActionState,
-  ForumStage,
-  Participant,
+  ActorSelection,
   PerfTelemetry,
   SessionSnapshot,
-  StageCharacterSelection,
+  StageCommand,
   StageEvent,
   VenueTheme,
 } from "../protocol/forum";
-import { Hd2dCompositor } from "./hd2dCompositor";
-import { FramePerfMonitor } from "./perfMonitor";
-import { LOGICAL_H, LOGICAL_W } from "./pixelCore";
-import { deriveCharacterStates, mapSpeechActEffect } from "./pixelSprites";
-import {
-  computeVenueAnchors,
-  createVenueRenderer,
-  makeShowcaseParticipants,
-  type VenueAnchorSpec,
-  type VenueRenderer,
-} from "./venueThemes";
+import { computeForumHeat } from "../protocol/heat";
+import { ACTION_LABELS, STAGE_LABELS, shortName } from "../protocol/labels";
+import { type DropIntent, PODIUM, type Point, type Positions } from "./cast/blocking";
+import { deriveCharacterStates, SPEECH_ACT_EFFECTS } from "./cast/reactions";
+import { Troupe } from "./cast/troupe";
+import { StageOverlay } from "./overlay";
+import { LOGICAL_W } from "./raster/surface";
+import { Compositor } from "./render/compositor";
+import { ParticleField } from "./render/particles";
+import { FramePerfMonitor } from "./render/perfMonitor";
+import { VENUES } from "./venues";
+import { VenueScene } from "./venues/scene";
 
 interface StageOptions {
-  onCharacterSelect?: (selection: StageCharacterSelection) => void;
-  initialSnapshot?: SessionSnapshot | null;
+  onSelect(selection: ActorSelection): void;
+  onCommand(command: StageCommand): void;
+  onPlacementChange(sessionId: string, placement: Positions): void;
+  loadPlacement(sessionId: string): Positions;
 }
 
 export interface StageHandle {
-  syncSnapshot(snapshot: SessionSnapshot): void;
-  applyEvent(event: StageEvent): void;
+  show(snapshot: SessionSnapshot): void;
+  /** 지난 발언을 다시 본다. null이면 실시간으로 돌아온다. */
+  review(event: StageEvent | null): void;
   setVenue(venue: VenueTheme): void;
-  triggerUpvoteFx(): void;
-  highlightBookmark(event: StageEvent | null): void;
-  getPerfTelemetry(): PerfTelemetry;
+  cheer(): void;
+  resetPlacement(): void;
   destroy(): void;
 }
 
-interface HitNode {
-  participant: Participant;
-  container: Container;
-  hitAreaBox: Graphics;
-  label: Text;
-  anchorX: number;
-  anchorY: number;
-  screenX: number;
-  screenY: number;
-  actionState: CharacterActionState;
-}
+const LIVE_SCALE = 2;
+const TELEMETRY_INTERVAL_MS = 500;
+const MAX_STEP_S = 0.05;
+/** 움직임을 줄이도록 설정한 사용자에게 보여 줄 고정 시각. */
+const STILL_TIME = 1.6;
+const STILL_REFRESH_MS = 500;
 
-interface Particle {
-  graphic: Graphics;
-  vx: number;
-  vy: number;
-  life: number;
-  maxLife: number;
-}
-
-interface WindowWithPerf {
-  __AIFORUM_PERF__?: PerfTelemetry;
-}
-
-const STAGE_LABELS: Record<ForumStage, string> = {
-  keynote: "개회 · 기조연설",
-  presentation: "발표",
-  panel: "패널 토의",
-  qa: "청중 질의응답",
-};
-
-const TELEMETRY_PUBLISH_INTERVAL_MS = 500;
-const BASE_HEAT = 28;
-const LIVE_SCALE = 2; // 960x540 crisp 2x integer pixel density
-
-const previewCache = new Map<VenueTheme, string>();
-
-/**
- * Generates and caches a 16:9 pure-code HD-2D venue preview data URL directly
- * from the real stage renderer (zero AI-generated or static PNG assets).
- */
-export function renderVenuePreviewDataUrl(venue: VenueTheme): string {
-  if (typeof document === "undefined") {
-    return "";
+const scenes = new Map<VenueTheme, VenueScene>();
+export function sceneFor(venue: VenueTheme): VenueScene {
+  let scene = scenes.get(venue);
+  if (!scene) {
+    scene = new VenueScene(VENUES[venue]);
+    scenes.set(venue, scene);
   }
-  const existing = previewCache.get(venue);
-  if (existing) {
-    return existing;
-  }
+  return scene;
+}
 
-  try {
-    const renderer = createVenueRenderer(venue);
-    const compositor = new Hd2dCompositor(LOGICAL_W * 2, LOGICAL_H * 2);
-    const showcase = makeShowcaseParticipants();
-    const states: Record<string, CharacterActionState> = {
-      "preview-keynote": "speaking",
-      "preview-mod": "noting",
-      "preview-founder": "listening",
-      "preview-cto": "thinking",
-      "preview-guest": venue === "cyber_neon" ? "rebuttal_ready" : "speaking",
-    };
-    const frame = renderer.render(
-      {
-        participants: showcase,
-        characterStates: states,
-        heatPct: venue === "cyber_neon" ? 0.86 : venue === "twilight_studio" ? 0.72 : 0.65,
-        rebuttalActive: true,
-        audienceClapping: venue === "twilight_studio",
-        upvoteBurst: venue === "twilight_studio",
-        isPreview: true,
+/** 남은 시간을 세는 효과 타이머. */
+class Countdown {
+  private left = 0;
+  start(seconds: number): void {
+    this.left = seconds;
+  }
+  step(dt: number): void {
+    this.left = Math.max(0, this.left - dt);
+  }
+  get active(): boolean {
+    return this.left > 0;
+  }
+}
+
+class PixelStage implements StageHandle {
+  private readonly still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  private readonly compositor = new Compositor(LIVE_SCALE);
+  private readonly particles = new ParticleField();
+  private readonly monitor = new FramePerfMonitor();
+  private readonly troupe = new Troupe(this.still);
+  private readonly overlay: StageOverlay;
+  private readonly visibility: IntersectionObserver;
+  private readonly applause = new Countdown();
+  private readonly hearts = new Countdown();
+  private readonly sparks = new Countdown();
+
+  private snapshot: SessionSnapshot | null = null;
+  private live: StageEvent | null = null;
+  private replay: StageEvent | null = null;
+  private venue: VenueTheme = "hd2d_hall";
+  private heat = 0;
+  private excitement = 0;
+  private spotlight: Point = PODIUM;
+  private time = 0;
+  private lastFrameAt = 0;
+  private lastTelemetryAt = 0;
+  private lastDrawAt = 0;
+  private raf = 0;
+  private dirty = true;
+
+  constructor(
+    host: HTMLElement,
+    private readonly options: StageOptions,
+  ) {
+    host.append(this.compositor.canvas);
+    this.compositor.canvas.setAttribute("aria-hidden", "true");
+    this.overlay = new StageOverlay(host, {
+      positionOf: (id) => this.troupe.positionOf(id),
+      onSelect: (id) => this.select(id),
+      onHold: (id, at) => {
+        this.troupe.hold(id, at);
+        this.showIntent();
       },
-      1.6,
-    );
-    compositor.composite(frame.scene, 1.6, "full");
-    const url = compositor.canvas.toDataURL("image/png");
-    previewCache.set(venue, url);
-    return url;
-  } catch {
-    return "";
-  }
-}
-
-function shortParticipantName(raw: string): string {
-  return raw.split(/\s*\(/)[0].trim() || raw;
-}
-
-/**
- * Mounts an isolated PixiJS v8 HD-2D / Hi-Bit pure-code pixel stage inside the given container.
- * Safe against React StrictMode double-mount and Vite HMR reloads.
- */
-export function mountPixelStage(container: HTMLElement, options?: StageOptions): StageHandle {
-  let destroyed = false;
-  let initialized = false;
-  const app = new Application();
-  const perfMonitor = new FramePerfMonitor(120);
-
-  let currentSnapshot: SessionSnapshot | null = options?.initialSnapshot ?? null;
-  let activeEvent: StageEvent | null = null;
-  let bookmarkEvent: StageEvent | null = null;
-  let currentVenue: VenueTheme = currentSnapshot?.session.venue_theme ?? "hd2d_hall";
-  let lastSessionId: string | null = currentSnapshot?.session.id ?? null;
-  let manualVenueOverride = false;
-
-  const rendererCache = new Map<VenueTheme, VenueRenderer>();
-  let compositor: Hd2dCompositor | null = null;
-  let canvasSource: CanvasSource | null = null;
-  let stageTexture: Texture | null = null;
-  let stageSprite: Sprite | null = null;
-  let overlayLayer: Container | null = null;
-  let hitLayer: Container | null = null;
-  let fxLayer: Container | null = null;
-  let jumbotronStageText: Text | null = null;
-  let jumbotronTopicText: Text | null = null;
-
-  let heatLevel = BASE_HEAT;
-  let targetHeat = BASE_HEAT;
-  let elapsedSec = 0;
-  let lastTelemetryPublishMs = 0;
-  let audienceClapTimer = 0;
-  let upvoteBurstTimer = 0;
-  let rebuttalTimer = 0;
-
-  const hitNodes = new Map<string, HitNode>();
-  const hopTimers = new Map<string, number>();
-  const particles: Particle[] = [];
-
-  let viewScale = 1;
-  let viewOffsetX = 0;
-  let viewOffsetY = 0;
-
-  const publishTelemetry = () => {
-    const telemetry = perfMonitor.getTelemetry();
-    if (typeof window !== "undefined") {
-      (window as WindowWithPerf).__AIFORUM_PERF__ = telemetry;
-    }
-  };
-
-  const ensureRenderer = (venue: VenueTheme): VenueRenderer => {
-    const cached = rendererCache.get(venue);
-    if (cached) {
-      return cached;
-    }
-    const created = createVenueRenderer(venue);
-    rendererCache.set(venue, created);
-    return created;
-  };
-
-  const spawnParticles = (
-    x: number,
-    y: number,
-    color: string,
-    count: number,
-    kind: "burst" | "heart" | "ring",
-  ) => {
-    if (!initialized || !fxLayer) return;
-    const tier = perfMonitor.getTelemetry().qualityTier;
-    if (tier === "minimal") return;
-    const actualCount = tier === "reduced" ? Math.max(1, Math.floor(count / 2)) : count;
-
-    if (kind === "ring") {
-      const ring = new Graphics();
-      ring.circle(0, 0, 14).stroke({ width: 2, color, alpha: 0.9 });
-      ring.x = Math.round(x);
-      ring.y = Math.round(y);
-      fxLayer.addChild(ring);
-      particles.push({ graphic: ring, vx: 0, vy: -8, life: 0.7, maxLife: 0.7 });
-      return;
-    }
-
-    for (let i = 0; i < actualCount; i += 1) {
-      const dot = new Graphics();
-      const size = kind === "heart" ? 5 : 4;
-      dot.rect(-size / 2, -size / 2, size, size).fill(color);
-      dot.x = Math.round(x + (Math.random() - 0.5) * 18);
-      dot.y = Math.round(y + (Math.random() - 0.5) * 10);
-      fxLayer.addChild(dot);
-
-      const angle = (Math.PI * 2 * i) / actualCount + Math.random() * 0.4;
-      const speed = kind === "heart" ? 18 + Math.random() * 14 : 36 + Math.random() * 34;
-      particles.push({
-        graphic: dot,
-        vx: kind === "heart" ? (Math.random() - 0.5) * 18 : Math.cos(angle) * speed,
-        vy: kind === "heart" ? -28 - Math.random() * 22 : Math.sin(angle) * speed - 18,
-        life: 0.8 + Math.random() * 0.35,
-        maxLife: 1.15,
-      });
-    }
-  };
-
-  const updateViewportTransform = () => {
-    if (!stageSprite) return;
-    const w = Math.max(1, app.screen.width);
-    const h = Math.max(1, app.screen.height);
-    // Cover-free uniform fit (container is aspect-video so this fills edge-to-edge cleanly)
-    viewScale = Math.min(w / LOGICAL_W, h / LOGICAL_H);
-    const drawW = LOGICAL_W * viewScale;
-    const drawH = LOGICAL_H * viewScale;
-    viewOffsetX = Math.round((w - drawW) / 2);
-    viewOffsetY = Math.round((h - drawH) / 2);
-    stageSprite.x = viewOffsetX;
-    stageSprite.y = viewOffsetY;
-    stageSprite.width = drawW;
-    stageSprite.height = drawH;
-  };
-
-  const syncJumbotronOverlay = (rect: {
-    x: number;
-    y: number;
-    w: number;
-    h: number;
-    accent: string;
-  }) => {
-    if (!jumbotronStageText || !jumbotronTopicText) return;
-    const effectiveEvent = bookmarkEvent ?? activeEvent;
-    const stage: ForumStage =
-      effectiveEvent?.stage ?? currentSnapshot?.session.current_stage ?? "keynote";
-    const prefix = bookmarkEvent ? "★ 북마크 · " : "";
-    jumbotronStageText.text = `${prefix}${STAGE_LABELS[stage]}`;
-    jumbotronStageText.style.fill = rect.accent;
-    const stageFont = Math.max(9, Math.min(13, Math.round(7.8 * viewScale)));
-    const topicFont = Math.max(8, Math.min(12, Math.round(6.6 * viewScale)));
-    jumbotronStageText.style.fontSize = stageFont;
-    jumbotronTopicText.style.fontSize = topicFont;
-
-    const innerW = rect.w * viewScale - 16;
-    const maxChars = Math.max(12, Math.floor(innerW / Math.max(6, topicFont * 0.92)));
-    const rawSnippet =
-      effectiveEvent?.summary ||
-      currentSnapshot?.frame?.tension_axes?.[0] ||
-      currentSnapshot?.session.topic ||
-      "AI 포럼 스테이지 준비 중";
-    jumbotronTopicText.text =
-      rawSnippet.length > maxChars ? `${rawSnippet.slice(0, maxChars - 1)}…` : rawSnippet;
-
-    const jx = viewOffsetX + rect.x * viewScale;
-    const jy = viewOffsetY + rect.y * viewScale;
-    jumbotronStageText.x = Math.round(jx + 8);
-    jumbotronStageText.y = Math.round(jy + 5 * Math.max(0.8, viewScale * 0.55));
-    jumbotronTopicText.x = Math.round(jx + 8);
-    jumbotronTopicText.y = Math.round(jumbotronStageText.y + stageFont + 4);
-  };
-
-  const syncHitNodes = (
-    anchors: readonly VenueAnchorSpec[],
-    states: Readonly<Record<string, CharacterActionState>>,
-  ) => {
-    if (!hitLayer) return;
-    const activeSet = new Set(anchors.map((a) => a.participant.id));
-    for (const [id, node] of hitNodes.entries()) {
-      if (!activeSet.has(id)) {
-        hitLayer.removeChild(node.container);
-        node.container.destroy({ children: true });
-        hitNodes.delete(id);
-      }
-    }
-
-    const labelSize = Math.max(8, Math.min(11, Math.round(5.6 * viewScale)));
-
-    for (const anchor of anchors) {
-      const p = anchor.participant;
-      const sx = Math.round(viewOffsetX + anchor.anchorX * viewScale);
-      const sy = Math.round(viewOffsetY + anchor.anchorY * viewScale);
-      const labelY = Math.round(viewOffsetY + anchor.labelY * viewScale) - sy;
-      const actionState = states[p.id] ?? "listening";
-
-      let node = hitNodes.get(p.id);
-      if (!node) {
-        const nodeContainer = new Container();
-        nodeContainer.eventMode = "static";
-        nodeContainer.cursor = "pointer";
-
-        const hitAreaBox = new Graphics();
-        const label = new Text({
-          text: shortParticipantName(p.name),
-          style: {
-            fontFamily: "monospace",
-            fontSize: labelSize,
-            fontWeight: "bold",
-            fill: "#f8fafc",
-            stroke: { color: "#090b16", width: 2.5 },
-          },
-        });
-        label.anchor.set(0.5, 0);
-
-        nodeContainer.addChild(hitAreaBox, label);
-        nodeContainer.on("pointerdown", () => {
-          const current = hitNodes.get(p.id);
-          if (!current) return;
-          hopTimers.set(p.id, 0.28);
-          spawnParticles(current.screenX, current.screenY - 22, "#fbbf24", 6, "burst");
-          options?.onCharacterSelect?.({
-            participant: current.participant,
-            x: current.screenX,
-            y: current.screenY,
-            innerThought:
-              (bookmarkEvent ?? activeEvent)?.speaker_id === current.participant.id
-                ? (bookmarkEvent ?? activeEvent)?.inner_thought
-                : undefined,
-            actionState: current.actionState,
-          });
-        });
-
-        hitLayer.addChild(nodeContainer);
-        node = {
-          participant: p,
-          container: nodeContainer,
-          hitAreaBox,
-          label,
-          anchorX: anchor.anchorX,
-          anchorY: anchor.anchorY,
-          screenX: sx,
-          screenY: sy,
-          actionState,
-        };
-        hitNodes.set(p.id, node);
-      }
-
-      node.participant = p;
-      node.anchorX = anchor.anchorX;
-      node.anchorY = anchor.anchorY;
-      node.screenX = sx;
-      node.screenY = sy;
-      node.actionState = actionState;
-      node.container.x = sx;
-      node.container.y = sy;
-
-      const boxW = Math.max(30, Math.round(34 * viewScale));
-      const boxH = Math.max(40, Math.round(52 * viewScale));
-      node.hitAreaBox.clear();
-      node.hitAreaBox
-        .rect(-boxW / 2, -boxH * 0.48, boxW, boxH)
-        .fill({ color: "#ffffff", alpha: 0.001 });
-      if (actionState === "speaking") {
-        node.hitAreaBox
-          .roundRect(-boxW * 0.42, labelY - 2, boxW * 0.84, labelSize + 5, 4)
-          .fill({ color: "#0b0f1f", alpha: 0.52 });
-      }
-
-      node.label.text = shortParticipantName(p.name);
-      node.label.style.fontSize = labelSize;
-      node.label.style.fill = actionState === "speaking" ? "#fde68a" : "#f8fafc";
-      node.label.y = labelY;
-    }
-  };
-
-  const renderSingleFrame = () => {
-    if (!initialized || destroyed || !compositor || !canvasSource) return;
-    const renderer = ensureRenderer(currentVenue);
-    const participants = currentSnapshot?.session.participants ?? makeShowcaseParticipants();
-    const effectiveEvent = bookmarkEvent ?? activeEvent;
-    const states = deriveCharacterStates(currentSnapshot, effectiveEvent);
-
-    const hopOffsets: Record<string, number> = {};
-    for (const [id, timer] of hopTimers.entries()) {
-      hopOffsets[id] = -Math.round(Math.sin((timer / 0.28) * Math.PI) * 8);
-    }
-
-    const tier = perfMonitor.getTelemetry().qualityTier;
-    const frame = renderer.render(
-      {
-        participants,
-        characterStates: states,
-        heatPct: Math.min(1, Math.max(0.08, heatLevel / 100)),
-        rebuttalActive: rebuttalTimer > 0 || effectiveEvent?.speech_act === "rebuttal",
-        audienceClapping: audienceClapTimer > 0,
-        upvoteBurst: upvoteBurstTimer > 0,
-        isPreview: false,
-        hopOffsets,
+      onDrop: () => this.drop(),
+      onCancel: () => {
+        this.troupe.release();
+        this.showIntent();
       },
-      elapsedSec,
-    );
-
-    compositor.composite(frame.scene, elapsedSec, tier);
-    canvasSource.update();
-    syncJumbotronOverlay(frame.jumbotronRect);
-    syncHitNodes(frame.anchors, states);
-  };
-
-  const onTick = () => {
-    if (destroyed || !initialized) return;
-    const deltaMs = app.ticker.deltaMS;
-    const dt = Math.min(0.05, deltaMs / 1000);
-    elapsedSec += dt;
-
-    perfMonitor.recordFrame(deltaMs);
-    const nowMs = performance.now();
-    if (nowMs - lastTelemetryPublishMs >= TELEMETRY_PUBLISH_INTERVAL_MS) {
-      lastTelemetryPublishMs = nowMs;
-      publishTelemetry();
-    }
-
-    heatLevel += (targetHeat - heatLevel) * Math.min(1, dt * 3);
-    targetHeat = Math.max(BASE_HEAT, targetHeat - dt * 1.4);
-
-    if (audienceClapTimer > 0) audienceClapTimer = Math.max(0, audienceClapTimer - dt);
-    if (upvoteBurstTimer > 0) upvoteBurstTimer = Math.max(0, upvoteBurstTimer - dt);
-    if (rebuttalTimer > 0) rebuttalTimer = Math.max(0, rebuttalTimer - dt);
-
-    for (const [id, timer] of hopTimers.entries()) {
-      const next = Math.max(0, timer - dt);
-      if (next === 0) {
-        hopTimers.delete(id);
-      } else {
-        hopTimers.set(id, next);
-      }
-    }
-
-    renderSingleFrame();
-
-    for (let i = particles.length - 1; i >= 0; i -= 1) {
-      const p = particles[i];
-      p.life -= dt;
-      if (p.life <= 0) {
-        fxLayer?.removeChild(p.graphic);
-        p.graphic.destroy();
-        particles.splice(i, 1);
-        continue;
-      }
-      p.graphic.x += p.vx * dt;
-      p.graphic.y += p.vy * dt;
-      p.graphic.alpha = Math.max(0, p.life / p.maxLife);
-    }
-  };
-
-  void app
-    .init({
-      resizeTo: container,
-      background: "#0a0f1e",
-      antialias: false,
-      roundPixels: true,
-      resolution: Math.min(window.devicePixelRatio || 1, 2),
-      autoDensity: true,
-    })
-    .then(() => {
-      if (destroyed) {
-        app.destroy(true, { children: true });
-        return;
-      }
-
-      initialized = true;
-      container.replaceChildren(app.canvas);
-
-      compositor = new Hd2dCompositor(LOGICAL_W * LIVE_SCALE, LOGICAL_H * LIVE_SCALE);
-      canvasSource = new CanvasSource({
-        resource: compositor.canvas,
-        scaleMode: "nearest",
-      });
-      stageTexture = new Texture({ source: canvasSource });
-      stageSprite = new Sprite(stageTexture);
-
-      overlayLayer = new Container();
-      hitLayer = new Container();
-      fxLayer = new Container();
-
-      jumbotronStageText = new Text({
-        text: STAGE_LABELS.keynote,
-        style: {
-          fontFamily: "monospace",
-          fontSize: 11,
-          fontWeight: "bold",
-          fill: "#fbbf24",
-          stroke: { color: "#090b16", width: 2 },
-        },
-      });
-      jumbotronTopicText = new Text({
-        text: "AI 포럼 스테이지 준비 중",
-        style: {
-          fontFamily: "monospace",
-          fontSize: 10,
-          fill: "#f1f5f9",
-          stroke: { color: "#090b16", width: 2 },
-        },
-      });
-
-      overlayLayer.addChild(jumbotronStageText, jumbotronTopicText);
-      app.stage.addChild(stageSprite, overlayLayer, hitLayer, fxLayer);
-
-      updateViewportTransform();
-      renderSingleFrame();
-
-      app.renderer.on("resize", () => {
-        if (destroyed) return;
-        updateViewportTransform();
-        renderSingleFrame();
-      });
-
-      app.ticker.add(onTick);
-      publishTelemetry();
+      onHome: (id) => {
+        this.troupe.release();
+        this.troupe.sendHome(id);
+        this.showIntent();
+        this.savePlacement();
+        this.overlay.announce("원래 자리로 돌아갑니다.");
+      },
     });
+    this.visibility = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) this.resume();
+      else this.pause();
+    });
+    this.visibility.observe(host);
+  }
 
-  return {
-    syncSnapshot(snapshot: SessionSnapshot) {
-      currentSnapshot = snapshot;
-      if (snapshot.session.id !== lastSessionId) {
-        lastSessionId = snapshot.session.id;
-        manualVenueOverride = false;
+  show(snapshot: SessionSnapshot): void {
+    const { session } = snapshot;
+    const events = snapshot.stage_events ?? [];
+    const latest = events[events.length - 1] ?? null;
+    const isNewSession = session.id !== this.snapshot?.session.id;
+    this.snapshot = snapshot;
+    if (isNewSession) {
+      this.live = latest;
+      this.replay = null;
+      this.excitement = 0;
+      for (const timer of [this.applause, this.hearts, this.sparks]) timer.start(0);
+      this.particles.clear();
+      this.overlay.showIntent(null);
+      this.troupe.recast(session.participants, this.options.loadPlacement(session.id));
+      this.heat = computeForumHeat(events);
+    } else {
+      this.troupe.update(session.participants);
+      if (latest && latest.id !== this.live?.id) {
+        this.live = latest;
+        this.react(latest);
       }
-      if (!manualVenueOverride && snapshot.session.venue_theme) {
-        currentVenue = snapshot.session.venue_theme;
-      }
-      if (snapshot.stage_events && snapshot.stage_events.length > 0 && !activeEvent) {
-        activeEvent = snapshot.stage_events[snapshot.stage_events.length - 1];
-      }
-      if (initialized && !destroyed) {
-        renderSingleFrame();
-      }
-    },
+    }
+    this.overlay.setCast(this.troupe.marks);
+    this.dirty = true;
+  }
 
-    setVenue(venue: VenueTheme) {
-      currentVenue = venue;
-      manualVenueOverride = true;
-      if (initialized && !destroyed) {
-        renderSingleFrame();
+  review(event: StageEvent | null): void {
+    this.replay = event;
+    this.dirty = true;
+  }
+
+  setVenue(venue: VenueTheme): void {
+    this.venue = venue;
+    this.dirty = true;
+  }
+
+  cheer(): void {
+    this.applause.start(1.4);
+    this.hearts.start(2.4);
+    this.excitement = Math.min(30, this.excitement + 5);
+    if (!this.still) this.particles.emit("heart", { x: LOGICAL_W / 2, y: 194 }, [244, 63, 94]);
+    this.dirty = true;
+  }
+
+  resetPlacement(): void {
+    this.troupe.sendAllHome();
+    this.savePlacement();
+    this.dirty = true;
+  }
+
+  destroy(): void {
+    this.pause();
+    this.visibility.disconnect();
+    this.overlay.destroy();
+    this.compositor.canvas.remove();
+  }
+
+  private get shownEvent(): StageEvent | null {
+    return this.replay ?? this.live;
+  }
+
+  private react(event: StageEvent): void {
+    const fx = SPEECH_ACT_EFFECTS[event.speech_act];
+    this.excitement = Math.max(-10, Math.min(30, this.excitement + fx.heatBoost));
+    if (event.speech_act === "synthesis" || event.speech_act === "answer") this.applause.start(1.8);
+    if (event.speech_act === "rebuttal") this.sparks.start(2.6);
+    this.troupe.spoke(event.speaker_id);
+    this.troupe.hop(event.speaker_id);
+    const at = this.troupe.positionOf(event.speaker_id);
+    if (!at || this.still) return;
+    const chest = { x: at.x, y: at.y - 34 };
+    if (fx.kind === "ring") this.particles.emit("ring", chest, fx.color);
+    else if (fx.kind !== "none") this.particles.emit("burst", chest, fx.color);
+  }
+
+  private select(id: string): void {
+    const actor = this.actorViews().find((view) => view.mark.participant.id === id);
+    if (!actor) return;
+    this.troupe.hop(id);
+    const event = this.shownEvent;
+    this.options.onSelect({
+      participant: actor.mark.participant,
+      actionState: actor.state,
+      innerThought: event?.speaker_id === id ? event.inner_thought : undefined,
+      side: actor.at.x < LOGICAL_W / 2 ? "right" : "left",
+    });
+  }
+
+  private drop(): void {
+    const result = this.troupe.drop();
+    this.showIntent();
+    if (!result) return;
+    const { id, intent } = result;
+    this.overlay.announce(this.describe(intent, true));
+    if (intent.kind === "give_floor") this.options.onCommand({ kind: "give_floor", actorId: id });
+    else if (intent.kind === "rebut") {
+      this.options.onCommand({ kind: "rebut", actorId: id, opponentId: intent.opponentId });
+    } else this.savePlacement();
+  }
+
+  private savePlacement(): void {
+    if (this.snapshot) {
+      this.options.onPlacementChange(this.snapshot.session.id, this.troupe.placed);
+    }
+  }
+
+  private describe(intent: DropIntent, done = false): string {
+    switch (intent.kind) {
+      case "give_floor":
+        return done ? "발언권을 주었습니다." : "놓으면 발언권을 줍니다";
+      case "rebut": {
+        const rival = this.snapshot?.session.participants.find((p) => p.id === intent.opponentId);
+        const name = shortName(rival?.name ?? "상대");
+        return done ? `${name}에게 반론을 요청했습니다.` : `놓으면 ${name}에게 반론합니다`;
       }
-    },
+      case "go_home":
+        return done ? "원래 자리로 돌아갑니다." : "놓으면 제자리로 돌아갑니다";
+      case "stand":
+        return done ? "자리를 옮겼습니다." : "놓으면 여기에 섭니다";
+    }
+  }
 
-    applyEvent(event: StageEvent) {
-      activeEvent = event;
-      const fx = mapSpeechActEffect(event.speech_act);
-      targetHeat = Math.min(
-        100,
-        Math.max(10, targetHeat + fx.heatBoost + (event.choreography?.heat_delta ?? 0)),
-      );
+  private showIntent(): void {
+    const id = this.troupe.heldId;
+    const at = id ? this.troupe.targetOf(id) : null;
+    if (id && at) {
+      const intent = this.troupe.intentAt(id, at);
+      this.overlay.showIntent({ id, at, intent, label: this.describe(intent) });
+    } else {
+      this.overlay.showIntent(null);
+    }
+    this.dirty = true;
+  }
 
-      if (event.speech_act === "synthesis" || event.speech_act === "answer") {
-        audienceClapTimer = 1.8;
-      }
-      if (event.speech_act === "rebuttal") {
-        rebuttalTimer = 2.6;
-      }
+  private actorViews() {
+    return this.troupe.views(deriveCharacterStates(this.snapshot, this.shownEvent));
+  }
 
-      hopTimers.set(event.speaker_id, 0.28);
-      const node = hitNodes.get(event.speaker_id);
-      if (node) {
-        if (fx.kind === "spark") {
-          spawnParticles(node.screenX, node.screenY - 22, fx.color, 10, "burst");
-        } else if (fx.kind === "ring") {
-          spawnParticles(node.screenX, node.screenY, fx.color, 1, "ring");
-        } else if (fx.kind === "pulse") {
-          spawnParticles(app.screen.width * 0.5, 44, fx.color, 8, "burst");
-        }
-      }
+  private resume(): void {
+    if (this.raf) return;
+    this.lastFrameAt = 0;
+    this.raf = requestAnimationFrame(this.tick);
+  }
 
-      if (initialized && !destroyed) {
-        renderSingleFrame();
-      }
-    },
+  private pause(): void {
+    cancelAnimationFrame(this.raf);
+    this.raf = 0;
+  }
 
-    triggerUpvoteFx() {
-      audienceClapTimer = 1.4;
-      upvoteBurstTimer = 2.4;
-      if (!initialized) return;
-      spawnParticles(app.screen.width * 0.5, app.screen.height * 0.72, "#f43f5e", 10, "heart");
-      targetHeat = Math.min(100, targetHeat + 5);
-    },
-
-    highlightBookmark(event: StageEvent | null) {
-      bookmarkEvent = event;
-      if (initialized && !destroyed) {
-        renderSingleFrame();
-      }
-    },
-
-    getPerfTelemetry() {
-      return perfMonitor.getTelemetry();
-    },
-
-    destroy() {
-      if (destroyed) return;
-      destroyed = true;
-      if (initialized) {
-        app.ticker.remove(onTick);
-        hitNodes.clear();
-        hopTimers.clear();
-        rendererCache.clear();
-        particles.length = 0;
-        stageTexture?.destroy(true);
-        stageTexture = null;
-        canvasSource = null;
-        app.destroy(true, { children: true });
-      }
-    },
+  private readonly tick = (now: number) => {
+    this.raf = requestAnimationFrame(this.tick);
+    const delta = this.lastFrameAt ? now - this.lastFrameAt : 0;
+    this.lastFrameAt = now;
+    if (delta > 0 && delta < 500) this.monitor.recordFrame(delta);
+    if (now - this.lastTelemetryAt >= TELEMETRY_INTERVAL_MS) {
+      this.lastTelemetryAt = now;
+      const target = window as { __AIFORUM_PERF__?: PerfTelemetry };
+      target.__AIFORUM_PERF__ = this.monitor.getTelemetry();
+    }
+    const dt = Math.min(MAX_STEP_S, delta / 1000);
+    const wasActive = this.applause.active || this.hearts.active || this.sparks.active;
+    this.advance(dt);
+    const fresh = now - this.lastDrawAt < STILL_REFRESH_MS;
+    if (this.still && !this.dirty && !wasActive && fresh) return;
+    this.dirty = false;
+    this.lastDrawAt = now;
+    this.draw();
   };
+
+  private advance(dt: number): void {
+    this.time += dt;
+    for (const timer of [this.applause, this.hearts, this.sparks]) timer.step(dt);
+    this.excitement *= Math.exp(-dt * 0.12);
+    const ease = this.still ? 1 : Math.min(1, dt * 3);
+    const goal = computeForumHeat(this.snapshot?.stage_events ?? []) + this.excitement;
+    this.heat += (goal - this.heat) * ease;
+    this.troupe.step(dt);
+    this.particles.step(dt);
+    const speaker = this.troupe.positionOf(this.shownEvent?.speaker_id ?? "") ?? PODIUM;
+    const follow = this.still ? 1 : Math.min(1, dt * 4.5);
+    this.spotlight = {
+      x: this.spotlight.x + (speaker.x - this.spotlight.x) * follow,
+      y: this.spotlight.y + (speaker.y - this.spotlight.y) * follow,
+    };
+  }
+
+  private draw(): void {
+    const t = this.still ? STILL_TIME : this.time;
+    const actors = this.actorViews();
+    const event = this.shownEvent;
+    const scene = sceneFor(this.venue).render(
+      {
+        actors,
+        heat: Math.max(0.04, Math.min(1, this.heat / 100)),
+        applause: this.applause.active,
+        hearts: this.hearts.active,
+        rebuttal: this.rebuttalArc(event),
+        showcase: false,
+      },
+      t,
+    );
+    this.compositor.composite(scene, this.spotlight, t, this.monitor.tier);
+    if (this.particles.active) this.compositor.drawParticles(this.particles);
+
+    for (const { mark, at, state, lift } of actors) {
+      const point = { x: at.x, y: at.y - lift };
+      this.overlay.place(mark.participant.id, point, ACTION_LABELS[state], state === "speaking");
+    }
+    const stage = event?.stage ?? this.snapshot?.session.current_stage ?? "keynote";
+    this.overlay.setScreen(
+      VENUES[this.venue].screen,
+      this.replay ? `다시 보기 · ${STAGE_LABELS[stage]}` : STAGE_LABELS[stage],
+      event?.summary ?? this.snapshot?.session.topic ?? "",
+    );
+  }
+
+  private rebuttalArc(event: StageEvent | null): { from: Point; to: Point } | null {
+    if (event?.speech_act !== "rebuttal" || !(this.sparks.active || this.replay)) return null;
+    const from = this.troupe.positionOf(event.speaker_id);
+    const to = this.troupe.positionOf(event.target_id ?? "");
+    if (!from || !to) return null;
+    return { from: { x: from.x, y: from.y - 34 }, to: { x: to.x, y: to.y - 34 } };
+  }
 }
 
-export { computeVenueAnchors };
+export function mountPixelStage(host: HTMLElement, options: StageOptions): StageHandle {
+  return new PixelStage(host, options);
+}

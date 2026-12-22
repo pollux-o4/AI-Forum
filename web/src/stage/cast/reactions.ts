@@ -1,51 +1,33 @@
-import type {
-  CharacterActionState,
-  Participant,
-  SessionSnapshot,
-  SpeechAct,
-  StageEvent,
-} from "../protocol/forum";
+import {
+  CHARACTER_ACTION_STATES,
+  type CharacterActionState,
+  type Participant,
+  type SessionSnapshot,
+  type SpeechAct,
+  type StageEvent,
+} from "../../protocol/forum";
+import type { RGB } from "../raster/surface";
 
 interface SpeechActEffectSpec {
   kind: "spark" | "pulse" | "ring" | "wave" | "none";
-  color: string;
+  color: RGB;
   heatBoost: number;
 }
 
-export function mapSpeechActEffect(act: SpeechAct): SpeechActEffectSpec {
-  switch (act) {
-    case "rebuttal":
-      return { kind: "spark", color: "#ef4444", heatBoost: 14 };
-    case "evidence":
-      return { kind: "pulse", color: "#22d3ee", heatBoost: 8 };
-    case "synthesis":
-      return { kind: "ring", color: "#10b981", heatBoost: 10 };
-    case "claim":
-      return { kind: "wave", color: "#f59e0b", heatBoost: 9 };
-    case "question":
-      return { kind: "wave", color: "#a78bfa", heatBoost: 6 };
-    case "frame":
-      return { kind: "pulse", color: "#fbbf24", heatBoost: 5 };
-    case "present":
-      return { kind: "pulse", color: "#38bdf8", heatBoost: 6 };
-    case "answer":
-      return { kind: "ring", color: "#34d399", heatBoost: 7 };
-    case "concession":
-      return { kind: "none", color: "#94a3b8", heatBoost: -4 };
-  }
-}
+export const SPEECH_ACT_EFFECTS: Record<SpeechAct, SpeechActEffectSpec> = {
+  rebuttal: { kind: "spark", color: [239, 68, 68], heatBoost: 14 },
+  evidence: { kind: "pulse", color: [34, 211, 238], heatBoost: 8 },
+  synthesis: { kind: "ring", color: [16, 185, 129], heatBoost: 10 },
+  claim: { kind: "wave", color: [245, 158, 11], heatBoost: 9 },
+  question: { kind: "wave", color: [167, 139, 250], heatBoost: 6 },
+  frame: { kind: "pulse", color: [251, 191, 36], heatBoost: 5 },
+  present: { kind: "pulse", color: [56, 189, 248], heatBoost: 6 },
+  answer: { kind: "ring", color: [52, 211, 153], heatBoost: 7 },
+  concession: { kind: "none", color: [148, 163, 184], heatBoost: -4 },
+};
 
-function isValidActionState(value: string): value is CharacterActionState {
-  return (
-    value === "speaking" ||
-    value === "listening" ||
-    value === "noting" ||
-    value === "raising_hand" ||
-    value === "applauding" ||
-    value === "thinking" ||
-    value === "rebuttal_ready"
-  );
-}
+const isActionState = (value: string): value is CharacterActionState =>
+  (CHARACTER_ACTION_STATES as readonly string[]).includes(value);
 
 /**
  * TWIN-001: Pure helper deriving each participant's pixel-stage action state
@@ -93,9 +75,15 @@ export function deriveCharacterStates(
   }
 
   if (!latestEvent) {
-    return states;
+    if (snapshot.session.status !== "draft") return states;
+    // 시작 전에는 아무도 말하지 않는다.
+    return Object.fromEntries(participants.map(({ id }) => [id, "listening" as const]));
   }
 
+  // 발언자는 한 명이다. 단계 기본값으로 말하던 배우는 실제 발언이 생기면 듣는 쪽이 된다.
+  for (const [id, state] of Object.entries(states)) {
+    if (state === "speaking") states[id] = "listening";
+  }
   if (latestEvent.speaker_id in states || participants.length === 0) {
     states[latestEvent.speaker_id] = "speaking";
   }
@@ -129,7 +117,7 @@ export function deriveCharacterStates(
   const reactions = latestEvent.choreography?.reactions;
   if (reactions) {
     for (const [participantId, rawReaction] of Object.entries(reactions)) {
-      if (isValidActionState(rawReaction)) {
+      if (isActionState(rawReaction)) {
         states[participantId] = rawReaction;
       }
     }
