@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // 저장소 구조·네이밍·헥사고날 경계 거버넌스 검사(RULE-CORE, RULE-ADR, RULE-SPEC, ADR-0008).
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -10,6 +10,10 @@ const SPEC_FILE = /^([A-Z]+-\d{3})--[a-z0-9-]+(?:--retired)?\.md$/;
 const ALLOWED_INTERNAL_DIRS = new Set(["domain", "app", "adapters", "webui"]);
 const ALLOWED_WEB_SRC_DIRS = new Set(["protocol", "sync", "stage", "hud", "qa"]);
 const ALLOWED_SPEC_DIRS = new Set(["behavior", "data", "quality"]);
+
+/** 한 파일이 여러 책임을 떠안기 시작하는 신호. 넘으면 나눈다. Go는 internal/arch_test.go가 지킨다. */
+const MAX_SOURCE_LINES = 350;
+const SOURCE_FILE = /(?<!\.test)\.(ts|tsx|mjs)$/;
 
 function listDirs(dir) {
   if (!existsSync(dir)) return [];
@@ -96,6 +100,19 @@ export function checkStructure(rootDir) {
       errors.push(
         `허용되지 않은 web/src/ 최상위 폴더: web/src/${dir} (허용: ${[...ALLOWED_WEB_SRC_DIRS].join(", ")})`,
       );
+    }
+  }
+
+  // 5. 제품 코드 파일 크기 상한 (RULE-CORE)
+  for (const root of [path.join("web", "src"), "scripts"]) {
+    const base = path.join(rootDir, root);
+    if (!existsSync(base)) continue;
+    for (const file of readdirSync(base, { recursive: true })) {
+      if (!SOURCE_FILE.test(file)) continue;
+      const lines = readFileSync(path.join(base, file), "utf8").split("\n").length - 1;
+      if (lines > MAX_SOURCE_LINES) {
+        errors.push(`파일이 너무 크다: ${root}/${file} ${lines}줄 (상한 ${MAX_SOURCE_LINES}줄)`);
+      }
     }
   }
 
