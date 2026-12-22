@@ -14,6 +14,11 @@ const ALLOWED_SPEC_DIRS = new Set(["behavior", "data", "quality"]);
 /** 화면 부품 폴더. 부품마다 상태를 보여 주는 스토리를 곁에 둔다 (ADR-0014). */
 const STORY_DIRS = ["ui", "hud", "qa"];
 
+/** 스크롤 영역은 한 파일에서만 만든다. 흩어지면 스크롤바 때문에 화면이 다시 흔들린다 (PERF-002). */
+const SCROLL_SOURCE = path.join("ui", "styles", "scroll.css");
+const RAW_SCROLL =
+  /\boverflow(?:-[xy])?-(?:auto|scroll)\b|\boverflow(?:-[xy])?\s*:\s*(?:auto|scroll)\b|\boverflow[XY]?:\s*["'](?:auto|scroll)/;
+
 /** 한 파일이 여러 책임을 떠안기 시작하는 신호. 넘으면 나눈다. Go는 internal/arch_test.go가 지킨다. */
 const MAX_SOURCE_LINES = 350;
 const SOURCE_FILE = /(?<!\.test)\.(ts|tsx|mjs)$/;
@@ -150,6 +155,20 @@ function checkFileSizes(rootDir) {
   return errors;
 }
 
+/** 스크롤 영역의 단일 원본 (PERF-002) */
+function checkScrollSource(rootDir) {
+  const errors = [];
+  const webSrc = path.join(rootDir, "web", "src");
+  for (const file of existsSync(webSrc) ? readdirSync(webSrc, { recursive: true }) : []) {
+    if (!/\.(css|tsx?)$/.test(file) || file === SCROLL_SOURCE) continue;
+    if (!RAW_SCROLL.test(readFileSync(path.join(webSrc, file), "utf8"))) continue;
+    errors.push(
+      `스크롤을 직접 켰다: web/src/${file} (scroll.css의 scroll-area·scroll-list를 쓴다)`,
+    );
+  }
+  return errors;
+}
+
 const CHECKS = [
   checkDecisions,
   checkSpecs,
@@ -157,6 +176,7 @@ const CHECKS = [
   checkWebSrcDirs,
   checkStories,
   checkFileSizes,
+  checkScrollSource,
 ];
 
 export function checkStructure(rootDir) {

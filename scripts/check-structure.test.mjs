@@ -47,6 +47,22 @@ describe("check-structure", () => {
     assert.ok(errors.some((e) => e.includes("web/src/components")));
   });
 
+  it("rejects scroll areas made outside scroll.css", () => {
+    const errors = withTempRepo((dir) => {
+      for (const d of ["decisions/a", "decisions/b", "decisions/c", "web/src/ui/styles"]) {
+        mkdirSync(path.join(dir, d), { recursive: true });
+      }
+      writeFileSync(path.join(dir, "web/src/ui/styles/scroll.css"), ".a { overflow-y: auto; }");
+      writeFileSync(path.join(dir, "web/src/ui/styles/fine.css"), ".a { overflow: hidden; }");
+      writeFileSync(path.join(dir, "web/src/ui/styles/raw.css"), ".a { overflow: auto; }");
+      writeFileSync(path.join(dir, "web/src/App.tsx"), '<p className="lg:overflow-y-auto" />');
+    });
+
+    assert.equal(errors.length, 2);
+    assert.ok(errors.some((e) => e.includes("raw.css")));
+    assert.ok(errors.some((e) => e.includes("App.tsx")));
+  });
+
   it("rejects a screen part without a story beside it", () => {
     const errors = withTempRepo((dir) => {
       for (const d of ["decisions/a", "decisions/b", "decisions/c", "web/src/ui"]) {
