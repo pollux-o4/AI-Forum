@@ -54,7 +54,6 @@ import {
   type SessionStatus,
   SPEECH_ACTS,
   type SpeechAct,
-  type StageCharacterSelection,
   type StageChoreography,
   type StageEvent,
   VENUE_THEMES,
@@ -499,14 +498,8 @@ describe("data_001, forum_001 & forum_003 validators", () => {
       droppedFrames: 0,
       qualityTier: tier,
     };
-    const selection: StageCharacterSelection = {
-      participant: participants[0],
-      x: 100,
-      y: 120,
-      actionState: action,
-    };
     expect(perf.qualityTier).toBe("full");
-    expect(selection.actionState).toBe("speaking");
+    expect(action).toBe("speaking");
 
     const other: QaBoardItem = {
       ...qaItem,
