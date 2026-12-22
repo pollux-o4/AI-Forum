@@ -14,6 +14,10 @@ import {
 } from "../protocol/forum";
 import { assignMarks } from "./cast/blocking";
 import { deriveCharacterStates } from "./cast/reactions";
+import { lightPlate, type Rig } from "./raster/light";
+import { Plate } from "./raster/plate";
+import { makeRamp } from "./raster/surface";
+import { VENUES } from "./venues";
 
 const SPEAKER_ROLES: readonly ParticipantRole[] = [
   "keynote_speaker",
@@ -138,6 +142,51 @@ describe("twin_001: stage character states and seat spacing", () => {
             expect(Math.hypot(dx, dy)).toBeGreaterThanOrEqual(28);
           }
         }
+      }),
+    );
+  });
+});
+
+describe("twin_001: lit stage", () => {
+  const paintSet = (id: keyof typeof VENUES) => {
+    const plate = new Plate();
+    VENUES[id].paintSet(plate);
+    return plate;
+  };
+
+  it.each(Object.keys(VENUES) as (keyof typeof VENUES)[])(
+    "%s fills every stage pixel and bakes the same picture twice",
+    (id) => {
+      const plate = paintSet(id);
+      expect(plate.ramp.includes(0)).toBe(false);
+      const { rig } = VENUES[id];
+      const again = lightPlate(paintSet(id), rig);
+      expect(lightPlate(plate, rig).every((value, i) => value === again[i])).toBe(true);
+    },
+  );
+
+  it("never darkens a surface when a white lamp is added", () => {
+    const ramp = makeRamp(["#101010", "#404040", "#808080", "#c0c0c0", "#f0f0f0"]);
+    const base: Rig = {
+      ambient: () => 0.2,
+      sky: 0,
+      key: { dir: [0, 0, 1], power: 0.2, color: [255, 255, 255] },
+      lamps: [],
+      haze: { color: [0, 0, 0], amount: () => 0 },
+    };
+    const lampArb = fc.record({
+      x: fc.integer({ min: -10, max: 30 }),
+      y: fc.integer({ min: -10, max: 30 }),
+      radius: fc.integer({ min: 4, max: 60 }),
+      power: fc.double({ min: 0, max: 1, noNaN: true }),
+    });
+    fc.assert(
+      fc.property(lampArb, (lamp) => {
+        const plate = new Plate(16, 16);
+        plate.ball(8, 8, 7, 7, { ramp, tone: 0, z: 0.5 });
+        const dark = lightPlate(plate, base);
+        const lit = lightPlate(plate, { ...base, lamps: [{ ...lamp, color: [255, 255, 255] }] });
+        expect(lit.every((value, i) => value >= dark[i])).toBe(true);
       }),
     );
   });
