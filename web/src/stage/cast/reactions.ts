@@ -1,7 +1,9 @@
 import {
   CHARACTER_ACTION_STATES,
   type CharacterActionState,
+  type ForumStage,
   type Participant,
+  type ParticipantRole,
   type SessionSnapshot,
   type SpeechAct,
   type StageEvent,
@@ -29,6 +31,16 @@ export const SPEECH_ACT_EFFECTS: Record<SpeechAct, SpeechActEffectSpec> = {
 const isActionState = (value: string): value is CharacterActionState =>
   (CHARACTER_ACTION_STATES as readonly string[]).includes(value);
 
+/** 아무도 발언하지 않을 때 단계와 역할이 정하는 모습. */
+const RESTING: Record<ForumStage, (role: ParticipantRole) => CharacterActionState> = {
+  keynote: (role) =>
+    role === "keynote_speaker" ? "speaking" : role === "audience" ? "listening" : "noting",
+  presentation: (role) =>
+    role === "presenter" ? "speaking" : role === "moderator" ? "noting" : "listening",
+  panel: (role) => (role === "guest_panelist" || role === "presenter" ? "thinking" : "listening"),
+  qa: (role) => (role === "audience" ? "raising_hand" : "listening"),
+};
+
 /**
  * TWIN-001: Pure helper deriving each participant's pixel-stage action state
  * from the latest SessionSnapshot and an optional active/bookmarked StageEvent.
@@ -49,30 +61,7 @@ export function deriveCharacterStates(
 
   const stage = latestEvent?.stage ?? snapshot.session.current_stage;
 
-  for (const participant of participants) {
-    if (stage === "keynote") {
-      states[participant.id] =
-        participant.role === "keynote_speaker"
-          ? "speaking"
-          : participant.role === "audience"
-            ? "listening"
-            : "noting";
-    } else if (stage === "presentation") {
-      states[participant.id] =
-        participant.role === "presenter"
-          ? "speaking"
-          : participant.role === "moderator"
-            ? "noting"
-            : "listening";
-    } else if (stage === "panel") {
-      states[participant.id] =
-        participant.role === "guest_panelist" || participant.role === "presenter"
-          ? "thinking"
-          : "listening";
-    } else {
-      states[participant.id] = participant.role === "audience" ? "raising_hand" : "listening";
-    }
-  }
+  for (const { id, role } of participants) states[id] = RESTING[stage](role);
 
   if (!latestEvent) {
     if (snapshot.session.status !== "draft") return states;

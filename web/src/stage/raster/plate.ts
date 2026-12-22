@@ -17,17 +17,29 @@ export interface Vec {
 }
 
 /** 표면 위 한 점의 밝기 차이와 방향을 적어 넣는 자리. 픽셀마다 새 객체를 만들지 않으려고 돌려쓴다. */
-interface Texel {
+export interface Texel {
   tone: number;
   nx: number;
   ny: number;
   skip: boolean;
 }
-type Texture = (x: number, y: number, out: Texel) => void;
+export type Texture = (x: number, y: number, out: Texel) => void;
 
 const texel: Texel = { tone: 0, nx: 0, ny: 0, skip: false };
 
+/** 그려진 픽셀을 모두 담는 가장 작은 네모. */
+interface Bounds {
+  x0: number;
+  y0: number;
+  /** 끝은 포함하지 않는다. */
+  x1: number;
+  y1: number;
+}
+
 export class Plate {
+  readonly bounds: Bounds;
+  private lastRamp: readonly RGB[] | null = null;
+  private lastRampId = 0;
   readonly ramps: (readonly RGB[])[] = [];
   /** 0이면 빈 픽셀, 아니면 ramps 번호 + 1. */
   readonly ramp: Uint8Array;
@@ -48,6 +60,16 @@ export class Plate {
     this.ny = new Float32Array(n);
     this.z = new Float32Array(n);
     this.unlit = new Uint8Array(n);
+    this.bounds = { x0: w, y0: h, x1: 0, y1: 0 };
+  }
+
+  /** 다시 그릴 수 있게 비운다. 큰 배열을 겹마다 새로 잡지 않으려고 그려진 줄만 지운다. */
+  clear(): void {
+    const { bounds, w } = this;
+    if (bounds.y1 > bounds.y0) this.ramp.fill(0, bounds.y0 * w, bounds.y1 * w);
+    Object.assign(bounds, { x0: w, y0: this.h, x1: 0, y1: 0 });
+    this.ramps.length = 0;
+    this.lastRamp = null;
   }
 
   put(x: number, y: number, ink: Ink, tone = 0, nx = 0, ny = 0): void {
@@ -55,7 +77,12 @@ export class Plate {
     const py = Math.round(y);
     if (px < 0 || py < 0 || px >= this.w || py >= this.h) return;
     const i = py * this.w + px;
-    this.ramp[i] = this.rampId(ink.ramp);
+    const { bounds } = this;
+    if (px < bounds.x0) bounds.x0 = px;
+    if (px >= bounds.x1) bounds.x1 = px + 1;
+    if (py < bounds.y0) bounds.y0 = py;
+    if (py >= bounds.y1) bounds.y1 = py + 1;
+    this.ramp[i] = ink.ramp === this.lastRamp ? this.lastRampId : this.rampId(ink.ramp);
     this.tone[i] = ink.tone + tone;
     this.nx[i] = nx;
     this.ny[i] = ny;
@@ -69,12 +96,6 @@ export class Plate {
     const py = Math.round(y);
     if (px < 0 || py < 0 || px >= this.w || py >= this.h) return;
     this.tone[py * this.w + px] += tone;
-  }
-
-  erase(x: number, y: number): void {
-    const px = Math.round(x);
-    const py = Math.round(y);
-    if (px >= 0 && py >= 0 && px < this.w && py < this.h) this.ramp[py * this.w + px] = 0;
   }
 
   rect(x: number, y: number, w: number, h: number, ink: Ink, texture?: Texture): void {
@@ -176,19 +197,33 @@ export class Plate {
 
   private rampId(ramp: readonly RGB[]): number {
     const at = this.ramps.indexOf(ramp);
-    return at >= 0 ? at + 1 : this.ramps.push(ramp);
+    this.lastRamp = ramp;
+    this.lastRampId = at >= 0 ? at + 1 : this.ramps.push(ramp);
+    return this.lastRampId;
   }
 }
+
+/** 방금 읽은 덩어리의 네 귀. 이웃한 픽셀은 거의 같은 덩어리에 있어 난수를 다시 만들지 않는다. */
+const patch = { gx: Number.NaN, gy: 0, seed: 0, a: 0, b: 0, c: 0, d: 0 };
 
 /** 크기가 cell인 덩어리로 뭉친 부드러운 난수(0..1). 점 잡티 대신 얼룩을 만든다. */
 export function blotch(x: number, y: number, cell: number, seed: number): number {
   const gx = Math.floor(x / cell);
   const gy = Math.floor(y / cell);
+  if (gx !== patch.gx || gy !== patch.gy || seed !== patch.seed) {
+    patch.gx = gx;
+    patch.gy = gy;
+    patch.seed = seed;
+    patch.a = hash2(gx, gy, seed);
+    patch.b = hash2(gx + 1, gy, seed);
+    patch.c = hash2(gx, gy + 1, seed);
+    patch.d = hash2(gx + 1, gy + 1, seed);
+  }
   const fx = x / cell - gx;
   const fy = y / cell - gy;
   const sx = fx * fx * (3 - 2 * fx);
   const sy = fy * fy * (3 - 2 * fy);
-  const top = hash2(gx, gy, seed) * (1 - sx) + hash2(gx + 1, gy, seed) * sx;
-  const low = hash2(gx, gy + 1, seed) * (1 - sx) + hash2(gx + 1, gy + 1, seed) * sx;
+  const top = patch.a * (1 - sx) + patch.b * sx;
+  const low = patch.c * (1 - sx) + patch.d * sx;
   return top * (1 - sy) + low * sy;
 }

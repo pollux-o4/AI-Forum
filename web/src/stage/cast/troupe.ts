@@ -1,6 +1,6 @@
 // 출연진의 움직임(TWIN-002): 누가 어디에 서 있고 어디로 걸어가는지. 그리기와 DOM을 모른다.
 import type { CharacterActionState, Participant } from "../../protocol/forum";
-import type { ActorView } from "../venues/scene";
+import type { ActorView } from "../venues/castPainter";
 import {
   assignMarks,
   clampToFloor,

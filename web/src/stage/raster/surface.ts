@@ -28,8 +28,14 @@ export function hash2(x: number, y: number, seed = 1337): number {
   return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
 }
 
-export function makeRamp(hexes: readonly string[]): RGB[] {
-  return hexes.map(hexToRgb);
+/** 그늘에서 밝은 곳 순서로 띄어 쓴 색 목록을 재질 단계로 바꾼다. */
+export function makeRamp(hexes: string): RGB[] {
+  return hexes.split(" ").map(hexToRgb);
+}
+
+/** 0..period로 흐르는 값을 음수에서도 안전하게 감는다. */
+export function wrap(value: number, period: number): number {
+  return ((value % period) + period) % period;
 }
 
 /** 정수 픽셀 붓. 도형은 여기 한 번만 정의하고, 어디에 찍는지는 하위 클래스가 정한다. */
@@ -65,42 +71,19 @@ export abstract class PixelBrush {
     }
   }
 
-  fillEllipse(
-    cx: number,
-    cy: number,
-    rx: number,
-    ry: number,
-    c: RGB,
-    a = 255,
-    dither = false,
-  ): void {
+  fillEllipse(cx: number, cy: number, rx: number, ry: number, c: RGB, a = 255): void {
     const inside = (px: number, ny: number) => {
       const nx = (px - cx) / Math.max(0.5, rx);
-      return 1 - (nx * nx + ny * ny);
+      return nx * nx + ny * ny <= 1;
     };
     for (let py = Math.floor(cy - ry); py <= Math.ceil(cy + ry); py += 1) {
       const ny = (py - cy) / Math.max(0.5, ry);
       let x0 = Math.floor(cx - rx);
       let x1 = Math.ceil(cx + rx);
-      while (x0 <= x1 && inside(x0, ny) < 0) x0 += 1;
-      while (x1 >= x0 && inside(x1, ny) < 0) x1 -= 1;
-      if (x0 > x1) continue;
-      if (!dither) {
-        this.fillRect(x0, py, x1 - x0 + 1, 1, c, a);
-        continue;
-      }
-      for (let px = x0; px <= x1; px += 1) {
-        const edge = 1 - Math.sqrt(1 - inside(px, ny));
-        if (edge * 1.4 > bayerThreshold(px, py)) this.setPx(px, py, c, a);
-      }
+      while (x0 <= x1 && !inside(x0, ny)) x0 += 1;
+      while (x1 >= x0 && !inside(x1, ny)) x1 -= 1;
+      if (x0 <= x1) this.fillRect(x0, py, x1 - x0 + 1, 1, c, a);
     }
-  }
-
-  strokeRect(x: number, y: number, w: number, h: number, c: RGB, a = 255): void {
-    this.fillRect(x, y, w, 1, c, a);
-    this.fillRect(x, y + h - 1, w, 1, c, a);
-    this.fillRect(x, y, 1, h, c, a);
-    this.fillRect(x + w - 1, y, 1, h, c, a);
   }
 }
 

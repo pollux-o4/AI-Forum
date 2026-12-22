@@ -16,7 +16,7 @@ const loadPlacement = (sessionId: string) => parsePlacement(readLocal(placementK
 
 interface StageInput {
   snapshot: SessionSnapshot | null;
-  venue: VenueTheme;
+  venue: VenueTheme | null;
   replayEvent: StageEvent | null;
   onCommand: (command: StageCommand) => void;
 }

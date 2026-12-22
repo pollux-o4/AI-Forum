@@ -78,33 +78,3 @@ export interface Venue {
   /** 물결·불꽃·비처럼 매 프레임 몇 픽셀만 바뀌는 것. */
   live(brush: LayerBrush, plane: Plane, t: number, density: number): void;
 }
-
-/** 0..1로 흐르는 값을 음수에서도 안전하게 감는다. */
-export function wrap(value: number, period: number): number {
-  return ((value % period) + period) % period;
-}
-
-interface CrowdLook {
-  rows: readonly {
-    y: number;
-    from: number;
-    gap: number;
-    count: number;
-    base: RGB;
-    rim: RGB;
-    seat: RGB;
-  }[];
-  aisle: readonly [number, number];
-}
-
-/** 가운데 통로를 비운 객석. */
-export function seatCrowd({ rows, aisle }: CrowdLook): AudienceMember[] {
-  return rows.flatMap(({ y, from, gap, count, base, rim, seat }, row) =>
-    Array.from({ length: count }, (_, i): AudienceMember => {
-      const x = from + i * gap + ((i * 7 + row * 3) % 5) - 2;
-      const arc = Math.round(((x - 240) / 240) ** 2 * 6);
-      const claps = (i + row) % 5 === 2 ? "always" : i % 3 === 1 ? "never" : "on_applause";
-      return { x, y: y + arc + ((i * 5) % 3), base, rim, seat, variant: i + row * 2, claps };
-    }).filter((member) => member.x < aisle[0] || member.x > aisle[1]),
-  );
-}

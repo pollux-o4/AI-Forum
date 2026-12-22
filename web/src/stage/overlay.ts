@@ -2,7 +2,7 @@
 import { shortName } from "../protocol/labels";
 import type { DropIntent, Mark, Point } from "./cast/blocking";
 import { PODIUM } from "./cast/blocking";
-import { LOGICAL_H, LOGICAL_W } from "./raster/surface";
+import { clamp, LOGICAL_H, LOGICAL_W } from "./raster/surface";
 import type { ScreenStyle } from "./venues/venue";
 
 const DRAG_THRESHOLD_PX = 4;
@@ -30,13 +30,29 @@ function el(tag: string, className: string, parent: HTMLElement): HTMLElement {
   return node;
 }
 
-const moveTo = (node: HTMLElement, at: Point) => {
-  const next = `translate(${((at.x / LOGICAL_W) * 100).toFixed(2)}cqw, ${((at.y / LOGICAL_H) * 100).toFixed(2)}cqh)`;
-  if (node.style.transform !== next) node.style.transform = next;
-};
-const setText = (node: HTMLElement, text: string) => {
-  if (node.textContent !== text) node.textContent = text;
-};
+/** 마지막으로 적은 값. 프레임마다 DOM을 되읽지 않고 바뀐 것만 쓴다. */
+const written = new WeakMap<HTMLElement, { x: number; y: number; text: string }>();
+function lastWritten(node: HTMLElement) {
+  let last = written.get(node);
+  if (!last) {
+    last = { x: Number.NaN, y: Number.NaN, text: "" };
+    written.set(node, last);
+  }
+  return last;
+}
+function moveTo(node: HTMLElement, x: number, y: number): void {
+  const last = lastWritten(node);
+  if (last.x === x && last.y === y) return;
+  last.x = x;
+  last.y = y;
+  node.style.transform = `translate(${((x / LOGICAL_W) * 100).toFixed(2)}cqw, ${((y / LOGICAL_H) * 100).toFixed(2)}cqh)`;
+}
+function setText(node: HTMLElement, text: string): void {
+  const last = lastWritten(node);
+  if (last.text === text) return;
+  last.text = text;
+  node.textContent = text;
+}
 
 export class StageOverlay {
   private readonly root: HTMLElement;
@@ -62,7 +78,7 @@ export class StageOverlay {
     this.podium = el("div", "stage-zone", this.root);
     this.podium.setAttribute("aria-hidden", "true");
     setText(this.podium, "발언대");
-    moveTo(this.podium, PODIUM);
+    moveTo(this.podium, PODIUM.x, PODIUM.y);
     this.tip = el("div", "stage-tip", this.root);
     this.tip.setAttribute("aria-hidden", "true");
     this.live = el("div", "sr-only", this.root);
@@ -91,10 +107,10 @@ export class StageOverlay {
     }
   }
 
-  place(id: string, at: Point, status: string, speaking: boolean): void {
+  place(id: string, x: number, y: number, status: string, speaking: boolean): void {
     const node = this.actors.get(id);
     if (!node) return;
-    moveTo(node, at);
+    moveTo(node, x, y);
     if (node.dataset.status === status) return;
     node.dataset.status = status;
     node.classList.toggle("is-speaking", speaking);
@@ -117,7 +133,7 @@ export class StageOverlay {
     if (!held) return;
     setText(this.tip, held.label);
     // 가장자리에서도 안내가 잘리지 않게 무대 안쪽으로 당긴다.
-    moveTo(this.tip, { x: Math.max(62, Math.min(LOGICAL_W - 62, held.at.x)), y: held.at.y - 76 });
+    moveTo(this.tip, clamp(held.at.x, 62, LOGICAL_W - 62), held.at.y - 76);
     if (this.placing) this.announce(held.label);
   }
 

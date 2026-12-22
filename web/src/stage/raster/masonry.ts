@@ -1,6 +1,10 @@
 // 건축 재질 화가: 벽돌·마루·벨벳·기둥. 이음매는 일부만 그려 면이 조용하게 남는다.
-import { blotch, type Ink, type Plate, type Vec } from "./plate";
-import { hash2 } from "./surface";
+import { blotch, type Ink, type Plate, type Texel } from "./plate";
+import { hash2, LOGICAL_W, wrap } from "./surface";
+
+/** 무대 바닥이 앞턱과 만나는 줄. */
+const GROUND_END = 211;
+const CENTER = LOGICAL_W / 2;
 
 interface Box {
   x: number;
@@ -21,8 +25,8 @@ export function stoneWall(
     const row = Math.floor(y / brick.h);
     const jitter = Math.floor(hash2(row, 3, brick.seed) * brick.w);
     const col = Math.floor((x + jitter) / brick.w);
-    const inX = (((x + jitter) % brick.w) + brick.w) % brick.w;
-    const inY = ((y % brick.h) + brick.h) % brick.h;
+    const inX = wrap(x + jitter, brick.w);
+    const inY = wrap(y, brick.h);
     const id = hash2(col, row, brick.seed);
     o.tone = (id - 0.5) * 0.13 + (blotch(x, y, 34, brick.seed + 1) - 0.5) * 0.2;
     if (id < joints) {
@@ -36,29 +40,29 @@ export function stoneWall(
   });
 }
 
-/** 관객 쪽으로 뻗는 마루. 널이 소실점으로 모여 깊이가 생긴다. */
-export function plankFloor(
+/** 관객 쪽으로 다가오는 무대 바닥. 재질은 texture가 정하고, 여기서는 원근만 맡는다. */
+export function ground(
   p: Plate,
-  box: Box,
+  opts: { top: number; vanish: number; tile: number; near: number },
   ink: Ink,
-  opts: { vanish: Vec; board: number; seed: number; z1: number; sheen?: number },
+  /** u는 소실점으로 모이는 칸 번호, v는 0(먼 끝)..1(앞), scale은 한 칸의 화면 폭. */
+  texture: (at: { x: number; y: number; u: number; v: number; scale: number }, o: Texel) => void,
 ): void {
-  const { vanish, board, seed, z1 } = opts;
-  const far = ink.z;
-  for (let y = box.y; y < box.y + box.h; y += 1) {
-    const v = (y - box.y) / box.h;
-    const spread = (y - vanish.y) / (box.y + box.h - vanish.y);
-    const row: Ink = { ...ink, z: far + (z1 - far) * v };
-    for (let x = box.x; x < box.x + box.w; x += 1) {
-      const u = (x - vanish.x) / spread / board + 100;
-      const lane = Math.floor(u);
-      const cell = Math.log(1 + v * 3) * 3.2 + hash2(lane, 1, seed) * 3;
-      const plank = Math.floor(cell);
-      let tone = (hash2(lane, plank, seed) - 0.5) * 0.15;
-      if ((u - lane) * board * spread < 1) tone -= 0.15;
-      else if ((cell - plank) * 9 < 0.55) tone -= 0.13;
-      tone += (blotch(x, y * 3, 40, seed) - 0.5) * 0.12;
-      p.put(x, y, row, tone, 0, -(opts.sheen ?? 0.75));
+  const { top, vanish, tile, near } = opts;
+  const at = { x: 0, y: 0, u: 0, v: 0, scale: 0 };
+  const row: Ink = { ...ink };
+  const o: Texel = { tone: 0, nx: 0, ny: 0, skip: false };
+  for (let y = top; y < GROUND_END; y += 1) {
+    const spread = (y - vanish) / (GROUND_END - vanish);
+    at.y = y;
+    at.v = (y - top) / (GROUND_END - top);
+    at.scale = tile * spread;
+    row.z = ink.z - near * at.v;
+    for (let x = 0; x < p.w; x += 1) {
+      at.x = x;
+      at.u = (x - CENTER) / spread / tile + 100;
+      texture(at, o);
+      p.put(x, y, row, o.tone, 0, o.ny);
     }
   }
 }

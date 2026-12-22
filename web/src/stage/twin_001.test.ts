@@ -1,6 +1,7 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
+  type CharacterActionState,
   DEFAULT_BLUEPRINT,
   FORUM_STAGES,
   type ForumStage,
@@ -12,11 +13,13 @@ import {
   type SpeechAct,
   type StageEvent,
 } from "../protocol/forum";
+import { runFeature } from "../testGherkin";
 import { assignMarks } from "./cast/blocking";
 import { deriveCharacterStates } from "./cast/reactions";
 import { lightPlate, type Rig } from "./raster/light";
-import { Plate } from "./raster/plate";
+import { blotch, Plate } from "./raster/plate";
 import { makeRamp } from "./raster/surface";
+import { StageMood } from "./render/mood";
 import { VENUES } from "./venues";
 
 const SPEAKER_ROLES: readonly ParticipantRole[] = [
@@ -86,21 +89,46 @@ function makeEvent(stage: ForumStage, speechAct: SpeechAct, speakerId: string): 
   };
 }
 
-describe("twin_001: stage character states and seat spacing", () => {
-  it("has nobody speaking before start (draft, no events)", () => {
-    const participants = [
-      makeParticipant("k1", "keynote_speaker"),
-      makeParticipant("p1", "presenter"),
-      makeParticipant("m1", "moderator"),
-      makeParticipant("a1", "audience"),
-    ];
-    for (const stage of FORUM_STAGES) {
-      const states = deriveCharacterStates(makeSnapshot(participants, stage, "draft"), null);
-      expect(Object.values(states).filter((s) => s === "speaking")).toHaveLength(0);
-    }
-  });
+const DUO_STAGE = "panel";
 
-  it("marks exactly the active speaker as speaking when no choreography reactions exist", () => {
+class Hall {
+  readonly mood = new StageMood(false);
+  constructor(public snapshot: SessionSnapshot = makeSnapshot([], DUO_STAGE)) {}
+  states: Record<string, CharacterActionState> = {};
+
+  open(names: string[], status: "draft" | "running"): void {
+    const cast = names.map((id) => makeParticipant(id, "guest_panelist"));
+    this.snapshot = makeSnapshot(cast, DUO_STAGE, status);
+    this.states = deriveCharacterStates(this.snapshot, null);
+  }
+  speak(id: string, act: string, target_id?: string): void {
+    const event = { ...makeEvent(DUO_STAGE, act as SpeechAct, id), target_id };
+    this.states = deriveCharacterStates(this.snapshot, event);
+    this.mood.react(event, null);
+  }
+  get speakers(): string[] {
+    return Object.keys(this.states).filter((id) => this.states[id] === "speaking");
+  }
+}
+
+runFeature("twin_001", "behavior/TWIN-001--digital-twin-interaction.md", () => new Hall(), {
+  "연사 {}와 {}가 있는 포럼을 아직 시작하지 않았다": (hall, a, b) => hall.open([a, b], "draft"),
+  "연사 {}와 {}가 있는 포럼이 진행 중이다": (hall, a, b) => hall.open([a, b], "running"),
+  "{}가 {} 발언을 한다": (hall, id, act) => hall.speak(id, act),
+  "{}가 {}에게 {} 발언을 한다": (hall, id, target, act) => hall.speak(id, act, target),
+  "말하는 연사가 없다": (hall) => expect(hall.speakers).toEqual([]),
+  "{}만 말한다": (hall, id) => expect(hall.speakers).toEqual([id]),
+  "{}의 모습은 {}이다": (hall, id, state) => expect(hall.states[id]).toBe(state),
+  "불꽃이 튄다": (hall) => expect(hall.mood.has("sparks")).toBe(true),
+  "박수가 나온다": (hall) => expect(hall.mood.has("applause")).toBe(true),
+  "{}초 뒤에는 효과가 모두 그친다": (hall, seconds) => {
+    hall.mood.step(Number(seconds));
+    expect(hall.mood.busy).toBe(false);
+  },
+});
+
+describe("twin_001: stage character states and seat spacing", () => {
+  it("marks exactly the active speaker as speaking when no choreography reactions exist", async () => {
     const participants = [
       makeParticipant("k1", "keynote_speaker"),
       makeParticipant("p1", "presenter"),
@@ -110,7 +138,7 @@ describe("twin_001: stage character states and seat spacing", () => {
     ];
     const ids = participants.map((p) => p.id);
 
-    fc.assert(
+    await fc.assert(
       fc.property(
         fc.constantFrom(...FORUM_STAGES),
         fc.constantFrom(...SPEECH_ACTS),
@@ -129,10 +157,10 @@ describe("twin_001: stage character states and seat spacing", () => {
     );
   });
 
-  it("keeps assigned mark homes at least 28px apart for 1..6 speakers", () => {
+  it("keeps assigned mark homes at least 28px apart for 1..6 speakers", async () => {
     const rolesArb = fc.array(fc.constantFrom(...SPEAKER_ROLES), { minLength: 1, maxLength: 6 });
 
-    fc.assert(
+    await fc.assert(
       fc.property(rolesArb, (roles) => {
         const marks = assignMarks(roles.map((r, i) => makeParticipant(`p-${i}`, r)));
         for (let i = 0; i < marks.length; i += 1) {
@@ -160,13 +188,13 @@ describe("twin_001: lit stage", () => {
       const plate = paintSet(id);
       expect(plate.ramp.includes(0)).toBe(false);
       const { rig } = VENUES[id];
-      const again = lightPlate(paintSet(id), rig);
-      expect(lightPlate(plate, rig).every((value, i) => value === again[i])).toBe(true);
+      const again = lightPlate(paintSet(id), rig).rgba;
+      expect(lightPlate(plate, rig).rgba.every((value, i) => value === again[i])).toBe(true);
     },
   );
 
-  it("never darkens a surface when a white lamp is added", () => {
-    const ramp = makeRamp(["#101010", "#404040", "#808080", "#c0c0c0", "#f0f0f0"]);
+  it("never darkens a surface when a white lamp is added", async () => {
+    const ramp = makeRamp("#101010 #404040 #808080 #c0c0c0 #f0f0f0");
     const base: Rig = {
       ambient: () => 0.2,
       sky: 0,
@@ -180,13 +208,53 @@ describe("twin_001: lit stage", () => {
       radius: fc.integer({ min: 4, max: 60 }),
       power: fc.double({ min: 0, max: 1, noNaN: true }),
     });
-    fc.assert(
+    await fc.assert(
       fc.property(lampArb, (lamp) => {
         const plate = new Plate(16, 16);
         plate.ball(8, 8, 7, 7, { ramp, tone: 0, z: 0.5 });
-        const dark = lightPlate(plate, base);
-        const lit = lightPlate(plate, { ...base, lamps: [{ ...lamp, color: [255, 255, 255] }] });
+        const dark = lightPlate(plate, base).rgba;
+        const lamps = [{ ...lamp, color: [255, 255, 255] as const }];
+        const lit = lightPlate(plate, { ...base, lamps }).rgba;
         expect(lit.every((value, i) => value >= dark[i])).toBe(true);
+      }),
+    );
+  });
+
+  it("bakes the same picture whether a plate is fresh or reused", async () => {
+    const ramp = makeRamp("#101010 #808080 #f0f0f0");
+    const blob = fc.record({
+      x: fc.integer({ min: -4, max: 36 }),
+      y: fc.integer({ min: -4, max: 28 }),
+      r: fc.integer({ min: 1, max: 9 }),
+      z: fc.double({ min: 0, max: 1, noNaN: true }),
+    });
+    const scene = fc.array(blob, { maxLength: 5 });
+    const paint = (plate: Plate, blobs: { x: number; y: number; r: number; z: number }[]) => {
+      for (const { x, y, r, z } of blobs) plate.ball(x, y, r, r, { ramp, tone: 0.2, z });
+      return lightPlate(plate, VENUES.cyber_neon.rig);
+    };
+    await fc.assert(
+      fc.property(scene, scene, (before, after) => {
+        const reused = new Plate(32, 24);
+        paint(reused, before);
+        reused.clear();
+        expect(paint(reused, after)).toEqual(paint(new Plate(32, 24), after));
+      }),
+    );
+  });
+
+  it("reads the same blotch in any order", async () => {
+    const spot = fc.tuple(
+      fc.integer({ min: -90, max: 90 }),
+      fc.integer({ min: -90, max: 90 }),
+      fc.integer({ min: 2, max: 40 }),
+      fc.integer({ min: 0, max: 5 }),
+    );
+    await fc.assert(
+      fc.property(spot, spot, (a, b) => {
+        const first = blotch(...a);
+        blotch(...b);
+        expect(blotch(...a)).toBe(first);
       }),
     );
   });

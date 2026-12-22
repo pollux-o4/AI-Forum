@@ -59,6 +59,8 @@ export class Spotlight {
   private readonly pool: HTMLCanvasElement;
   private readonly styles: readonly string[];
   private readonly from: number;
+  private aim: Point = { x: Number.NaN, y: Number.NaN };
+  private cones: readonly Path2D[] = [];
 
   constructor({ x, color }: { x: number; color: RGB }) {
     this.from = x;
@@ -82,16 +84,26 @@ export class Spotlight {
   draw(ctx: CanvasRenderingContext2D, at: Point): void {
     const x = Math.round(at.x);
     const y = Math.round(at.y);
-    for (const [i, style] of this.styles.entries()) {
-      const narrow = 1 - i * 0.28;
-      ctx.fillStyle = style;
-      for (let row = 0; row < y; row += 2) {
-        const f = row / y;
-        const half = Math.round((5 + f * 28) * narrow);
-        const cx = Math.round(this.from + (x - this.from) * f);
-        ctx.fillRect(cx - half, row, half * 2, Math.min(2, y - row));
-      }
+    if (x !== this.aim.x || y !== this.aim.y) {
+      this.aim = { x, y };
+      this.cones = this.styles.map((_, i) => this.cone(x, y, 1 - i * 0.28));
     }
+    this.cones.forEach((cone, i) => {
+      ctx.fillStyle = this.styles[i];
+      ctx.fill(cone);
+    });
     ctx.drawImage(this.pool, x - SPOT_REACH / 2, y - 13);
+  }
+
+  /** 발언자가 서 있는 동안에는 같은 원뿔을 다시 쓴다. */
+  private cone(x: number, y: number, narrow: number): Path2D {
+    const path = new Path2D();
+    for (let row = 0; row < y; row += 2) {
+      const f = row / y;
+      const half = Math.round((5 + f * 28) * narrow);
+      const cx = Math.round(this.from + (x - this.from) * f);
+      path.rect(cx - half, row, half * 2, Math.min(2, y - row));
+    }
+    return path;
   }
 }

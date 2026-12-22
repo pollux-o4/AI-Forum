@@ -1,12 +1,10 @@
 // 무대 한 장을 480x270 격자에 그린 뒤, 화면 크기에 맞는 정수배로만 키운다(PERF-001).
 import type { PerfQualityTier } from "../../protocol/forum";
 import { createLayer, LOGICAL_W } from "../raster/surface";
-import type { VenueScene } from "../venues/scene";
+import type { SceneState, VenueScene } from "../venues/scene";
 import type { ParticleField } from "./particles";
 
 const MAX_SCALE = 4;
-
-type SceneState = Parameters<VenueScene["render"]>[1];
 
 export class Compositor {
   readonly canvas: HTMLCanvasElement;

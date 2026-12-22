@@ -2,8 +2,8 @@
 import type { CharacterActionState, Participant, VenueTheme } from "../protocol/forum";
 import { PODIUM } from "./cast/blocking";
 import { Troupe } from "./cast/troupe";
-import { sceneFor } from "./pixelStage";
 import { Compositor } from "./render/compositor";
+import { prepareScene } from "./venues/sceneStore";
 
 const PREVIEW_TIME = 1.6;
 
@@ -34,12 +34,13 @@ const HEAT: Record<VenueTheme, number> = {
 const cache = new Map<VenueTheme, Promise<string>>();
 let compositor: Compositor | null = null;
 
-function draw(venue: VenueTheme): string {
+async function draw(venue: VenueTheme): Promise<string> {
+  const scene = await prepareScene(venue);
   const troupe = new Troupe(true);
   troupe.recast(EXTRAS, {});
   compositor ??= new Compositor(2);
   compositor.composite(
-    sceneFor(venue),
+    scene,
     {
       actors: troupe.views(STATES),
       heat: HEAT[venue],

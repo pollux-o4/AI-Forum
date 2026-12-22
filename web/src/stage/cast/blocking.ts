@@ -1,7 +1,7 @@
 // 무대 동선(TWIN-002): 자리 배정, 놓은 위치의 의미, 걷기. 렌더링과 시간에 의존하지 않는 순수 규칙이다.
 import type { Participant } from "../../protocol/forum";
 import { clamp } from "../raster/surface";
-import type { CharacterVariantId } from "./figure";
+import type { CharacterVariantId } from "./pose";
 
 /** 배우가 선 바닥의 논리 픽셀 좌표(발끝). */
 export interface Point {
