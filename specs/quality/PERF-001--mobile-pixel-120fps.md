@@ -16,7 +16,7 @@
 - **부하**: 포럼 진행 중 캐릭터 발언 애니메이션, 말풍선/이펙트, 사용자 터치 인터랙션이 동시 발생하는 일반·피크 시나리오.
 - **환경**: 모바일 브라우저/앱(120Hz 지원 기기 기준) 및 데스크톱 브라우저.
 - **측정 방법**: 실제 앱 렌더링 루프(`FramePerfMonitor` in `web/src/stage/render/perfMonitor.ts`)에서 프레임 간격 비율과 드롭 프레임 비율을 계측한다 (`RULE-TEST`에 따라 합성 probe와 실제 앱 측정을 구분).
-- **측정 명령**: `cd web && pnpm test` (단위 검증), 헤드리스 크롬 실측(1440px, 60Hz, `full` 품질: 프레임 CPU p50 `0.7~1.1ms`).
+- **측정 명령**: `cd web && pnpm test` (단위 검증), 헤드리스 크롬 실측(1440px, 60Hz, `full` 품질: 프레임 CPU p50 `0.6~1.0ms`).
 - **품질 판정 방식**: 절대 시간이 아니라 화면 주사율 대비 비율로 판정한다. 60Hz 이상 모든 주사율에서 정상 상태는 `full`이며, 임계 비율·연속 프레임 수치는 코드 심볼(`SLOWEST_REFRESH_MS`, `REDUCED_RATIO`, `MINIMAL_RATIO`, `DEGRADE_STREAK`, `RECOVER_STREAK`, `WARMUP_FRAMES`, `CALIBRATE_EVERY`)을 단일 원본으로 참조한다.
 - **기준**:
   - 60Hz 이상 환경에서 정상 상태의 품질 단계는 `full`을 유지한다.
