@@ -15,7 +15,7 @@ test("twin_001 주요 화면에 접근성 위반이 없다", async ({ forum }) =
   };
   await forum.start();
   expect(await violations()).toEqual([]);
-  await forum.button("새 포럼").click();
+  await forum.button("새로 시작").click();
   await expect(forum.button("포럼 만들기")).toBeVisible();
   expect(await violations()).toEqual([]);
 });

@@ -26,6 +26,7 @@ test("perf_002 스크롤바가 생기고 사라져도 너비가 같다", async (
   expect(await overflows(), "짧은 탭에는 스크롤이 없어야 비교가 된다").toBe(false);
   const short = await spot(tabs);
   await page.getByRole("tab", { name: "사회자 도구" }).click();
+  await expect(page.getByRole("heading", { name: "토론에 끼어들기" })).toBeVisible();
   expect(await overflows(), "긴 탭에는 스크롤이 있어야 비교가 된다").toBe(true);
   expect(await spot(tabs)).toEqual(short);
 });
@@ -34,6 +35,7 @@ test("perf_002 맨 아래에서 짧은 탭으로 바꿔도 탭이 제자리에 �
   const { page } = forum;
   const tabs = page.getByRole("tablist", { name: "포럼 도구" });
   await page.getByRole("tab", { name: "사회자 도구" }).click();
+  await expect(page.getByRole("heading", { name: "토론에 끼어들기" })).toBeVisible();
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   // 머리글에 가려 누를 수 없는 곳까지 내려갔으면 탭이 보이는 만큼만 올린다.
   await tabs.evaluate((node) => window.scrollBy(0, node.getBoundingClientRect().top - 80));
@@ -46,8 +48,8 @@ test("perf_002 창이 열린 동안 뒤 화면은 움직이지 않는다", async
   const { page } = forum;
   const stage = page.locator(".stage-host");
   const before = await spot(stage);
-  await forum.button("새 포럼").click();
-  await expect(page.getByRole("dialog", { name: "새 포럼" })).toBeVisible();
+  await forum.button("새로 시작").click();
+  await expect(page.getByRole("dialog", { name: "새로 시작하기" })).toBeVisible();
   await page.mouse.move(5, 450);
   await page.mouse.wheel(0, 400);
   // 휠은 다음 프레임에 반영된다.
@@ -85,9 +87,9 @@ test("perf_002 데이터가 늦게 와도 무대와 버튼이 제자리에 있�
   await page.reload();
   const places = async () => [
     await spot(page.locator(".stage-host")),
-    await spot(forum.button("새 포럼")),
+    await spot(forum.button("새로 시작")),
   ];
-  await expect(forum.button("새 포럼")).toBeVisible();
+  await expect(forum.button("새로 시작")).toBeVisible();
   const before = await places();
   release();
   await expect(forum.button("포럼 시작")).toBeVisible();

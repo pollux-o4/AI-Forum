@@ -5,7 +5,7 @@ const MAIN = "유통망 위에 얹히는 편이";
 const SIMILAR = "감사 로그와 권한 체계가";
 
 test("forum_001 새 포럼을 만들어 시작하면 첫 발언이 나온다", async ({ forum }) => {
-  await forum.button("새 포럼").click();
+  await forum.button("새로 시작").click();
   await forum.page.getByLabel("토론 주제").fill("원격 근무는 계속될까?");
   await forum.button("포럼 만들기").click();
   await expect(forum.page.getByRole("combobox", { name: "포럼 고르기" })).toHaveText(
