@@ -57,4 +57,5 @@ export {
   type StageCommand,
   WS_MESSAGE_TYPES,
   type WsMessage,
+  type WsMessageType,
 } from "./wire";

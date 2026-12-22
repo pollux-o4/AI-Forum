@@ -28,6 +28,19 @@ run = "go run ./cmd/aiforum --addr :8080"
 description = "Run Vite frontend dev server"
 run = "pnpm --dir web dev"
 
+[tasks.storybook]
+description = "Browse and build screen parts and situations (http://localhost:6006, OPS-003)"
+run = "pnpm --dir web storybook"
+
+[tasks."build:storybook"]
+description = "Build the static Storybook into web/storybook-static"
+run = "pnpm --dir web build:storybook"
+
+[tasks."record:forum"]
+description = "Re-record story data from the real server after protocol or mock changes (OPS-003)"
+depends = ["build"]
+run = "pnpm --dir web record"
+
 [tasks."build:web"]
 description = "Build Vite frontend into embedded Go bundle directory"
 run = "pnpm --dir web build"
@@ -99,6 +112,10 @@ description = "Click through core flows in a real browser against the built bina
 depends = ["build"]
 run = "pnpm --dir web test:e2e"
 
+[tasks."test:stories"]
+description = "Run every story as a browser test with accessibility checks (ADR-0014)"
+run = "pnpm --dir web test:stories"
+
 [tasks.test]
 description = "Run Go, Web, and Script test suites"
 run = [
@@ -113,6 +130,7 @@ run = [
   "mise run check:commits",
   "mise run check",
   "mise run test",
+  "mise run test:stories",
   "mise run check:size",
   "mise run test:e2e",
 ]

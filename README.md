@@ -27,9 +27,13 @@ mise run start
 # 개발 모드 (Go API + Vite HMR 동시 실행)
 mise run dev
 
+# 화면 부품과 상황 둘러보기 (http://localhost:6006)
+mise run storybook
+
 # 품질 검사 · 테스트
 mise run check
 mise run test
+mise run test:stories    # 모든 스토리를 브라우저에서 실행
 mise run test:e2e        # 실제 브라우저로 핵심 흐름 확인
 mise run check:security  # 의존성 취약점 (네트워크 필요)
 ```

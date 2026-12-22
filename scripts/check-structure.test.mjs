@@ -46,4 +46,17 @@ describe("check-structure", () => {
     assert.ok(errors.some((e) => e.includes("internal/stray")));
     assert.ok(errors.some((e) => e.includes("web/src/components")));
   });
+
+  it("rejects a screen part without a story beside it", () => {
+    const errors = withTempRepo((dir) => {
+      for (const d of ["decisions/a", "decisions/b", "decisions/c", "web/src/ui"]) {
+        mkdirSync(path.join(dir, d), { recursive: true });
+      }
+      for (const file of ["Told.tsx", "Told.stories.tsx", "Untold.tsx"]) {
+        writeFileSync(path.join(dir, "web/src/ui", file), "");
+      }
+    });
+
+    assert.deepEqual(errors, ["스토리가 없는 화면 부품: web/src/ui/Untold.tsx"]);
+  });
 });

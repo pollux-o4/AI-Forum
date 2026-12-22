@@ -2,6 +2,7 @@
 /bin/
 /dist/
 /web/dist/
+/web/storybook-static/
 /reports/
 internal/webui/dist/*
 !internal/webui/dist/.gitkeep

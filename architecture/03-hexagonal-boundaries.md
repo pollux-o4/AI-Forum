@@ -99,4 +99,5 @@ flowchart TD
 | **Web 동기화** | `web/src/sync/` | `SessionSyncClient`(지수 백오프 재연결·스냅샷 복원), REST API 클라이언트, `vite:preloadError` 가드 |
 | **Web Q&A/HUD** | `web/src/qa/`, `web/src/hud/` | 복리 Q&A 보드(5종 기여·순위 이동 표시), 타임라인·열기 게이지·발언 기록·사회자 도구·연사 정보 창·회의록 |
 | **Web 공용 부품** | `web/src/ui/` (`styles/`) | 선택 메뉴·구간 버튼·한 줄 입력·아이콘, 색·재질·움직임 토큰 |
+| **Web 스토리** | `web/.storybook/`, `web/scenarios/` | 녹화한 포럼 데이터, 가짜 연결(`fakeForum.ts`), 상황별 화면. 제품 코드는 import하지 않는다 (`ADR-0014`) |
 | **Web 셸/PWA** | `web/src/App.tsx`, `web/vite.config.ts` | 데스크톱/모바일 반응형 조립, `/session/:id` URL 동기화, `vite-plugin-pwa`, 창(dialog) 지연 로딩 |

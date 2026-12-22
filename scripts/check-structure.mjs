@@ -11,6 +11,9 @@ const ALLOWED_INTERNAL_DIRS = new Set(["domain", "app", "adapters", "webui"]);
 const ALLOWED_WEB_SRC_DIRS = new Set(["protocol", "sync", "stage", "hud", "qa", "ui"]);
 const ALLOWED_SPEC_DIRS = new Set(["behavior", "data", "quality"]);
 
+/** 화면 부품 폴더. 부품마다 상태를 보여 주는 스토리를 곁에 둔다 (ADR-0014). */
+const STORY_DIRS = ["ui", "hud", "qa"];
+
 /** 한 파일이 여러 책임을 떠안기 시작하는 신호. 넘으면 나눈다. Go는 internal/arch_test.go가 지킨다. */
 const MAX_SOURCE_LINES = 350;
 const SOURCE_FILE = /(?<!\.test)\.(ts|tsx|mjs)$/;
@@ -31,10 +34,9 @@ function listFiles(dir) {
     .sort();
 }
 
-export function checkStructure(rootDir) {
+/** decisions/ 관심사 수(3~5) 및 ADR 파일명·고유 ID 검사 (RULE-CORE, RULE-ADR) */
+function checkDecisions(rootDir) {
   const errors = [];
-
-  // 1. decisions/ 관심사 수(3~5) 및 ADR 파일명·고유 ID 검사 (RULE-CORE, RULE-ADR)
   const decisionGroups = listDirs(path.join(rootDir, "decisions"));
   if (decisionGroups.length < 3 || decisionGroups.length > 5) {
     errors.push(
@@ -59,8 +61,12 @@ export function checkStructure(rootDir) {
       }
     }
   }
+  return errors;
+}
 
-  // 2. specs/ 계층 및 Spec 파일명·고유 ID 검사 (RULE-SPEC)
+/** specs/ 계층 및 Spec 파일명·고유 ID 검사 (RULE-SPEC) */
+function checkSpecs(rootDir) {
+  const errors = [];
   const specGroups = listDirs(path.join(rootDir, "specs"));
   const seenSpecIds = new Map();
   for (const group of specGroups) {
@@ -84,8 +90,12 @@ export function checkStructure(rootDir) {
       }
     }
   }
+  return errors;
+}
 
-  // 3. Go internal/ 헥사고날 최상위 폴더 경계 검사 (ADR-0008)
+/** Go internal/ 헥사고날 최상위 폴더 경계 검사 (ADR-0008) */
+function checkInternalDirs(rootDir) {
+  const errors = [];
   for (const dir of listDirs(path.join(rootDir, "internal"))) {
     if (!ALLOWED_INTERNAL_DIRS.has(dir)) {
       errors.push(
@@ -93,8 +103,12 @@ export function checkStructure(rootDir) {
       );
     }
   }
+  return errors;
+}
 
-  // 4. Web src/ 헥사고날 최상위 폴더 경계 검사 (ADR-0008)
+/** Web src/ 헥사고날 최상위 폴더 경계 검사 (ADR-0008) */
+function checkWebSrcDirs(rootDir) {
+  const errors = [];
   for (const dir of listDirs(path.join(rootDir, "web", "src"))) {
     if (!ALLOWED_WEB_SRC_DIRS.has(dir)) {
       errors.push(
@@ -102,8 +116,26 @@ export function checkStructure(rootDir) {
       );
     }
   }
+  return errors;
+}
 
-  // 5. 제품 코드 파일 크기 상한 (RULE-CORE)
+/** 화면 부품과 스토리의 짝 (ADR-0014) */
+function checkStories(rootDir) {
+  const errors = [];
+  for (const dir of STORY_DIRS) {
+    const files = new Set(listFiles(path.join(rootDir, "web", "src", dir)));
+    for (const file of files) {
+      if (!file.endsWith(".tsx") || file.endsWith(".stories.tsx")) continue;
+      if (files.has(file.replace(/\.tsx$/, ".stories.tsx"))) continue;
+      errors.push(`스토리가 없는 화면 부품: web/src/${dir}/${file}`);
+    }
+  }
+  return errors;
+}
+
+/** 제품 코드 파일 크기 상한 (RULE-CORE) */
+function checkFileSizes(rootDir) {
+  const errors = [];
   for (const root of [path.join("web", "src"), "scripts"]) {
     const base = path.join(rootDir, root);
     if (!existsSync(base)) continue;
@@ -115,8 +147,20 @@ export function checkStructure(rootDir) {
       }
     }
   }
-
   return errors;
+}
+
+const CHECKS = [
+  checkDecisions,
+  checkSpecs,
+  checkInternalDirs,
+  checkWebSrcDirs,
+  checkStories,
+  checkFileSizes,
+];
+
+export function checkStructure(rootDir) {
+  return CHECKS.flatMap((check) => check(rootDir));
 }
 
 function main() {

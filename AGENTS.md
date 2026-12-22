@@ -27,6 +27,9 @@ AI-Forum 프로젝트의 에이전트 작업 지침과 탐색 진입점.
   - 구조: `plan/goal{num}-{관심사}/m{num}-{관심사}.md`
 - 에이전트 스킬: `.agents/skills/` (원본), `.claude/skills/` (심볼릭 링크)
   - 픽셀 아트 제작·검수: `pixelcore`
+- 화면 부품과 상황: Storybook (`OPS-003`, `ADR-0014`)
+  - 부품 스토리: 부품 곁의 `*.stories.tsx`
+  - "A에서 C를 하면 어떤 화면인가": `web/scenarios/`
 - 운영 절차: `operations/` (`OPS-*`, `RULE-OPS`)
 
 ## 탐색 방법

@@ -1,0 +1,71 @@
+// 녹화한 포럼 한 판에서 원하는 순간을 꺼낸다. 값을 지어내지 않고 잘라 쓰기만 한다.
+import type {
+  ForumPreset,
+  HigherOrderAnswer,
+  SessionSnapshot,
+  SessionStatus,
+  StageEvent,
+} from "../src/protocol/forum";
+import recording from "./recording.json";
+
+interface Frame {
+  status: SessionStatus;
+  phase: number;
+  stage: StageEvent["stage"];
+  events: number;
+  summaries: number;
+  answered: string[];
+}
+
+const tape = recording as unknown as {
+  presets: ForumPreset[];
+  draft: SessionSnapshot;
+  last: SessionSnapshot;
+  frames: Frame[];
+  answer: HigherOrderAnswer;
+  answerEvent: StageEvent;
+};
+
+const firstOf = (test: (frame: Frame) => boolean) => tape.frames.findIndex(test);
+
+/** 이름 붙인 순간. 녹화를 새로 떠도 뜻이 같은 장면을 가리킨다. */
+export const MOMENTS = {
+  draft: 0,
+  opening: firstOf((frame) => frame.events === 1),
+  panel: firstOf((frame) => frame.stage === "panel"),
+  debate: firstOf((frame) => frame.stage === "qa") - 1,
+  audience: firstOf((frame) => frame.stage === "qa"),
+  beforeEnd: tape.frames.length - 2,
+  completed: tape.frames.length - 1,
+} as const;
+export type Moment = keyof typeof MOMENTS;
+
+export const LAST_FRAME = tape.frames.length - 1;
+export const { presets, answer, answerEvent } = tape;
+export const events: readonly StageEvent[] = tape.last.stage_events ?? [];
+
+export function frameAt(index: number): SessionSnapshot {
+  const { draft, last } = tape;
+  const frame = tape.frames[index];
+  const done = frame.status === "completed";
+  return structuredClone({
+    ...draft,
+    session: {
+      ...draft.session,
+      status: frame.status,
+      current_phase_index: frame.phase,
+      current_stage: frame.stage,
+      proceedings: done ? last.proceedings : undefined,
+    },
+    issue_summaries: last.issue_summaries?.slice(0, frame.summaries),
+    stage_events: events.slice(0, frame.events),
+    qa_items: draft.qa_items?.map((item) =>
+      frame.answered.includes(item.id)
+        ? (last.qa_items?.find((answered) => answered.id === item.id) ?? item)
+        : item,
+    ),
+    proceedings: done ? last.proceedings : undefined,
+  });
+}
+
+export const at = (moment: Moment): SessionSnapshot => frameAt(MOMENTS[moment]);

@@ -14,7 +14,12 @@ module.exports = {
       comment: "Unused files should be removed or wired into the module graph.",
       from: {
         orphan: true,
-        pathNot: ["(^|/)\\.[^/]+\\.(js|cjs|mjs|ts|json)$", "\\.d\\.ts$", "\\.test\\.(ts|tsx)$"],
+        pathNot: [
+          "\\.stories\\.tsx$",
+          "(^|/)\\.[^/]+\\.(js|cjs|mjs|ts|json)$",
+          "\\.d\\.ts$",
+          "\\.test\\.(ts|tsx)$",
+        ],
       },
       to: {},
     },
@@ -50,14 +55,14 @@ module.exports = {
       name: "hud-is-isolated-ui-adapter",
       severity: "error",
       comment: "HUD adapter must wire through App composition root, not import sibling adapters.",
-      from: { path: "^src/hud/" },
+      from: { path: "^src/hud/", pathNot: "\\.stories\\.tsx$" },
       to: { path: ["^src/(stage|qa|sync)/"] },
     },
     {
       name: "qa-is-isolated-ui-adapter",
       severity: "error",
       comment: "Q&A adapter must wire through App composition root, not import sibling adapters.",
-      from: { path: "^src/qa/" },
+      from: { path: "^src/qa/", pathNot: "\\.stories\\.tsx$" },
       to: { path: ["^src/(stage|hud|sync)/"] },
     },
     {
@@ -66,6 +71,13 @@ module.exports = {
       comment: "Shared UI parts know nothing about the forum: no protocol or adapter imports.",
       from: { path: "^src/ui/" },
       to: { path: ["^src/(protocol|stage|hud|qa|sync)/"] },
+    },
+    {
+      name: "app-never-imports-stories",
+      severity: "error",
+      comment: "Recorded data and stories are for development only and must not ship (ADR-0014).",
+      from: { path: "^src/", pathNot: "\\.stories\\.tsx$" },
+      to: { path: ["^scenarios/", "\\.stories\\.tsx$"] },
     },
   ],
   options: {
