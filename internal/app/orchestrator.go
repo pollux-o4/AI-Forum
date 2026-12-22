@@ -177,12 +177,21 @@ func (o *Orchestrator) mutateSession(ctx context.Context, sessionID string, muta
 	if err := mutate(&session); err != nil {
 		return domain.ForumSession{}, err
 	}
-	session.UpdatedAt = time.Now().UTC()
+	session.UpdatedAt = nextVersion(session.UpdatedAt)
 	if err := o.store.SaveSession(ctx, session); err != nil {
 		return domain.ForumSession{}, err
 	}
 	o.publish(session.ID, domain.WsSessionUpdate, 0, session)
 	return session, nil
+}
+
+// nextVersion은 시계가 뒤로 가도 항상 늘어난다. 화면은 이 값으로 늦게 온 옛 상태를 버린다(DATA-001).
+func nextVersion(prev time.Time) time.Time {
+	now := time.Now().UTC()
+	if !now.After(prev) {
+		return prev.Add(time.Nanosecond)
+	}
+	return now
 }
 
 func currentPhase(session domain.ForumSession) (domain.PhaseSpec, error) {

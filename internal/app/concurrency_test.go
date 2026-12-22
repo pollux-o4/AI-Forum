@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 )
 
 func TestMergeQaItemsPublishesTargetThenSource(t *testing.T) {
@@ -186,5 +187,12 @@ func Test_forum_003_failed_turn_keeps_the_nomination(t *testing.T) {
 				t.Fatalf("speaker after retry = %s, want the nominated p-b", got)
 			}
 		})
+	}
+}
+
+func Test_data_001_session_version_grows_even_when_the_clock_goes_back(t *testing.T) {
+	ahead := time.Now().UTC().Add(time.Hour)
+	if got := nextVersion(ahead); !got.After(ahead) {
+		t.Fatalf("version went back: %v -> %v", ahead, got)
 	}
 }

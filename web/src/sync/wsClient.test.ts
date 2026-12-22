@@ -9,7 +9,7 @@ import {
 } from "../protocol/forum";
 import { formatKoreanError, toIntervention } from "../sessionErrors";
 import { createForumClient } from "./forumClient";
-import { mergeSnapshot, mergeStageEventLists } from "./snapshot";
+import { applyWsMessage, mergeSnapshot, mergeStageEventLists } from "./snapshot";
 import { SessionSyncClient, type SyncConnectionState, type WebSocketLike } from "./wsClient";
 
 function makeSession(overrides: Partial<ForumSession> = {}): ForumSession {
@@ -145,6 +145,31 @@ describe("sync and mapping contracts", () => {
           expect(mergeSnapshot(full, older).stage_events?.map((e) => e.seq)).toEqual(abSeqs);
         },
       ),
+    );
+  });
+
+  it("data_001: the newest session wins in any arrival order, over REST or WebSocket", async () => {
+    // 자릿수가 다른 소수 초를 섞는다. 서버는 끝자리 0을 떼고 보낸다.
+    const stamp = (ms: number) =>
+      `2026-12-21T00:00:${String(ms / 1000).padStart(2, "0")}Z`.replace(/:(\d)\./, ":0$1.");
+    const arrival = fc.record({ ms: fc.nat(9_999), overRest: fc.boolean() });
+    await fc.assert(
+      fc.property(fc.uniqueArray(arrival, { minLength: 1, selector: (a) => a.ms }), (arrivals) => {
+        const newest = Math.max(...arrivals.map((a) => a.ms));
+        const last = arrivals.reduce<SessionSnapshot | null>((prev, { ms, overRest }) => {
+          const session = makeSession({ topic: `v${ms}`, updated_at: stamp(ms) });
+          return !prev || overRest
+            ? mergeSnapshot(prev, makeSnapshot({ session }))
+            : applyWsMessage(prev, {
+                type: "session_update",
+                session_id: session.id,
+                schema_version: PROTOCOL_SCHEMA_VERSION,
+                payload: session,
+                timestamp: session.updated_at,
+              });
+        }, null);
+        expect(last?.session.topic).toBe(`v${newest}`);
+      }),
     );
   });
 

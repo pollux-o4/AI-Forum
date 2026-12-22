@@ -49,8 +49,14 @@ export function mergeQaItem(
   return next;
 }
 
-/** 이미 받은 발언이 빠져 있으면 그 스냅샷은 더 오래된 것이다. */
+/** 서버는 세션을 저장할 때마다 updated_at을 늘린다. 소수점 자릿수가 달라도 Z를 떼면 글자 순서가 시간 순서다. */
+function isOlder(next: ForumSession, prev: ForumSession): boolean {
+  return next.updated_at.replace("Z", "") < prev.updated_at.replace("Z", "");
+}
+
+/** 세션이 더 옛것이거나 이미 받은 발언이 빠져 있으면 그 스냅샷은 더 오래된 것이다. */
 function isStale(prev: SessionSnapshot, next: SessionSnapshot): boolean {
+  if (isOlder(next.session, prev.session)) return true;
   const seqs = new Set(next.stage_events?.map((event) => event.seq));
   return (prev.stage_events ?? []).some((event) => !seqs.has(event.seq));
 }
@@ -87,6 +93,7 @@ export function applyWsMessage(
     }
     case "session_update": {
       const session = { ...prev.session, ...(msg.payload as ForumSession) };
+      if (isOlder(session, prev.session)) return prev;
       return keep(prev, {
         ...prev,
         session,
