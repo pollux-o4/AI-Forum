@@ -23,6 +23,7 @@ type Hub struct {
 
 type wsClient struct {
 	send chan []byte
+	done chan struct{}
 }
 
 // NewHub constructs an empty WebSocket Hub.
@@ -33,7 +34,10 @@ func NewHub() *Hub {
 }
 
 func (h *Hub) subscribe(sessionID string) *wsClient {
-	c := &wsClient{send: make(chan []byte, wsClientQueueCap)}
+	c := &wsClient{
+		send: make(chan []byte, wsClientQueueCap),
+		done: make(chan struct{}),
+	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if h.clients[sessionID] == nil {
@@ -52,7 +56,7 @@ func (h *Hub) unsubscribe(sessionID string, c *wsClient) {
 			delete(h.clients, sessionID)
 		}
 	}
-	close(c.send)
+	close(c.done)
 }
 
 // Publish serializes payload as JSON and fans it out to all subscribers of sessionID.
@@ -114,6 +118,8 @@ func (h *Hub) Publish(sessionID string, payload any) {
 
 	for _, c := range targets {
 		select {
+		case <-c.done:
+			continue
 		case c.send <- raw:
 		default:
 			// Drop oldest frame to keep slow clients from stalling the orchestrator.
@@ -122,6 +128,7 @@ func (h *Hub) Publish(sessionID string, payload any) {
 			default:
 			}
 			select {
+			case <-c.done:
 			case c.send <- raw:
 			default:
 			}
@@ -137,9 +144,7 @@ func (h *Hub) ServeWS(
 	sessionID string,
 	loadSnapshot func(ctx context.Context) (domain.SessionSnapshot, error),
 ) {
-	conn, err := websocket.Accept(w, r, &websocket.AcceptOptions{
-		InsecureSkipVerify: true,
-	})
+	conn, err := websocket.Accept(w, r, nil)
 	if err != nil {
 		return
 	}
@@ -192,10 +197,9 @@ func (h *Hub) ServeWS(
 		select {
 		case <-ctx.Done():
 			return
-		case data, ok := <-client.send:
-			if !ok {
-				return
-			}
+		case <-client.done:
+			return
+		case data := <-client.send:
 			writeCtx, writeCancel := context.WithTimeout(ctx, 5*time.Second)
 			err := conn.Write(writeCtx, websocket.MessageText, data)
 			writeCancel()

@@ -260,3 +260,69 @@ func TestE2EForumSessionWebSocketAndSQLite(t *testing.T) {
 		t.Fatalf("expected /mcp handler to be invoked")
 	}
 }
+
+func TestRouteInvalidBodiesTable(t *testing.T) {
+	store, err := sqlite.Open(t.TempDir() + "/invalid.db")
+	if err != nil {
+		t.Fatalf("open sqlite: %v", err)
+	}
+	t.Cleanup(func() { _ = store.Close() })
+
+	hub := httpadapter.NewHub()
+	orch := app.NewOrchestrator(store, mock.NewDriver(), app.DefaultChoreographyTranslator{}, hub)
+	t.Cleanup(orch.StopAutoLoops)
+
+	svc := app.NewServiceWithStore(store)
+	svc.SetOrchestrator(orch)
+	h := httpadapter.NewHandlerWithOptions(svc, fstest.MapFS{
+		"index.html": {Data: []byte("<!doctype html>ok")},
+	}, httpadapter.HandlerOptions{Hub: hub})
+
+	cases := []struct {
+		name       string
+		method     string
+		path       string
+		body       string
+		wantStatus int
+		wantSubstr string
+	}{
+		{"list sessions ok", http.MethodGet, "/api/sessions", "", http.StatusOK, "[]"},
+		{"list presets ok", http.MethodGet, "/api/presets", "", http.StatusOK, "[]"},
+		{"create session invalid json", http.MethodPost, "/api/sessions", "{", http.StatusBadRequest, `"error"`},
+		{"create session missing topic", http.MethodPost, "/api/sessions", `{}`, http.StatusBadRequest, "topic is required"},
+		{"get snapshot missing", http.MethodGet, "/api/sessions/missing/snapshot", "", http.StatusNotFound, `"error"`},
+		{"start missing", http.MethodPost, "/api/sessions/missing/start", "", http.StatusNotFound, `"error"`},
+		{"step missing", http.MethodPost, "/api/sessions/missing/step", "", http.StatusNotFound, `"error"`},
+		{"mode invalid json", http.MethodPost, "/api/sessions/missing/mode", "{", http.StatusBadRequest, `"error"`},
+		{"intervene invalid json", http.MethodPost, "/api/sessions/missing/intervene", "{", http.StatusBadRequest, `"error"`},
+		{"qa invalid json", http.MethodPost, "/api/sessions/missing/qa", "{", http.StatusBadRequest, `"error"`},
+		{"qa missing prompt", http.MethodPost, "/api/sessions/missing/qa", `{}`, http.StatusBadRequest, "prompt is required"},
+		{"qa contrib invalid json", http.MethodPost, "/api/sessions/missing/qa/q1/contributions", "{", http.StatusBadRequest, `"error"`},
+		{"qa contrib missing body", http.MethodPost, "/api/sessions/missing/qa/q1/contributions", `{}`, http.StatusBadRequest, "body is required"},
+		{"qa upvote invalid json", http.MethodPost, "/api/sessions/missing/qa/q1/upvote", "{", http.StatusBadRequest, `"error"`},
+		{"qa merge invalid json", http.MethodPost, "/api/sessions/missing/qa/q1/merge", "{", http.StatusBadRequest, `"error"`},
+		{"qa merge missing source", http.MethodPost, "/api/sessions/missing/qa/q1/merge", `{}`, http.StatusBadRequest, "source_qa_id is required"},
+		{"qa defer missing", http.MethodPost, "/api/sessions/missing/qa/q1/defer", "", http.StatusNotFound, `"error"`},
+		{"qa answer invalid json", http.MethodPost, "/api/sessions/missing/qa/q1/answer", "{", http.StatusBadRequest, `"error"`},
+		{"proceedings missing", http.MethodGet, "/api/sessions/missing/proceedings", "", http.StatusNotFound, `"error"`},
+		{"spinoff invalid json", http.MethodPost, "/api/sessions/missing/spinoff", "{", http.StatusBadRequest, `"error"`},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var rdr io.Reader
+			if tc.body != "" {
+				rdr = strings.NewReader(tc.body)
+			}
+			rec := httptest.NewRecorder()
+			req := httptest.NewRequest(tc.method, tc.path, rdr)
+			h.ServeHTTP(rec, req)
+			if rec.Code != tc.wantStatus {
+				t.Fatalf("%s %s: want %d, got %d (%s)", tc.method, tc.path, tc.wantStatus, rec.Code, rec.Body.String())
+			}
+			if tc.wantSubstr != "" && !strings.Contains(rec.Body.String(), tc.wantSubstr) {
+				t.Fatalf("%s %s: want body containing %q, got %s", tc.method, tc.path, tc.wantSubstr, rec.Body.String())
+			}
+		})
+	}
+}
