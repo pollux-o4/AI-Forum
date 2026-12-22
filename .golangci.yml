@@ -1,0 +1,27 @@
+# go vet 위에 더하는 검사. 표준 묶음(errcheck·staticcheck·unused 등)에 자원·오류 처리만 추가한다.
+version: "2"
+linters:
+  default: standard
+  enable:
+    - bodyclose
+    - errorlint
+    - noctx
+    - rowserrcheck
+    - sqlclosecheck
+  settings:
+    errcheck:
+      # 읽기가 끝난 뒤의 정리라 실패해도 할 일이 없다.
+      exclude-functions:
+        - (io.Closer).Close
+        - (io/fs.File).Close
+        - (*database/sql.Rows).Close
+  exclusions:
+    rules:
+      # 사용자에게 그대로 보이는 한국어 문장은 마침표로 끝난다.
+      - linters: [staticcheck]
+        text: "ST1005"
+        path: internal/app/answer\.go
+      - path: _test\.go
+        linters: [noctx, errcheck, bodyclose]
+formatters:
+  enable: [gofmt]

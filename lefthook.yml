@@ -6,12 +6,9 @@ commit-msg:
 pre-commit:
   parallel: true
   commands:
-    go-fmt:
+    go-lint:
       glob: "*.go"
-      run: test -z "$(gofmt -l {staged_files})" || (gofmt -l {staged_files} && exit 1)
-    go-vet:
-      glob: "*.go"
-      run: go vet ./...
+      run: mise run check:go
     web-biome:
       glob: "web/**/*.{ts,tsx,js,jsx,mjs,json,css}"
       run: pnpm --dir web check:biome

@@ -1,17 +1,24 @@
 [tools]
-go = "1.27.1"
+go = "1.27.5"
 node = "24.21.0"
 pnpm = "12.18.0"
 lefthook = "2.2.1"
 gitleaks = "8.30.1"
 actionlint = "1.7.12"
+golangci-lint = "2.16.0"
+"go:golang.org/x/vuln/cmd/govulncheck" = "1.11.0"
 
 [tasks.setup]
 description = "Install web dependencies and git hooks"
 run = [
   "pnpm --dir web install",
+  "mise run setup:browser",
   "lefthook install",
 ]
+
+[tasks."setup:browser"]
+description = "Install the browser used by end-to-end tests"
+run = "pnpm --dir web exec playwright install ${CI:+--with-deps} --only-shell chromium"
 
 [tasks."dev:api"]
 description = "Run Go backend server in development mode"
@@ -39,11 +46,8 @@ description = "Run Go API and Vite frontend together in development mode"
 run = 'trap "kill 0" EXIT; go run ./cmd/aiforum & pnpm --dir web dev & wait'
 
 [tasks."check:go"]
-description = "Check Go formatting and static analysis"
-run = [
-  "test -z \"$(gofmt -l .)\" || (gofmt -l . && exit 1)",
-  "go vet ./...",
-]
+description = "Check Go formatting and static analysis (.golangci.yml)"
+run = "golangci-lint run ./..."
 
 [tasks."check:web"]
 description = "Run Biome, TypeScript, Knip, and dependency-cruiser checks"
@@ -62,6 +66,18 @@ run = "node scripts/commit-policy.mjs --range origin/main..HEAD"
 description = "Scan full git history for leaked secrets"
 run = "gitleaks git --redact --no-banner"
 
+[tasks."check:security"]
+description = "Scan Go and web dependencies for known vulnerabilities (needs network)"
+run = [
+  "govulncheck ./...",
+  "pnpm --dir web audit --audit-level high",
+]
+
+[tasks."check:size"]
+description = "Check web bundle budgets (web/package.json size-limit)"
+depends = ["build:web"]
+run = "pnpm --dir web check:size"
+
 [tasks."check:workflows"]
 description = "Validate GitHub Actions workflows with actionlint"
 run = "actionlint"
@@ -78,6 +94,11 @@ depends = ["check:go", "check:web", "check:workflows", "check:structure"]
 description = "Run commit and release automation script tests"
 run = "node --test scripts/*.test.mjs"
 
+[tasks."test:e2e"]
+description = "Click through core flows in a real browser against the built binary"
+depends = ["build"]
+run = "pnpm --dir web test:e2e"
+
 [tasks.test]
 description = "Run Go, Web, and Script test suites"
 run = [
@@ -92,6 +113,8 @@ run = [
   "mise run check:commits",
   "mise run check",
   "mise run test",
+  "mise run check:size",
+  "mise run test:e2e",
 ]
 
 [tasks.report]

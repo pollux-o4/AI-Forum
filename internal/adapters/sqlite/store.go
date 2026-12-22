@@ -36,7 +36,7 @@ func Open(dsn string) (*Store, error) {
 		pragmas = append(pragmas, "PRAGMA journal_mode = WAL;")
 	}
 	for _, p := range pragmas {
-		if _, err := db.Exec(p); err != nil {
+		if _, err := db.ExecContext(context.Background(), p); err != nil {
 			_ = db.Close()
 			return nil, fmt.Errorf("apply %s: %w", p, err)
 		}
