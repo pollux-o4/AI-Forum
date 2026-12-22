@@ -1,0 +1,197 @@
+/* 누르고 고르고 적는 부품. */
+@layer components {
+  .btn {
+    @apply inline-flex min-h-10 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-fill px-4 text-sm font-semibold whitespace-nowrap text-label;
+    transition:
+      background-color 200ms ease-out,
+      color 200ms ease-out,
+      opacity 200ms ease-out,
+      transform 240ms var(--ease-soft);
+  }
+  .btn-primary {
+    @apply bg-accent text-accent-ink;
+  }
+  .btn-tint {
+    @apply bg-accent/15 text-accent;
+  }
+  .btn-plain {
+    @apply bg-transparent px-3 text-muted;
+  }
+  .btn-icon {
+    @apply w-10 px-0;
+  }
+  .btn:disabled {
+    @apply cursor-not-allowed bg-fill text-faint;
+  }
+
+  .choice {
+    @apply cursor-pointer overflow-hidden rounded-2xl bg-fill text-left;
+    box-shadow: inset 0 0 0 1px transparent;
+    transition:
+      background-color 200ms ease-out,
+      box-shadow 200ms ease-out,
+      transform 240ms var(--ease-soft);
+  }
+  .choice[aria-pressed="true"],
+  .choice:has(:checked) {
+    @apply bg-accent/10;
+    box-shadow: 0 0 0 2px var(--color-accent);
+  }
+
+  .field {
+    @apply min-h-11 min-w-0 rounded-2xl bg-fill px-4 text-[0.9375rem] text-label placeholder:text-faint disabled:opacity-50;
+    transition: background-color 200ms ease-out;
+  }
+
+  .composer {
+    @apply flex min-w-0 items-center gap-1 rounded-3xl bg-fill p-1;
+    transition:
+      background-color 200ms ease-out,
+      box-shadow 200ms ease-out;
+  }
+  .composer:focus-within {
+    @apply bg-fill-strong;
+    box-shadow: 0 0 0 2px rgb(255 194 74 / 0.7);
+  }
+  .composer input {
+    @apply min-h-10 min-w-0 flex-1 bg-transparent px-3.5 text-[0.9375rem] text-label outline-none placeholder:text-muted;
+  }
+
+  .segmented {
+    @apply relative flex rounded-full bg-fill p-1;
+  }
+  .segmented-thumb {
+    @apply absolute inset-y-1 left-1 rounded-full bg-fill-strong;
+    box-shadow:
+      0 1px 3px rgb(0 0 0 / 0.35),
+      inset 0 0.5px 0 rgb(255 255 255 / 0.18);
+    transition: transform 380ms var(--ease-soft);
+  }
+  .segment {
+    @apply relative min-h-9 min-w-0 flex-1 cursor-pointer rounded-full px-2 text-sm font-medium text-muted;
+    transition: color 200ms ease-out;
+  }
+  .segment > span {
+    @apply flex items-center justify-center gap-1.5;
+    transition: transform 240ms var(--ease-soft);
+  }
+  .segment[aria-selected="true"],
+  .segment[aria-checked="true"] {
+    @apply font-semibold text-label;
+  }
+  .segment:disabled {
+    @apply cursor-not-allowed opacity-50;
+  }
+
+  .switch {
+    @apply relative h-7 w-12 shrink-0 cursor-pointer rounded-full bg-fill-strong;
+    transition: background-color 240ms ease-out;
+  }
+  .switch::after {
+    @apply absolute top-0.5 left-0.5 h-6 w-6 rounded-full bg-white;
+    box-shadow: 0 2px 6px rgb(0 0 0 / 0.35);
+    content: "";
+    transition: transform 320ms var(--ease-soft);
+  }
+  .switch[aria-checked="true"] {
+    @apply bg-accent;
+  }
+  .switch[aria-checked="true"]::after {
+    transform: translateX(1.25rem);
+  }
+  .switch:disabled {
+    @apply cursor-not-allowed opacity-50;
+  }
+
+  /* 가운데가 '보통'이라 채움도 가운데에서 뻗는다. --from/--to는 부품이 넘긴다. */
+  .slider {
+    @apply h-7 w-full min-w-0 cursor-pointer appearance-none rounded-full bg-transparent disabled:cursor-not-allowed disabled:opacity-50;
+    --track: linear-gradient(
+      to right,
+      var(--color-fill-strong) var(--from),
+      var(--color-accent) var(--from) var(--to),
+      var(--color-fill-strong) var(--to)
+    );
+  }
+  .slider::-webkit-slider-runnable-track {
+    height: 6px;
+    border-radius: 3px;
+    background: var(--track);
+  }
+  .slider::-moz-range-track {
+    height: 6px;
+    border-radius: 3px;
+    background: var(--track);
+  }
+  .slider::-webkit-slider-thumb {
+    width: 26px;
+    height: 26px;
+    margin-top: -10px;
+    appearance: none;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 2px 8px rgb(0 0 0 / 0.45);
+    transition: transform 200ms var(--ease-soft);
+  }
+  .slider::-moz-range-thumb {
+    width: 26px;
+    height: 26px;
+    border: 0;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 2px 8px rgb(0 0 0 / 0.45);
+  }
+  .slider:active::-webkit-slider-thumb {
+    transform: scale(1.12);
+  }
+
+  /* 눌리는 순간 바로 반응하고, 놓으면 천천히 돌아온다. */
+  .btn:active:not(:disabled),
+  .choice:active,
+  .segment:active:not(:disabled) > span {
+    transform: scale(0.96);
+    transition-duration: 80ms;
+  }
+}
+
+@media (hover: hover) {
+  .btn:hover:not(:disabled, .btn-primary, .btn-tint),
+  .choice:hover:not([aria-pressed="true"], :has(:checked)),
+  .select:hover {
+    background-color: var(--color-fill-strong);
+  }
+  .btn-primary:hover:not(:disabled) {
+    background-color: #ffcf70;
+  }
+  .btn-tint:hover:not(:disabled) {
+    background-color: rgb(255 194 74 / 0.24);
+  }
+  .segment:hover:not(:disabled) {
+    color: var(--color-label);
+  }
+}
+
+@media (pointer: coarse) {
+  .btn,
+  .field,
+  .segment,
+  .composer input {
+    min-height: 2.75rem;
+  }
+  .btn-icon {
+    width: 2.75rem;
+  }
+  /* 16px보다 작으면 iOS가 화면을 확대한다. */
+  .field,
+  .composer input {
+    font-size: 1rem;
+  }
+  .switch::before {
+    position: absolute;
+    inset: -0.5rem 0;
+    content: "";
+  }
+  .slider {
+    height: 2.75rem;
+  }
+}

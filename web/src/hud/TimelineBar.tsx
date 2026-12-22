@@ -1,55 +1,87 @@
-import type { ForumBlueprint, StageEvent } from "../protocol/forum";
+import { DEFAULT_BLUEPRINT, type ForumBlueprint, type StageEvent } from "../protocol/forum";
 import { computeForumHeat } from "../protocol/heat";
+import { Icon } from "../ui/Icon";
 
 interface TimelineBarProps {
-  blueprint: ForumBlueprint;
+  /** 아직 불러오지 못했으면 비워 두고, 같은 높이의 자리만 지킨다. */
+  blueprint?: ForumBlueprint;
   currentPhaseIndex: number;
   events: readonly StageEvent[];
 }
 
-export function TimelineBar({ blueprint, currentPhaseIndex, events }: TimelineBarProps) {
-  const heat = computeForumHeat(events);
+const PLACEHOLDER = DEFAULT_BLUEPRINT.map(({ stage, label }) => ({ id: stage, title: label }));
+
+function HeatMeter({ heat }: { heat: number }) {
   return (
-    <section aria-label="진행 단계" className="panel flex flex-col gap-3">
-      <ol className="flex flex-wrap items-center gap-1.5">
-        {blueprint.phases.map((phase, index) => {
+    <div
+      className="flex shrink-0 items-center gap-1.5 text-[0.8125rem] text-muted"
+      title="토론 열기"
+    >
+      <span className="text-accent">
+        <Icon name="flame" filled size={16} />
+      </span>
+      {/* biome-ignore lint/a11y/useSemanticElements: 기본 meter는 transform 전환을 줄 수 없다. */}
+      <div
+        role="meter"
+        aria-label="토론 열기"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={heat}
+        className="h-1 w-14 overflow-hidden rounded-full bg-fill-strong"
+      >
+        <div
+          className="h-full origin-left rounded-full bg-linear-to-r from-accent to-alert transition-transform duration-700 ease-soft"
+          style={{ transform: `scaleX(${heat / 100})` }}
+        />
+      </div>
+      <span className="w-6 text-right font-semibold text-label tabular-nums">{heat}</span>
+    </div>
+  );
+}
+
+/** 지금 어디쯤인지 한 줄로 보여 준다. 좁은 화면에서는 현재 단계의 이름만 남긴다. */
+export function TimelineBar({ blueprint, currentPhaseIndex, events }: TimelineBarProps) {
+  const phases = blueprint?.phases ?? PLACEHOLDER;
+  const current = phases[currentPhaseIndex];
+  return (
+    <section
+      aria-label="진행 단계"
+      className={`flex shrink-0 flex-wrap items-start justify-between gap-x-6 gap-y-2 px-1 ${blueprint ? "" : "invisible"}`}
+    >
+      <p aria-hidden="true" className="text-sm font-semibold sm:hidden">
+        {current ? current.title : "모든 순서를 마쳤어요"}
+        {current ? (
+          <span className="ml-1.5 font-medium text-faint tabular-nums">
+            {currentPhaseIndex + 1}/{phases.length}
+          </span>
+        ) : null}
+      </p>
+      <ol className="flex min-w-0 gap-1.5 max-sm:order-last max-sm:basis-full sm:flex-1">
+        {phases.map((phase, index) => {
           const done = index < currentPhaseIndex;
           const active = index === currentPhaseIndex;
-          const tone = active
-            ? "border-amber-400 bg-amber-400/15 text-amber-200"
-            : done
-              ? "border-emerald-500/40 text-emerald-300"
-              : "text-slate-400";
           return (
             <li
               key={phase.id}
               aria-current={active ? "step" : undefined}
-              className={`chip ${tone}`}
+              className="min-w-0 flex-1"
             >
-              <span aria-hidden="true">{done ? "✓" : index + 1}</span>
-              {phase.title}
+              <span className="block h-1 overflow-hidden rounded-full bg-fill-strong">
+                <span
+                  className={`block h-full origin-left rounded-full transition-transform duration-700 ease-soft ${active ? "bg-accent" : "bg-muted"} ${done || active ? "" : "scale-x-0"}`}
+                />
+              </span>
+              <span
+                className={`mt-1.5 block truncate text-[0.8125rem] max-sm:sr-only ${active ? "font-semibold text-accent" : done ? "text-muted" : "text-faint"}`}
+              >
+                {phase.title}
+                {done ? <span className="sr-only"> 마침</span> : null}
+              </span>
             </li>
           );
         })}
       </ol>
-      <div className="flex items-center gap-2 text-xs text-slate-300">
-        <span className="shrink-0 font-medium">토론 열기</span>
-        {/* biome-ignore lint/a11y/useSemanticElements: 기본 meter는 transform 전환을 줄 수 없다. */}
-        <div
-          role="meter"
-          aria-label="토론 열기"
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={heat}
-          className="h-2 flex-1 overflow-hidden rounded-full bg-slate-800"
-        >
-          <div
-            className="h-full w-full origin-left rounded-full bg-gradient-to-r from-amber-500 to-rose-500 transition-transform duration-300 ease-out"
-            style={{ transform: `scaleX(${heat / 100})` }}
-          />
-        </div>
-        <span className="w-7 text-right font-semibold text-amber-300 tabular-nums">{heat}</span>
-      </div>
+      <HeatMeter heat={computeForumHeat(events)} />
     </section>
   );
 }

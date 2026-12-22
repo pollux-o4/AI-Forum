@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useId } from "react";
+import { Segmented } from "../ui/Segmented";
 
 interface TabsProps<Id extends string> {
   label: string;
@@ -8,31 +9,26 @@ interface TabsProps<Id extends string> {
   children: ReactNode;
 }
 
-export function Tabs<Id extends string>({
-  label,
-  tabs,
-  active,
-  onChange,
-  children,
-}: TabsProps<Id>) {
+export function Tabs<Id extends string>(props: TabsProps<Id>) {
+  const { tabs, active } = props;
+  const panelId = useId();
   return (
-    <div className="flex min-w-0 flex-col gap-2">
-      <div role="tablist" aria-label={label} className="flex gap-1">
-        {tabs.map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            role="tab"
-            aria-selected={active === tab.id}
-            onClick={() => onChange(tab.id)}
-            className="btn flex-1"
-          >
-            {tab.label}
-          </button>
-        ))}
-      </div>
-      <div role="tabpanel" aria-label={tabs.find((tab) => tab.id === active)?.label}>
-        {children}
+    <div className="flex min-w-0 flex-col gap-3">
+      <Segmented
+        label={props.label}
+        options={tabs}
+        value={active}
+        onChange={props.onChange}
+        controls={panelId}
+      />
+      <div
+        key={active}
+        id={panelId}
+        role="tabpanel"
+        aria-label={tabs.find((tab) => tab.id === active)?.label}
+        className="animate-rise"
+      >
+        {props.children}
       </div>
     </div>
   );

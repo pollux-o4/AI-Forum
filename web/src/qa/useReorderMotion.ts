@@ -13,8 +13,8 @@ export function useReorderMotion(list: RefObject<HTMLElement | null>, order: str
       next.set(child, top);
       if (shift === 0 || still) continue;
       child.animate([{ transform: `translateY(${shift}px)` }, { transform: "none" }], {
-        duration: 260,
-        easing: "cubic-bezier(0.23, 1, 0.32, 1)",
+        duration: 420,
+        easing: "cubic-bezier(0.22, 1, 0.36, 1)",
       });
     }
     tops.current = next;

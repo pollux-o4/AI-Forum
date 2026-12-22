@@ -25,12 +25,12 @@ export function VenuePicker({
 
   return (
     <fieldset>
-      <legend className="panel-title">무대 고르기</legend>
-      <div className="mt-2 grid gap-2 sm:grid-cols-3">
+      <legend className="title">무대 고르기</legend>
+      <div className="mt-3 grid gap-2 sm:grid-cols-3">
         {VENUE_CATALOG.map((venue) => (
           <label
             key={venue.id}
-            className="cursor-pointer overflow-hidden rounded-xl border border-slate-700 bg-slate-900 has-checked:border-amber-400 has-checked:ring-2 has-checked:ring-amber-400/60 has-focus-visible:outline-2"
+            className="choice has-focus-visible:outline-2 has-focus-visible:outline-offset-4 has-focus-visible:outline-accent max-sm:flex max-sm:items-center"
           >
             <input
               type="radio"
@@ -40,13 +40,17 @@ export function VenuePicker({
               onChange={() => onChange(venue.id)}
               className="sr-only"
             />
-            <span className="block aspect-video bg-slate-800">
+            <span className="block aspect-video bg-fill max-sm:w-28 max-sm:shrink-0">
               {previews[venue.id] ? (
-                <img src={previews[venue.id]} alt="" className="h-full w-full" />
+                <img
+                  src={previews[venue.id]}
+                  alt=""
+                  className="animate-rise h-full w-full object-cover"
+                />
               ) : null}
             </span>
-            <span className="block px-3 py-2">
-              <span className="block text-sm font-semibold text-white">{venue.name}</span>
+            <span className="block px-4 py-3">
+              <span className="block text-[0.9375rem] font-semibold">{venue.name}</span>
               <span className="hint block">{venue.subtitle}</span>
             </span>
           </label>

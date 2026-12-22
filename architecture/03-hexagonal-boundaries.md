@@ -48,6 +48,7 @@ flowchart TD
   Sync["sync/ (WS · Snapshot · Preload)"]
   Hud["hud/ (Timeline · Mode · Popover)"]
   Qa["qa/ (Q&A Board · Upvote)"]
+  Ui["ui/ (Shared Parts Leaf)"]
   Proto["protocol/ (Pure Types · Rules Leaf)"]
 
   Root --> Stage
@@ -58,6 +59,9 @@ flowchart TD
   Stage --> Proto
   Sync --> Proto
   Hud --> Proto
+  Root --> Ui
+  Hud --> Ui
+  Qa --> Ui
   Qa --> Proto
 ```
 
@@ -66,6 +70,7 @@ flowchart TD
 - `stage/`는 `react`, `react-dom`, `hud/`, `qa/`, `sync/`를 import하지 않는다.
 - `sync/`는 `react`, `stage/`, `hud/`, `qa/`를 import하지 않는다.
 - `hud/`와 `qa/`는 서로 및 `stage/`, `sync/`를 직접 import하지 않는다.
+- `ui/`는 `hud/`·`qa/`·`App.tsx`가 함께 쓰는 화면 부품이며, `protocol/`을 포함한 다른 `src/*` 폴더를 import하지 않는다.
 
 ---
 
@@ -93,4 +98,5 @@ flowchart TD
 | **Web 무대** | `web/src/stage/` | Canvas2D 합성기(`raster`, `cast`, `venues`, `render`) + DOM 오버레이(`overlay.ts`), 공개 창구(`pixelStage.ts`), 미리보기(`preview.ts`), `FramePerfMonitor` 3단계 폴백 |
 | **Web 동기화** | `web/src/sync/` | `SessionSyncClient`(지수 백오프 재연결·스냅샷 복원), REST API 클라이언트, `vite:preloadError` 가드 |
 | **Web Q&A/HUD** | `web/src/qa/`, `web/src/hud/` | 복리 Q&A 보드(5종 기여·순위 이동 표시), 타임라인·열기 게이지·발언 기록·사회자 도구·연사 정보 창·회의록 |
+| **Web 공용 부품** | `web/src/ui/` (`styles/`) | 선택 메뉴·구간 버튼·한 줄 입력·아이콘, 색·재질·움직임 토큰 |
 | **Web 셸/PWA** | `web/src/App.tsx`, `web/vite.config.ts` | 데스크톱/모바일 반응형 조립, `/session/:id` URL 동기화, `vite-plugin-pwa`, 창(dialog) 지연 로딩 |

@@ -8,7 +8,7 @@ test("forum_001 새 포럼을 만들어 시작하면 첫 발언이 나온다", a
   await forum.button("새 포럼").click();
   await forum.page.getByLabel("토론 주제").fill("원격 근무는 계속될까?");
   await forum.button("포럼 만들기").click();
-  await expect(forum.page.getByLabel("포럼 고르기").locator("option:checked")).toHaveText(
+  await expect(forum.page.getByRole("combobox", { name: "포럼 고르기" })).toHaveText(
     "원격 근무는 계속될까?",
   );
   await forum.start();

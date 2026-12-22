@@ -1,18 +1,37 @@
-import { lazy, Suspense, useCallback, useMemo, useRef, useState } from "react";
-import { CharacterPopover } from "./hud/CharacterPopover";
+import {
+  type CSSProperties,
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { connectToServer, type ForumConnection } from "./connection";
 import { InterventionBar } from "./hud/InterventionBar";
+import { Notice } from "./hud/Notice";
 import { StageControls } from "./hud/StageControls";
 import { Tabs } from "./hud/Tabs";
 import { TimelineBar } from "./hud/TimelineBar";
+import { TopBar } from "./hud/TopBar";
 import { TranscriptList } from "./hud/TranscriptList";
-import type { Issue, SessionSnapshot, StageEvent, VenueTheme } from "./protocol/forum";
+import {
+  type StageCommand,
+  type StageEvent,
+  VENUE_CATALOG,
+  type VenueTheme,
+} from "./protocol/forum";
 import { shortName } from "./protocol/labels";
 import { QaBoard } from "./qa/QaBoard";
+import { rebuttalOpponents, uniqueIssues } from "./snapshotViews";
 import { readLocal, writeLocal } from "./storage";
 import type { SyncConnectionState } from "./sync/wsClient";
 import { useForumSession } from "./useForumSession";
 import { useStage } from "./useStage";
 
+const loadPopover = () => import("./hud/CharacterPopover");
+const CharacterPopover = lazy(() => loadPopover().then((m) => ({ default: m.CharacterPopover })));
 const loadCreator = () => import("./hud/SessionCreatorModal");
 const SessionCreatorModal = lazy(() =>
   loadCreator().then((m) => ({ default: m.SessionCreatorModal })),
@@ -35,26 +54,8 @@ const TABS = [
 const HINT_KEY = "ai-forum:hint-seen";
 const NO_EVENTS: readonly StageEvent[] = [];
 
-function uniqueIssues(snapshot: SessionSnapshot | null): Issue[] {
-  const byTitle = new Map<string, Issue>();
-  for (const issue of snapshot?.issue_summaries?.flatMap((summary) => summary.issues ?? []) ?? []) {
-    const key = issue.title.trim().toLowerCase();
-    if (key && !byTitle.has(key)) byTitle.set(key, issue);
-  }
-  return [...byTitle.values()];
-}
-
-/** 화면에 보이는 발언자와 겹치지 않게, 가장 최근에 말한 사람을 반론 상대 맨 앞에 둔다. */
-function rebuttalOpponents(snapshot: SessionSnapshot | null, actorId: string) {
-  const speakers = snapshot?.session.participants.filter(
-    (p) => p.role !== "audience" && p.id !== actorId,
-  );
-  const recent = snapshot?.stage_events?.findLast((e) => e.speaker_id !== actorId)?.speaker_id;
-  return (speakers ?? []).sort((a, b) => Number(b.id === recent) - Number(a.id === recent));
-}
-
-export function App() {
-  const forum = useForumSession();
+export function App({ connect = connectToServer }: { connect?: () => ForumConnection }) {
+  const forum = useForumSession(connect);
   const { snapshot } = forum;
   const session = snapshot?.session;
   const events = snapshot?.stage_events ?? NO_EVENTS;
@@ -88,6 +89,13 @@ export function App() {
     writeLocal(HINT_KEY, 1);
     setHintSeen(true);
   };
+  /** 무대에 지시하면 다시 보기를 끝내고 지금으로 돌아온다. */
+  const direct = (command: StageCommand) => {
+    setReplayId(null);
+    void forum.direct(command);
+  };
+  // 첫 화면을 그린 뒤 미리 받아 두어, 연사를 누르면 바로 열린다.
+  useEffect(() => void loadPopover(), []);
   const host = useRef<HTMLDivElement>(null);
   const stage = useStage(host, {
     snapshot,
@@ -95,8 +103,7 @@ export function App() {
     replayEvent,
     onCommand: (command) => {
       dismissHint();
-      setReplayId(null);
-      void forum.direct(command);
+      direct(command);
     },
   });
 
@@ -105,119 +112,87 @@ export function App() {
     if (!next.delete(id)) next.add(id);
     setBookmarkedIds(next);
   };
-  const ended = session?.status === "completed";
-  const syncNotice = session ? SYNC_NOTICES[forum.syncState] : undefined;
+  const glow = VENUE_CATALOG.find((item) => item.id === venue)?.accent;
+  const ended = active?.status === "completed";
 
   return (
-    <div className="min-h-dvh text-slate-100">
-      <header className="mx-auto flex max-w-[1440px] items-center gap-2 px-3 pt-3 sm:px-4">
-        <img src="/icon.svg" alt="AI-Forum" className="h-9 w-9 shrink-0 rounded-lg" />
-        {forum.sessions.length > 0 ? (
-          <select
-            aria-label="포럼 고르기"
-            value={forum.activeSessionId ?? ""}
-            onChange={(event) => {
-              setReplayId(null);
-              forum.selectSession(event.target.value);
-            }}
-            className="field flex-1 truncate font-semibold lg:max-w-xl"
-          >
-            {forum.sessions.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.topic}
-              </option>
-            ))}
-          </select>
-        ) : null}
-        <span className="flex-1 max-lg:hidden" />
-        {syncNotice ? (
-          <span role="status" className="chip border-amber-500/50 text-amber-300">
-            {syncNotice}
-          </span>
-        ) : null}
-        {proceedings ? (
-          <button type="button" onClick={() => setDialog("proceedings")} className="btn">
-            회의록
-          </button>
-        ) : null}
-        <button
-          type="button"
-          onPointerEnter={loadCreator}
-          onFocus={loadCreator}
-          onClick={() => setDialog("creator")}
-          className="btn"
-        >
-          새 포럼
-        </button>
-      </header>
+    <div className="relative isolate min-h-dvh">
+      <div className="ambient" style={{ "--glow": glow } as CSSProperties} />
+      <TopBar
+        sessions={forum.sessions}
+        activeSessionId={forum.activeSessionId}
+        syncNotice={session ? SYNC_NOTICES[forum.syncState] : undefined}
+        onSelectSession={(id) => {
+          setReplayId(null);
+          forum.selectSession(id);
+        }}
+        onOpenProceedings={proceedings ? () => setDialog("proceedings") : undefined}
+        onOpenCreator={() => setDialog("creator")}
+        onApproachCreator={loadCreator}
+      />
 
-      {forum.notice ? (
-        <div
-          role="alert"
-          className="animate-rise fixed inset-x-3 top-3 z-50 mx-auto flex max-w-md items-center justify-between gap-3 rounded-2xl border border-amber-400/60 bg-slate-950 py-2 pr-2 pl-4 text-sm shadow-2xl"
-        >
-          {forum.notice}
-          <button
-            type="button"
-            onClick={forum.dismissNotice}
-            aria-label="알림 닫기"
-            className="btn btn-icon"
-          >
-            ✕
-          </button>
-        </div>
-      ) : null}
+      {forum.notice ? <Notice message={forum.notice} onClose={forum.dismissNotice} /> : null}
 
-      <main className="mx-auto max-w-[1440px] p-3 sm:p-4">
+      <main className="mx-auto max-w-[1440px] px-4 pb-[var(--page-end)] sm:px-6">
         {active ? <h1 className="sr-only">{active.topic}</h1> : null}
         {!forum.loading && !forum.activeSessionId ? (
-          <section className="panel mb-3 flex flex-col items-center gap-3 py-8 text-center">
-            <h1 className="text-lg font-semibold text-white">첫 포럼을 열어 보세요</h1>
-            <p className="text-sm text-slate-300">
+          <section className="mb-6 flex flex-col items-center gap-3 py-10 text-center">
+            <h1 className="text-3xl font-bold tracking-[-0.025em]">첫 포럼을 열어 보세요</h1>
+            <p className="text-base text-muted">
               주제를 고르면 AI 연사들이 무대에서 토론을 시작합니다.
             </p>
             <button
               type="button"
               onClick={() => setDialog("creator")}
-              className="btn btn-primary px-6"
+              className="btn btn-primary mt-2 min-h-12 px-7 text-base"
             >
               주제 고르기
             </button>
           </section>
         ) : null}
 
-        <div className="grid gap-3 lg:grid-cols-12 lg:items-start">
-          <div className="relative flex min-w-0 flex-col gap-3 lg:col-span-7">
-            <div className="relative aspect-video overflow-hidden rounded-2xl border border-slate-800 bg-[#0a0f1e]">
+        <div className="grid gap-6 lg:grid-cols-12 lg:items-start lg:gap-8">
+          <div className="relative flex min-w-0 flex-col gap-4 lg:sticky lg:top-[var(--bar-height)] lg:col-span-7 lg:h-[var(--view-height)]">
+            {forum.loading || active ? (
+              <TimelineBar
+                blueprint={active?.blueprint}
+                currentPhaseIndex={
+                  ended ? Number.MAX_SAFE_INTEGER : (active?.current_phase_index ?? 0)
+                }
+                events={events}
+              />
+            ) : null}
+            {/* 낮은 창에서도 발언과 진행 독이 함께 보이도록 무대 너비를 높이에 맞춘다. */}
+            <div className="relative mx-auto aspect-video w-full shrink-0 overflow-hidden rounded-3xl bg-raised shadow-2xl lg:max-w-[calc((100dvh-24rem)*16/9)]">
               <div ref={host} className="stage-host" />
               {stage.moved ? (
                 <button
                   type="button"
                   onClick={stage.resetPlacement}
-                  className="btn absolute top-2 left-2"
+                  className="btn material animate-rise absolute top-3 left-3"
                 >
                   자리 되돌리기
                 </button>
               ) : null}
             </div>
             {stage.selection && session ? (
-              <CharacterPopover
-                key={stage.selection.participant.id}
-                selection={stage.selection}
-                opponents={rebuttalOpponents(snapshot, stage.selection.participant.id)}
-                disabled={forum.busy || ended}
-                onCommand={(command) => {
-                  setReplayId(null);
-                  void forum.direct(command);
-                }}
-                onClose={stage.clearSelection}
-              />
+              <Suspense fallback={null}>
+                <CharacterPopover
+                  key={stage.selection.participant.id}
+                  selection={stage.selection}
+                  opponents={rebuttalOpponents(snapshot, stage.selection.participant.id)}
+                  disabled={forum.busy || ended}
+                  onCommand={direct}
+                  onClose={stage.clearSelection}
+                />
+              </Suspense>
             ) : null}
             {session && !hintSeen && !ended ? (
-              <div className="flex items-center justify-between gap-3 rounded-2xl border border-amber-400/40 bg-amber-400/10 py-2 pr-2 pl-4 text-sm text-amber-100">
+              <div className="animate-rise flex shrink-0 items-center justify-between gap-3 rounded-3xl bg-fill py-2 pr-2 pl-5 text-sm leading-relaxed text-muted">
                 <span>
-                  연사를 끌어 보세요. <b>발언대</b>에 놓으면 발언권을, <b>다른 연사</b>에게 놓으면
-                  반론을 시킵니다.
+                  연사를 끌어 보세요. <b className="font-semibold text-label">발언대</b>에 놓으면
+                  발언권을, <b className="font-semibold text-label">다른 연사</b>에게 놓으면 반론을
+                  시킵니다.
                 </span>
                 <button type="button" onClick={dismissHint} className="btn">
                   알겠어요
@@ -225,32 +200,26 @@ export function App() {
               </div>
             ) : null}
             {session ? (
-              <>
-                <StageControls
-                  event={shownEvent}
-                  speakerName={speakerName(shownEvent?.speaker_id ?? "")}
-                  replaying={replayEvent !== null}
-                  status={session.status}
-                  mode={session.control_mode}
-                  busy={forum.busy}
-                  speaking={forum.speaking}
-                  onStart={forum.start}
-                  onNextTurn={forum.nextTurn}
-                  onPauseToggle={forum.togglePause}
-                  onModeChange={forum.setMode}
-                  onExitReplay={() => setReplayId(null)}
-                />
-                <TimelineBar
-                  blueprint={session.blueprint}
-                  currentPhaseIndex={ended ? Number.MAX_SAFE_INTEGER : session.current_phase_index}
-                  events={events}
-                />
-              </>
+              <StageControls
+                key={session.id}
+                event={shownEvent}
+                speakerName={speakerName(shownEvent?.speaker_id ?? "")}
+                replaying={replayEvent !== null}
+                status={session.status}
+                mode={session.control_mode}
+                busy={forum.busy}
+                speaking={forum.speaking}
+                onStart={forum.start}
+                onNextTurn={forum.nextTurn}
+                onPauseToggle={forum.togglePause}
+                onModeChange={forum.setMode}
+                onExitReplay={() => setReplayId(null)}
+              />
             ) : null}
           </div>
 
           {session ? (
-            <aside className="min-w-0 lg:col-span-5">
+            <aside className="holds-scroll min-w-0 lg:col-span-5">
               <Tabs label="포럼 도구" tabs={TABS} active={tab} onChange={setTab}>
                 {tab === "qa" ? (
                   <QaBoard
@@ -281,7 +250,7 @@ export function App() {
                   <InterventionBar
                     venue={venue}
                     toneLevel={forum.toneLevel}
-                    disabled={forum.busy || Boolean(ended)}
+                    disabled={forum.busy || ended}
                     onVenueChange={(next) => setVenueChoice({ sessionId: session.id, venue: next })}
                     onToneCommit={forum.setTone}
                     onIntervene={forum.intervene}

@@ -1,5 +1,9 @@
-import { PARTICIPANT_ROLES, type Participant, type ParticipantRole } from "../protocol/forum";
+import { PARTICIPANT_ROLES, type Participant } from "../protocol/forum";
 import { ROLE_LABELS } from "../protocol/labels";
+import { Icon } from "../ui/Icon";
+import { Select } from "../ui/Select";
+
+const ROLES = PARTICIPANT_ROLES.map((id) => ({ id, label: ROLE_LABELS[id] }));
 
 const makePanelist = (id: string, name: string, domain: string, lens: string): Participant => ({
   id,
@@ -31,27 +35,22 @@ export function LineupEditor({
   return (
     <div className="mt-3 flex flex-col gap-2">
       {participants.map((participant) => (
-        <div key={participant.id} className="grid gap-2 sm:grid-cols-[1fr_8rem_1.4fr_auto]">
+        <div
+          key={participant.id}
+          className="grid gap-2 rounded-3xl max-sm:bg-fill max-sm:p-3 sm:grid-cols-[1fr_9rem_1.4fr_auto]"
+        >
           <input
             value={participant.name}
             onChange={(event) => patch(participant.id, (p) => ({ ...p, name: event.target.value }))}
             aria-label="이름"
             className="field"
           />
-          <select
+          <Select
+            label="역할"
+            options={ROLES}
             value={participant.role}
-            onChange={(event) =>
-              patch(participant.id, (p) => ({ ...p, role: event.target.value as ParticipantRole }))
-            }
-            aria-label="역할"
-            className="field"
-          >
-            {PARTICIPANT_ROLES.map((role) => (
-              <option key={role} value={role}>
-                {ROLE_LABELS[role]}
-              </option>
-            ))}
-          </select>
+            onChange={(role) => patch(participant.id, (p) => ({ ...p, role }))}
+          />
           <input
             value={participant.perspective.lens}
             onChange={(event) =>
@@ -68,9 +67,10 @@ export function LineupEditor({
             type="button"
             aria-label={`${participant.name || "이름 없는 참여자"} 빼기`}
             onClick={() => onChange(participants.filter((p) => p.id !== participant.id))}
-            className="btn"
+            className="btn btn-plain sm:w-11 sm:px-0"
           >
-            빼기
+            <Icon name="close" />
+            <span className="sm:hidden">빼기</span>
           </button>
         </div>
       ))}
@@ -87,8 +87,9 @@ export function LineupEditor({
             ),
           ])
         }
-        className="btn"
+        className="btn mt-1 self-start"
       >
+        <Icon name="plus" size={18} />
         참여자 추가
       </button>
     </div>

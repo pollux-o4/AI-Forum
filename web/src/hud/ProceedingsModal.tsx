@@ -20,10 +20,10 @@ interface SectionProps<T> {
 function Section<T>({ title, items = [], empty, keyOf, children }: SectionProps<T>) {
   if (items.length === 0 && !empty) return null;
   return (
-    <section className="panel">
-      <h3 className="text-sm font-semibold text-amber-300">{title}</h3>
+    <section className="rounded-3xl bg-fill p-5">
+      <h3 className="title">{title}</h3>
       {items.length === 0 ? <p className="hint mt-2">{empty}</p> : null}
-      <ul className="mt-2 flex flex-col gap-2 text-sm leading-relaxed text-slate-200">
+      <ul className="mt-2.5 flex flex-col gap-3 text-[0.9375rem] leading-relaxed text-muted">
         {items.map((item) => (
           <li key={keyOf(item)}>{children(item)}</li>
         ))}
@@ -71,7 +71,7 @@ export function ProceedingsModal(props: ProceedingsModalProps) {
               <button
                 type="button"
                 onClick={() => props.onStartSpinOff(tradeoff)}
-                className="btn btn-accent"
+                className="btn btn-tint"
               >
                 이 주제로 새 포럼
               </button>
@@ -81,7 +81,7 @@ export function ProceedingsModal(props: ProceedingsModalProps) {
         <Section title="주요 쟁점" items={proceedings.issues} keyOf={(issue) => issue.id}>
           {(issue) => (
             <>
-              <strong className="font-medium text-white">{issue.title}</strong>
+              <strong className="font-medium text-label">{issue.title}</strong>
               {issue.description ? <p className="hint">{issue.description}</p> : null}
             </>
           )}
@@ -97,8 +97,8 @@ export function ProceedingsModal(props: ProceedingsModalProps) {
         <Section title="추천을 많이 받은 질문" items={proceedings.top_qa} keyOf={(item) => item.id}>
           {(item) => (
             <>
-              <strong className="font-medium text-white">
-                {item.prompt} <span className="text-amber-300">추천 {item.upvotes}</span>
+              <strong className="font-medium text-label">
+                {item.prompt} <span className="text-accent">추천 {item.upvotes}</span>
               </strong>
               {item.answer ? <p>{item.answer.elevated_synthesis}</p> : null}
             </>

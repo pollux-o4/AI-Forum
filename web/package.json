@@ -51,13 +51,13 @@
       "name": "첫 화면 스타일",
       "path": "../internal/webui/dist/assets/index-*.css",
       "gzip": true,
-      "limit": "8 kB"
+      "limit": "9 kB"
     },
     {
       "name": "웹 전체",
       "path": "../internal/webui/dist/**/*.{js,css}",
       "gzip": true,
-      "limit": "135 kB"
+      "limit": "140 kB"
     }
   ]
 }

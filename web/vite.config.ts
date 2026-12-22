@@ -16,8 +16,8 @@ export default defineConfig({
       manifest: {
         name: "AI-Forum",
         short_name: "AI-Forum",
-        theme_color: "#0f172a",
-        background_color: "#020617",
+        theme_color: "#0b0b0e",
+        background_color: "#0b0b0e",
         display: "standalone",
         icons: [{ src: "/icon.svg", sizes: "any", type: "image/svg+xml" }],
       },
@@ -48,5 +48,8 @@ export default defineConfig({
   build: {
     outDir,
     emptyOutDir: true,
+    // 화면이 이미 요구하는 브라우저(:has, scrollbar-gutter)에는 옛 문법 변환과 보조 코드가 필요 없다.
+    target: "es2022",
+    modulePreload: { polyfill: false },
   },
 });

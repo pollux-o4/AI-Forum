@@ -1,13 +1,13 @@
-import { useEffect, useState } from "react";
-import type { ContributionKind, HigherOrderAnswer, QaBoardItem } from "../protocol/forum";
+import { useState } from "react";
+import type { ContributionKind, QaBoardItem } from "../protocol/forum";
 import {
   CONTRIBUTION_KIND_LABELS,
   QA_STATUS_LABELS,
   QUESTION_KIND_LABELS,
 } from "../protocol/labels";
+import { AnswerView } from "./AnswerView";
 import { ContributionForm } from "./QuestionForm";
-
-const COMBO_MS = 1200;
+import { UpvoteButton } from "./UpvoteButton";
 
 export interface QaActions {
   onAddContribution: (itemId: string, input: { kind: ContributionKind; body: string }) => void;
@@ -15,72 +15,6 @@ export interface QaActions {
   onMerge: (targetId: string, sourceId: string) => void;
   onDefer: (itemId: string) => void;
   onRequestAnswer: (itemId: string) => void;
-}
-
-function UpvoteButton({
-  count,
-  disabled,
-  onUpvote,
-}: {
-  count: number;
-  disabled: boolean;
-  onUpvote: () => void;
-}) {
-  const [combo, setCombo] = useState(0);
-  useEffect(() => {
-    if (combo === 0) return;
-    const timer = window.setTimeout(() => setCombo(0), COMBO_MS);
-    return () => window.clearTimeout(timer);
-  }, [combo]);
-  return (
-    <div className="relative">
-      <button
-        type="button"
-        disabled={disabled}
-        aria-label={`추천 ${count}`}
-        onClick={() => {
-          onUpvote();
-          setCombo(combo + 1);
-        }}
-        className="btn btn-accent h-12 w-12 flex-col gap-0 px-0"
-      >
-        <span aria-hidden="true" className="leading-none">
-          ▲
-        </span>
-        <span className="text-sm font-bold tabular-nums">{count}</span>
-      </button>
-      {combo > 0 ? (
-        <span
-          key={combo}
-          aria-hidden="true"
-          className="animate-float-off pointer-events-none absolute -top-4 left-1/2 z-10 rounded-full bg-amber-400 px-2 text-xs font-bold whitespace-nowrap text-slate-950"
-        >
-          {combo > 1 ? `${combo}연속!` : "+1"}
-        </span>
-      ) : null}
-    </div>
-  );
-}
-
-function AnswerView({ answer, speaker }: { answer: HigherOrderAnswer; speaker: string }) {
-  const parts = [
-    ["답변", answer.elevated_synthesis],
-    ["통념 점검", answer.convention_audit],
-    ["얻는 것과 잃는 것", answer.tradeoff_analysis],
-  ] as const;
-  return (
-    <div className="mt-2 flex flex-col gap-1.5 rounded-xl border border-emerald-500/30 bg-slate-900 p-3 text-sm leading-relaxed">
-      <p className="text-xs font-semibold text-emerald-300">{speaker}의 답변</p>
-      {parts.map(([label, text]) =>
-        text ? (
-          <p key={label} className="text-slate-200">
-            {label === "답변" ? null : <span className="font-medium text-amber-300">{label} </span>}
-            {text}
-          </p>
-        ) : null,
-      )}
-    </div>
-  );
 }
 
 interface QaCardProps extends QaActions {
@@ -98,23 +32,23 @@ export function QaCard({ item, mergeCandidates, busy, speakerName, ...actions }:
   const toggle = (next: "contribute" | "merge") => setPanel(panel === next ? null : next);
 
   return (
-    <li className={`panel flex items-start gap-3 ${status === "deferred" ? "opacity-70" : ""}`}>
+    <li className="card flex items-start gap-4">
       <UpvoteButton
         count={item.upvotes}
         disabled={status === "merged"}
         onUpvote={() => actions.onUpvote(item.id)}
       />
       <div className="min-w-0 flex-1">
-        <p className="text-sm leading-relaxed text-white">{item.prompt}</p>
+        <p className="text-base leading-relaxed font-semibold tracking-[-0.01em]">{item.prompt}</p>
         <p className="hint mt-0.5">
           {QUESTION_KIND_LABELS[item.kind]} · {QA_STATUS_LABELS[status]}
           {item.merged_from?.length ? ` · 비슷한 질문 ${item.merged_from.length}개 포함` : ""}
         </p>
         {item.contributions?.length ? (
-          <ul className="mt-2 flex flex-col gap-1 text-sm text-slate-200">
+          <ul className="mt-3 flex flex-col gap-1.5 text-[0.9375rem] leading-relaxed text-muted">
             {item.contributions.map((contribution) => (
               <li key={contribution.id}>
-                <span className="font-medium text-sky-300">
+                <span className="font-medium text-info">
                   {CONTRIBUTION_KIND_LABELS[contribution.kind]}
                 </span>{" "}
                 {contribution.body}
@@ -125,13 +59,13 @@ export function QaCard({ item, mergeCandidates, busy, speakerName, ...actions }:
         {item.answer ? (
           <AnswerView answer={item.answer} speaker={speakerName(item.answer.speaker_id)} />
         ) : null}
-        <div className="mt-2 flex flex-wrap gap-1.5">
+        <div className="mt-3 flex flex-wrap gap-1">
           {canAnswer ? (
             <button
               type="button"
               disabled={busy}
               onClick={() => actions.onRequestAnswer(item.id)}
-              className="btn btn-accent"
+              className="btn btn-tint"
             >
               답변 듣기
             </button>
@@ -141,7 +75,7 @@ export function QaCard({ item, mergeCandidates, busy, speakerName, ...actions }:
               type="button"
               aria-expanded={panel === "contribute"}
               onClick={() => toggle("contribute")}
-              className="btn"
+              className="btn btn-plain"
             >
               의견 보태기
             </button>
@@ -151,7 +85,7 @@ export function QaCard({ item, mergeCandidates, busy, speakerName, ...actions }:
               type="button"
               aria-expanded={panel === "merge"}
               onClick={() => toggle("merge")}
-              className="btn"
+              className="btn btn-plain"
             >
               합치기
             </button>
@@ -161,7 +95,7 @@ export function QaCard({ item, mergeCandidates, busy, speakerName, ...actions }:
               type="button"
               disabled={busy}
               onClick={() => actions.onDefer(item.id)}
-              className="btn"
+              className="btn btn-plain"
             >
               나중에
             </button>
@@ -177,7 +111,7 @@ export function QaCard({ item, mergeCandidates, busy, speakerName, ...actions }:
           />
         ) : null}
         {panel === "merge" ? (
-          <div className="mt-2 flex flex-col gap-1.5 rounded-xl bg-slate-900 p-2.5">
+          <div className="animate-rise mt-3 flex flex-col gap-2 rounded-3xl bg-fill p-4">
             <p className="hint">
               이 질문에 합칠 비슷한 질문을 고르세요. 추천과 의견도 함께 옮겨지며, 다시 나눌 수
               없습니다.
@@ -191,7 +125,7 @@ export function QaCard({ item, mergeCandidates, busy, speakerName, ...actions }:
                   actions.onMerge(item.id, candidate.id);
                   setPanel(null);
                 }}
-                className="btn h-auto justify-start py-2 text-left whitespace-normal"
+                className="choice px-4 py-3 text-[0.9375rem] leading-relaxed"
               >
                 {candidate.prompt}
               </button>

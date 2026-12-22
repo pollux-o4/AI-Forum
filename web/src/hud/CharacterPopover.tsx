@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import type { ActorSelection, Participant, StageCommand } from "../protocol/forum";
 import { ACTION_LABELS, ROLE_LABELS, shortName } from "../protocol/labels";
+import { Avatar } from "../ui/Avatar";
+import { Icon } from "../ui/Icon";
+import { Select } from "../ui/Select";
 
 interface CharacterPopoverProps {
   selection: ActorSelection;
@@ -35,25 +38,27 @@ export function CharacterPopover(props: CharacterPopoverProps) {
       tabIndex={-1}
       aria-label={`${participant.name} 정보`}
       onKeyDown={(event) => event.key === "Escape" && onClose()}
-      className={`animate-rise fixed inset-x-3 bottom-3 z-40 flex flex-col gap-3 rounded-2xl border border-slate-700 bg-slate-950/95 p-4 text-slate-100 shadow-2xl outline-none lg:absolute lg:inset-x-auto lg:top-3 lg:bottom-auto lg:w-72 ${side === "left" ? "lg:left-3" : "lg:right-3"}`}
+      className={`material animate-rise fixed inset-x-3 bottom-3 z-40 flex flex-col gap-4 rounded-[1.75rem] p-5 text-label outline-none lg:absolute lg:inset-x-auto lg:top-14 lg:bottom-auto lg:w-80 ${side === "left" ? "lg:left-3" : "lg:right-3"}`}
     >
-      <div className="flex items-start justify-between gap-2">
-        <div>
-          <h3 className="text-sm font-semibold text-white">{participant.name}</h3>
-          <p className="hint">
+      <div className="flex items-center gap-3">
+        <Avatar name={participant.name} />
+        <div className="min-w-0 flex-1">
+          <h3 className="title">{participant.name}</h3>
+          <p className="text-[0.8125rem] text-muted">
             {ROLE_LABELS[participant.role]} · {ACTION_LABELS[actionState]}
           </p>
         </div>
         <button type="button" onClick={onClose} aria-label="닫기" className="btn btn-icon">
-          ✕
+          <Icon name="close" />
         </button>
       </div>
-      <p className="text-xs leading-relaxed text-slate-200">
+      <p className="text-sm leading-relaxed text-muted">
         {[perspective.domain, perspective.lens, perspective.stance].filter(Boolean).join(" · ")}
       </p>
       {innerThought ? (
-        <p className="rounded-xl bg-slate-900 p-2.5 text-xs leading-relaxed text-slate-200">
-          <span className="font-medium text-amber-300">속마음</span> {innerThought}
+        <p className="rounded-2xl bg-fill p-3.5 text-[0.9375rem] leading-relaxed">
+          <span className="mb-0.5 block text-[0.8125rem] font-medium text-accent">속마음</span>
+          {innerThought}
         </p>
       ) : null}
       <button
@@ -66,23 +71,18 @@ export function CharacterPopover(props: CharacterPopoverProps) {
       </button>
       {opponents.length > 0 ? (
         <div className="flex gap-2">
-          <select
-            aria-label="반론할 상대"
+          <Select
+            label="반론할 상대"
+            options={opponents.map(({ id, name }) => ({ id, label: `${shortName(name)}에게` }))}
             value={opponentId}
-            onChange={(event) => setOpponentId(event.target.value)}
-            className="field flex-1"
-          >
-            {opponents.map((opponent) => (
-              <option key={opponent.id} value={opponent.id}>
-                {shortName(opponent.name)}에게
-              </option>
-            ))}
-          </select>
+            onChange={setOpponentId}
+            className="flex-1"
+          />
           <button
             type="button"
             disabled={disabled}
             onClick={() => send({ kind: "rebut", actorId: participant.id, opponentId })}
-            className="btn btn-accent"
+            className="btn btn-tint"
           >
             반론시키기
           </button>

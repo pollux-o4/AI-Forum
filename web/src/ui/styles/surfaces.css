@@ -1,0 +1,95 @@
+/* 내용을 담는 면과 떠 있는 층. 면은 테두리 대신 밝기로 구분한다. */
+@layer components {
+  .card {
+    @apply rounded-3xl bg-raised p-4 sm:p-5;
+  }
+  .title {
+    @apply text-[1.0625rem] leading-snug font-semibold tracking-[-0.01em] text-label;
+  }
+  .hint {
+    @apply text-[0.8125rem] leading-relaxed text-faint;
+  }
+  .row-divided > * + * {
+    border-top: 1px solid var(--color-line);
+  }
+
+  .material {
+    background: rgb(38 38 43 / 0.78);
+    -webkit-backdrop-filter: blur(24px) saturate(180%);
+    backdrop-filter: blur(24px) saturate(180%);
+    box-shadow:
+      0 16px 48px rgb(0 0 0 / 0.5),
+      inset 0 0 0 1px var(--color-line),
+      inset 0 1px 0 rgb(255 255 255 / 0.08);
+  }
+
+  /* 경계선 대신 내용이 머리글 아래로 서서히 사라진다. */
+  .top-bar {
+    background: linear-gradient(var(--color-canvas) 62%, transparent);
+  }
+
+  .ambient {
+    @apply pointer-events-none absolute inset-x-0 top-0 -z-10 h-[46rem] opacity-20;
+    background: radial-gradient(60% 60% at 40% 22%, var(--glow), transparent);
+    transition: --glow 900ms ease-out;
+  }
+
+  .avatar {
+    @apply grid h-9 w-9 shrink-0 place-items-center rounded-full text-sm font-semibold;
+    background: hsl(var(--hue) 34% 26%);
+    color: hsl(var(--hue) 80% 86%);
+  }
+
+  .menu {
+    @apply fixed inset-auto m-0 rounded-3xl p-1.5 text-label;
+  }
+  .menu-item {
+    @apply flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-2xl px-3.5 py-2 text-[0.9375rem] leading-snug;
+  }
+  .menu-item[data-active] {
+    @apply bg-fill-strong;
+  }
+}
+
+@property --glow {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: transparent;
+}
+
+dialog {
+  margin: auto;
+  max-height: 88dvh;
+  width: min(46rem, calc(100vw - 2rem));
+  border-radius: 2rem;
+}
+
+dialog::backdrop {
+  background: rgb(0 0 0 / 0.6);
+}
+
+/* 휴대폰에서는 엄지가 닿는 아래쪽에서 올라온다. */
+@media (width < 40rem) {
+  dialog {
+    width: 100%;
+    max-width: none;
+    margin-bottom: 0;
+    border-end-start-radius: 0;
+    border-end-end-radius: 0;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .material {
+    background: var(--color-overlay);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+@media (prefers-contrast: more) {
+  .card,
+  .material {
+    outline: 1px solid var(--color-muted);
+  }
+}

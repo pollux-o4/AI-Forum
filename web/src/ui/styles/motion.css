@@ -1,0 +1,115 @@
+/* 나타남과 사라짐. 열고 닫는 층은 전환(transition)이라 도중에 뒤집혀도 이어진다. */
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+@keyframes float-off {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 6px);
+  }
+  20%,
+  70% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translate(-50%, -14px);
+  }
+}
+
+@keyframes pop {
+  40% {
+    transform: scale(1.3);
+  }
+}
+
+@keyframes breathe {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.animate-rise {
+  animation: rise 420ms var(--ease-soft);
+}
+
+.animate-float-off {
+  animation: float-off 1.2s ease-out both;
+}
+
+.animate-pop {
+  animation: pop 320ms var(--ease-soft);
+}
+
+.animate-breathe {
+  animation: breathe 1.4s ease-in-out infinite;
+}
+
+.menu,
+dialog,
+dialog::backdrop {
+  opacity: 0;
+  transition:
+    opacity 200ms ease-out,
+    transform 320ms var(--ease-soft),
+    display 320ms allow-discrete,
+    overlay 320ms allow-discrete;
+}
+
+.menu {
+  transform: scale(0.94);
+}
+
+dialog {
+  transform: translateY(28px) scale(0.98);
+}
+
+.menu:popover-open,
+dialog[open],
+dialog[open]::backdrop {
+  opacity: 1;
+  transform: none;
+}
+
+@starting-style {
+  .menu:popover-open,
+  dialog[open],
+  dialog[open]::backdrop {
+    opacity: 0;
+  }
+  .menu:popover-open {
+    transform: scale(0.94);
+  }
+  dialog[open] {
+    transform: translateY(28px) scale(0.98);
+  }
+}
+
+/* 움직임을 줄이면 자리 이동은 없애고 짧은 겹침만 남긴다. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after,
+  .menu,
+  dialog,
+  dialog::backdrop {
+    transition-property: opacity, display, overlay, color, background-color;
+  }
+  .animate-rise,
+  .animate-float-off,
+  .animate-pop,
+  .animate-breathe {
+    animation: none;
+  }
+  .animate-float-off {
+    opacity: 0;
+  }
+  .menu,
+  dialog {
+    transform: none;
+  }
+}

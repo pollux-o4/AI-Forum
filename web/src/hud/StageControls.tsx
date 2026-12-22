@@ -1,5 +1,7 @@
 import type { ControlMode, SessionStatus, StageEvent } from "../protocol/forum";
-import { SPEECH_ACT_LABELS } from "../protocol/labels";
+import { Icon } from "../ui/Icon";
+import { useHeldHeight } from "../ui/useHeldHeight";
+import { SpeakerLine } from "./SpeakerLine";
 
 interface StageControlsProps {
   event: StageEvent | null;
@@ -17,80 +19,125 @@ interface StageControlsProps {
   onExitReplay: () => void;
 }
 
-const WAITING: Record<SessionStatus, string> = {
-  draft: "준비가 끝났습니다. 포럼을 시작해 보세요.",
-  running: "곧 첫 발언이 시작됩니다.",
-  paused: "잠시 멈췄습니다.",
-  completed: "포럼이 끝났습니다. 회의록에서 결과를 볼 수 있습니다.",
+const WAITING: Record<SessionStatus, { title: string; body: string }> = {
+  draft: { title: "무대가 준비됐어요", body: "시작하면 연사들이 차례로 이야기를 나눕니다." },
+  running: { title: "곧 시작합니다", body: "첫 발언을 준비하고 있어요." },
+  paused: { title: "잠시 멈췄어요", body: "재개를 누르면 이어집니다." },
+  completed: { title: "포럼이 끝났어요", body: "회의록에서 결과를 볼 수 있습니다." },
 };
 
-/** 자막과 진행 버튼. 가장 자주 쓰는 동작을 무대 바로 아래 한 줄에 모은다. */
-export function StageControls(props: StageControlsProps) {
-  const { event, speakerName, replaying, status, mode, busy } = props;
+function MainAction(props: StageControlsProps) {
+  const { status, busy } = props;
+  const ended = status === "completed";
+  if (props.replaying) {
+    return (
+      <button type="button" onClick={props.onExitReplay} className="btn btn-primary flex-1">
+        실시간으로 돌아가기
+      </button>
+    );
+  }
+  if (status === "draft") {
+    return (
+      <button
+        type="button"
+        disabled={busy}
+        onClick={props.onStart}
+        className="btn btn-primary flex-1"
+      >
+        <Icon name="play" filled size={16} />
+        포럼 시작
+      </button>
+    );
+  }
+  return (
+    <button
+      type="button"
+      disabled={busy || ended || status === "paused"}
+      onClick={props.onNextTurn}
+      className="btn btn-primary flex-1"
+    >
+      {ended ? (
+        "포럼 종료됨"
+      ) : props.speaking ? (
+        <span className="animate-breathe">발언 준비 중…</span>
+      ) : (
+        <>
+          <Icon name="next" filled size={16} />
+          다음 발언
+        </>
+      )}
+    </button>
+  );
+}
+
+/** 진행 독. 어디까지 내려 읽고 있어도 같은 자리에서 토론을 이어 갈 수 있다. */
+function TransportDock(props: StageControlsProps) {
+  const { status, mode, busy } = props;
   const isAuto = mode === "auto_mode";
   const ended = status === "completed";
-
+  const paused = status === "paused";
   return (
-    <section aria-label="발언과 진행" className="panel flex flex-col gap-3">
-      {/* biome-ignore lint/a11y/noNoninteractiveTabindex: 긴 발언을 키보드로도 내려 읽을 수 있어야 한다. */}
-      <div className="h-24 overflow-y-auto" aria-live="polite" tabIndex={0}>
+    <div className="material fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-30 mx-auto flex max-w-xl items-center gap-2 rounded-full p-2 lg:static lg:mx-0 lg:w-full lg:max-w-none lg:shrink-0">
+      <MainAction {...props} />
+      {props.replaying || status === "draft" || ended ? null : (
+        // 긴 발언을 기다리는 동안에도 언제든 멈출 수 있어야 한다.
+        <button
+          type="button"
+          onClick={props.onPauseToggle}
+          aria-label={paused ? "재개" : "일시정지"}
+          title={paused ? "재개" : "일시정지"}
+          className={`btn btn-icon ${paused ? "btn-primary" : ""}`}
+        >
+          <Icon name={paused ? "play" : "pause"} filled={paused} />
+        </button>
+      )}
+      <span className="flex items-center gap-2 pr-2 pl-1 text-[0.8125rem] font-medium text-label">
+        <span id="auto-mode-label">자동 진행</span>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={isAuto}
+          aria-labelledby="auto-mode-label"
+          disabled={busy || ended}
+          onClick={() => props.onModeChange(isAuto ? "manual_intervention" : "auto_mode")}
+          className="switch"
+        />
+      </span>
+    </div>
+  );
+}
+
+/** 지금 들리는 말과 진행 독. */
+export function StageControls(props: StageControlsProps) {
+  const { event, speakerName, replaying, status } = props;
+  const speech = useHeldHeight<HTMLDivElement>(event?.id ?? status);
+  return (
+    <section aria-label="발언과 진행" className="flex min-h-0 flex-col gap-3 lg:flex-1">
+      <div
+        ref={speech}
+        className="scroll-area min-h-[max(6rem,var(--held,0px))] shrink-0 rounded-2xl px-1 lg:min-h-20 lg:shrink lg:flex-1"
+        aria-live="polite"
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: 넓은 화면에서 긴 발언을 키보드로도 내려 읽을 수 있어야 한다.
+        tabIndex={0}
+      >
         {event ? (
-          <>
-            <p className="flex flex-wrap items-center gap-1.5 text-sm font-semibold text-white">
-              {speakerName}
-              <span className="chip">{SPEECH_ACT_LABELS[event.speech_act]}</span>
-            </p>
-            <p className="mt-1 text-sm leading-relaxed text-slate-200">{event.body}</p>
-          </>
+          <div key={event.id} className="animate-rise">
+            <div className="flex items-center justify-between gap-2">
+              <SpeakerLine name={speakerName} act={event.speech_act} />
+              {replaying ? (
+                <span className="text-sm font-medium text-accent">다시 보는 중</span>
+              ) : null}
+            </div>
+            <p className="mt-2.5 text-[1.0625rem] leading-[1.7] text-label">{event.body}</p>
+          </div>
         ) : (
-          <p className="text-sm text-slate-300">{WAITING[status]}</p>
+          <div key={status} className="animate-rise">
+            <p className="text-xl font-semibold tracking-[-0.015em]">{WAITING[status].title}</p>
+            <p className="mt-1 text-[0.9375rem] text-muted">{WAITING[status].body}</p>
+          </div>
         )}
       </div>
-      <div className="flex flex-wrap items-center gap-2">
-        {replaying ? (
-          <button type="button" onClick={props.onExitReplay} className="btn btn-primary flex-1">
-            실시간으로 돌아가기
-          </button>
-        ) : status === "draft" ? (
-          <button
-            type="button"
-            disabled={busy}
-            onClick={props.onStart}
-            className="btn btn-primary flex-1"
-          >
-            포럼 시작
-          </button>
-        ) : (
-          <>
-            <button
-              type="button"
-              disabled={busy || ended || status === "paused"}
-              onClick={props.onNextTurn}
-              className="btn btn-primary flex-1"
-            >
-              {ended ? "포럼 종료됨" : props.speaking ? "발언 준비 중…" : "다음 발언"}
-            </button>
-            {ended ? null : (
-              // 긴 발언을 기다리는 동안에도 언제든 멈출 수 있어야 한다.
-              <button type="button" onClick={props.onPauseToggle} className="btn w-20">
-                {status === "paused" ? "재개" : "일시정지"}
-              </button>
-            )}
-          </>
-        )}
-        <span className="flex min-h-9 items-center gap-2 pl-1 text-xs text-slate-300">
-          <span id="auto-mode-label">자동 진행</span>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={isAuto}
-            aria-labelledby="auto-mode-label"
-            disabled={busy || ended}
-            onClick={() => props.onModeChange(isAuto ? "manual_intervention" : "auto_mode")}
-            className="switch"
-          />
-        </span>
-      </div>
+      <TransportDock {...props} />
     </section>
   );
 }

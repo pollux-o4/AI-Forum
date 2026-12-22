@@ -8,7 +8,7 @@ const ADR_FILE = /^(ADR-\d{4})--[a-z0-9-]+--(current|stale|review|proposed|rejec
 const SPEC_FILE = /^([A-Z]+-\d{3})--[a-z0-9-]+(?:--retired)?\.md$/;
 
 const ALLOWED_INTERNAL_DIRS = new Set(["domain", "app", "adapters", "webui"]);
-const ALLOWED_WEB_SRC_DIRS = new Set(["protocol", "sync", "stage", "hud", "qa"]);
+const ALLOWED_WEB_SRC_DIRS = new Set(["protocol", "sync", "stage", "hud", "qa", "ui"]);
 const ALLOWED_SPEC_DIRS = new Set(["behavior", "data", "quality"]);
 
 /** 한 파일이 여러 책임을 떠안기 시작하는 신호. 넘으면 나눈다. Go는 internal/arch_test.go가 지킨다. */

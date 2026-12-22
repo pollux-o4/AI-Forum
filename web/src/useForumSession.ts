@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { ForumConnection } from "./connection";
 import type { ForumPreset, ForumSession, SessionSnapshot } from "./protocol/forum";
-import { createSessionActions, type ForumClient } from "./sessionActions";
+import { createSessionActions } from "./sessionActions";
 import { formatKoreanError } from "./sessionErrors";
-import { parseSessionIdFromPath, updateUrlSession } from "./sessionUrl";
-import { createForumClient } from "./sync/forumClient";
 import { SessionSyncClient, type SyncConnectionState } from "./sync/wsClient";
 
 const NOTICE_MS = 6000;
 
-export function useForumSession() {
-  const client = useMemo<ForumClient>(() => createForumClient(), []);
+/** connect는 앱이 사는 동안 바뀌지 않는 함수여야 한다. */
+export function useForumSession(connect: () => ForumConnection) {
+  const { client, openSocket, address } = useMemo(connect, [connect]);
   const [presets, setPresets] = useState<ForumPreset[]>([]);
   const [sessions, setSessions] = useState<ForumSession[]>([]);
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
@@ -39,10 +39,13 @@ export function useForumSession() {
     });
   }, []);
 
-  const open = useCallback((id: string) => {
-    setActiveSessionId(id);
-    updateUrlSession(id, "push");
-  }, []);
+  const open = useCallback(
+    (id: string) => {
+      setActiveSessionId(id);
+      address.write(id, "push");
+    },
+    [address],
+  );
 
   useEffect(() => {
     if (!notice) return;
@@ -57,27 +60,27 @@ export function useForumSession() {
         if (cancelled) return;
         setPresets(loadedPresets);
         setSessions(loadedSessions);
-        const requested = parseSessionIdFromPath(window.location.pathname);
+        const requested = address.read();
         const first = loadedSessions.find((item) => item.id === requested) ?? loadedSessions[0];
         if (!first) return;
         setActiveSessionId(first.id);
-        updateUrlSession(first.id, "replace");
+        address.write(first.id, "replace");
       })
       .catch((err) => !cancelled && reportError(err))
       .finally(() => !cancelled && setLoading(false));
     return () => {
       cancelled = true;
     };
-  }, [client, reportError]);
+  }, [address, client, reportError]);
 
   useEffect(() => {
     const onPopState = () => {
-      const requested = parseSessionIdFromPath(window.location.pathname);
+      const requested = address.read();
       setActiveSessionId(requested ?? latest.current.sessions[0]?.id ?? null);
     };
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
-  }, []);
+  }, [address]);
 
   // 첫 상태는 WebSocket 스냅샷 하나로 받고, 그 전에 끊긴 경우에만 REST로 한 번 가져온다.
   useEffect(() => {
@@ -90,6 +93,7 @@ export function useForumSession() {
     let needsFallback = true;
     const live = new SessionSyncClient({
       sessionId: activeSessionId,
+      webSocketFactory: openSocket,
       onSnapshot: accept,
       onStateChange: (state) => {
         setSyncState(state);
@@ -112,7 +116,7 @@ export function useForumSession() {
       sync.current = null;
       live.dispose();
     };
-  }, [activeSessionId, accept, client, reportError]);
+  }, [activeSessionId, accept, client, openSocket, reportError]);
 
   const actions = useMemo(
     () =>

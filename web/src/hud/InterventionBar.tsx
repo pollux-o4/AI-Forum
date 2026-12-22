@@ -1,11 +1,13 @@
-import { useEffect, useState } from "react";
+import { type CSSProperties, useEffect, useState } from "react";
 import {
   type ForumStage,
   type InterventionKind,
   VENUE_CATALOG,
   type VenueTheme,
 } from "../protocol/forum";
-import { useDraft } from "../useDraft";
+import { Composer } from "../ui/Composer";
+import { Icon } from "../ui/Icon";
+import { Segmented } from "../ui/Segmented";
 
 interface InterventionBarProps {
   venue: VenueTheme;
@@ -17,31 +19,49 @@ interface InterventionBarProps {
   onInsertPhase: (stage: ForumStage, title: string) => void;
 }
 
-interface PromptProps {
-  label: string;
-  placeholder: string;
-  disabled: boolean;
-  onSubmit: (content: string) => void;
-}
+const WAYS = [
+  { id: "user_speech", label: "직접 발언", placeholder: "무대에서 하고 싶은 말" },
+  { id: "inject_issue", label: "쟁점 던지기", placeholder: "연사들이 다툴 쟁점" },
+] as const;
 
-function Prompt({ label, placeholder, disabled, onSubmit }: PromptProps) {
-  const draft = useDraft(onSubmit);
+const VENUES = VENUE_CATALOG.map(({ id, shortName, accent }) => ({
+  id,
+  label: (
+    <>
+      <span className="h-2 w-2 rounded-full" style={{ backgroundColor: accent }} />
+      {shortName}
+    </>
+  ),
+}));
+
+/** 적던 말은 방식을 바꿔도 남는다. */
+function StepIn({ disabled, onIntervene }: Pick<InterventionBarProps, "disabled" | "onIntervene">) {
+  const [way, setWay] = useState<(typeof WAYS)[number]["id"]>("user_speech");
+  const placeholder = WAYS.find((item) => item.id === way)?.placeholder ?? "";
   return (
-    <form onSubmit={draft.submit} className="flex gap-2">
-      <input
-        value={draft.value}
-        onChange={(event) => draft.setValue(event.target.value)}
-        placeholder={placeholder}
-        aria-label={placeholder}
+    <section className="card flex flex-col gap-3">
+      <h2 className="title">토론에 끼어들기</h2>
+      <Segmented
+        label="끼어드는 방식"
+        options={WAYS}
+        value={way}
+        onChange={setWay}
         disabled={disabled}
-        className="field flex-1"
       />
-      <button type="submit" disabled={disabled || !draft.trimmed} className="btn btn-accent w-24">
-        {label}
-      </button>
-    </form>
+      <Composer
+        label={placeholder}
+        placeholder={placeholder}
+        submitLabel="보내기"
+        disabled={disabled}
+        onSubmit={(content) => onIntervene(way, content)}
+      />
+    </section>
   );
 }
+
+const MIN = -50;
+const MAX = 50;
+const percent = (level: number) => ((level - MIN) / (MAX - MIN)) * 100;
 
 /** 끄는 동안에는 화면 값만 바꾸고, 손을 뗐을 때 한 번만 확정한다. */
 function ToneSlider({
@@ -56,91 +76,99 @@ function ToneSlider({
   const [draft, setDraft] = useState(level);
   useEffect(() => setDraft(level), [level]);
   const commit = () => onCommit(draft);
+  const reading =
+    draft === 0 ? "보통" : `${draft > 0 ? "도발적으로" : "차분하게"} ${Math.abs(draft)}`;
+  const fill = {
+    "--from": `${Math.min(50, percent(draft))}%`,
+    "--to": `${Math.max(50, percent(draft))}%`,
+  } as CSSProperties;
   return (
-    <label className="flex min-h-9 items-center gap-2 text-xs text-slate-300">
-      <span className="shrink-0 font-medium">논조</span>
-      <span className="shrink-0 text-slate-400">차분하게</span>
+    <section className="card">
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 className="title">논조</h2>
+        <span className="text-sm font-medium text-accent tabular-nums">{reading}</span>
+      </div>
       <input
         type="range"
-        min={-50}
-        max={50}
+        min={MIN}
+        max={MAX}
         step={5}
         value={draft}
         disabled={disabled}
         aria-label="논조"
-        aria-valuetext={
-          draft === 0 ? "보통" : `${draft > 0 ? "도발적으로" : "차분하게"} ${Math.abs(draft)}`
-        }
+        aria-valuetext={reading}
         onChange={(event) => setDraft(Number(event.target.value))}
         onPointerUp={commit}
         onKeyUp={commit}
         onBlur={commit}
-        className="h-6 min-w-0 flex-1 cursor-pointer accent-amber-400"
+        style={fill}
+        className="slider mt-3"
       />
-      <span className="shrink-0 text-slate-400">도발적으로</span>
-    </label>
+      <div aria-hidden="true" className="hint mt-1 flex justify-between">
+        <span>차분하게</span>
+        <span>도발적으로</span>
+      </div>
+    </section>
   );
 }
 
 export function InterventionBar(props: InterventionBarProps) {
   const { disabled, onIntervene, onInsertPhase } = props;
+  const additions = [
+    {
+      icon: "guest",
+      label: "패널 초대",
+      detail: "새로운 관점을 가진 연사를 부릅니다",
+      run: () => onIntervene("summon_guest"),
+    },
+    {
+      icon: "present",
+      label: "발표 추가",
+      detail: "근거를 보충하는 순서를 넣습니다",
+      run: () => onInsertPhase("presentation", "보충 발표"),
+    },
+    {
+      icon: "panel",
+      label: "패널 토의 추가",
+      detail: "한 번 더 맞붙는 순서를 넣습니다",
+      run: () => onInsertPhase("panel", "2차 패널"),
+    },
+  ] as const;
   return (
-    <section aria-label="사회자 도구" className="panel flex flex-col gap-3">
-      <h2 className="panel-title">사회자 도구</h2>
-      <Prompt
-        label="쟁점 던지기"
-        placeholder="토론할 쟁점을 적어 주세요"
-        disabled={disabled}
-        onSubmit={(content) => onIntervene("inject_issue", content)}
-      />
-      <Prompt
-        label="직접 발언"
-        placeholder="내가 할 말을 적어 주세요"
-        disabled={disabled}
-        onSubmit={(content) => onIntervene("user_speech", content)}
-      />
+    <div className="flex flex-col gap-3">
+      <StepIn disabled={disabled} onIntervene={onIntervene} />
       <ToneSlider level={props.toneLevel} disabled={disabled} onCommit={props.onToneCommit} />
-      <div className="flex flex-wrap gap-2">
-        <button
-          type="button"
-          disabled={disabled}
-          onClick={() => onIntervene("summon_guest")}
-          className="btn flex-1"
-        >
-          패널 초대
-        </button>
-        <button
-          type="button"
-          disabled={disabled}
-          onClick={() => onInsertPhase("presentation", "보충 발표")}
-          className="btn flex-1"
-        >
-          발표 추가
-        </button>
-        <button
-          type="button"
-          disabled={disabled}
-          onClick={() => onInsertPhase("panel", "2차 패널")}
-          className="btn flex-1"
-        >
-          패널 토의 추가
-        </button>
-      </div>
-      <fieldset className="flex flex-wrap gap-2 border-t border-slate-800 pt-3">
-        <legend className="sr-only">무대 장소</legend>
-        {VENUE_CATALOG.map((venue) => (
-          <button
-            key={venue.id}
-            type="button"
-            aria-pressed={props.venue === venue.id}
-            onClick={() => props.onVenueChange(venue.id)}
-            className="btn flex-1"
-          >
-            <span className="h-2 w-2 rounded-full" style={{ backgroundColor: venue.accent }} />
-            {venue.shortName}
-          </button>
+      <section aria-label="순서 더하기" className="card row-divided py-1! sm:py-2!">
+        {additions.map((item) => (
+          <div key={item.label} className="flex items-center gap-3.5 py-3">
+            <span className="text-accent">
+              <Icon name={item.icon} size={22} />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[0.9375rem] font-medium">{item.label}</span>
+              <span className="hint block">{item.detail}</span>
+            </span>
+            <button
+              type="button"
+              disabled={disabled}
+              aria-label={item.label}
+              onClick={item.run}
+              className="btn btn-icon"
+            >
+              <Icon name="plus" />
+            </button>
+          </div>
         ))}
-      </fieldset>
-    </section>
+      </section>
+      <section className="card flex flex-col gap-3">
+        <h2 className="title">무대</h2>
+        <Segmented
+          label="무대 장소"
+          options={VENUES}
+          value={props.venue}
+          onChange={props.onVenueChange}
+        />
+      </section>
+    </div>
   );
 }

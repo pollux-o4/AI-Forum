@@ -1,0 +1,53 @@
+/* 스크롤되는 영역의 단일 원본(PERF-002). 다른 곳에서 overflow를 직접 켜지 않는다. */
+:root {
+  --bar-height: 4.5rem;
+  /* 떠 있는 진행 독이 마지막 내용을 가리지 않을 만큼. */
+  --page-end: 7rem;
+  /* 머리글과 아래 여백을 뺀, 한 번에 보이는 높이. */
+  --view-height: calc(100dvh - var(--bar-height) - var(--page-end));
+}
+
+@media (width >= 64rem) {
+  :root {
+    --page-end: 1.5rem;
+  }
+}
+
+/* 스크롤바가 없을 때도 자리를 비워 두어, 내용이 길어지고 짧아져도 너비가 같다. */
+html {
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+
+/* 창이 열린 동안 뒤 화면은 멈춘다. 자리는 위 규칙이 지키므로 밀리지 않는다. */
+html:has(dialog[open]) {
+  overflow-y: hidden;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(255 255 255 / 0.18) transparent;
+}
+
+@layer components {
+  /* 보이는 동안 내용이 바뀌는 영역. */
+  .scroll-area {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+  }
+  dialog.scroll-area {
+    scrollbar-gutter: stable both-edges;
+  }
+
+  /* 열릴 때 높이가 정해져 바뀌지 않는 목록. 빈 자리를 남길 까닭이 없다. */
+  .scroll-list {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  /* 내용이 바뀌는 페이지의 마지막 칸. 짧은 내용으로 바뀌어도 페이지가 줄어 스크롤이 튀지 않는다. */
+  .holds-scroll {
+    min-height: var(--view-height);
+  }
+}

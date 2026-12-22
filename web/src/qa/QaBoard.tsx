@@ -20,12 +20,14 @@ export function QaBoard({ items, issues, busy, onSubmitQuestion, ...card }: QaBo
   useReorderMotion(list, ranked.map((item) => item.id).join());
 
   return (
-    <section aria-label="청중 질문" className="flex flex-col gap-2">
+    <section aria-label="청중 질문" className="flex flex-col gap-3">
       <QuestionForm issues={issues} busy={busy} onSubmit={onSubmitQuestion} />
       {ranked.length === 0 ? (
-        <p className="panel hint text-center">아직 질문이 없습니다. 첫 질문을 남겨 보세요.</p>
+        <p className="card py-10 text-center text-[0.9375rem] text-muted">
+          아직 질문이 없습니다. 첫 질문을 남겨 보세요.
+        </p>
       ) : null}
-      <ul ref={list} className="relative flex flex-col gap-2">
+      <ul ref={list} className="relative flex flex-col gap-3">
         {ranked.map((item) => (
           <QaCard
             key={item.id}

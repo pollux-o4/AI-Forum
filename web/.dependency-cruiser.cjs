@@ -24,7 +24,7 @@ module.exports = {
       comment: "Protocol core must not depend on adapters or UI/rendering libraries (ADR-0008).",
       from: { path: "^src/protocol/" },
       to: {
-        path: ["^src/(stage|sync|hud|qa)/", "^node_modules/(react|react-dom)/"],
+        path: ["^src/(stage|sync|hud|qa|ui)/", "^node_modules/(react|react-dom)/"],
       },
     },
     {
@@ -34,7 +34,7 @@ module.exports = {
         "Canvas2D stage adapter must stay isolated from React, UI, and sync (ADR-0008, ADR-0010).",
       from: { path: "^src/stage/" },
       to: {
-        path: ["^node_modules/(react|react-dom)/", "^src/(hud|qa|sync)/"],
+        path: ["^node_modules/(react|react-dom)/", "^src/(hud|qa|sync|ui)/"],
       },
     },
     {
@@ -43,7 +43,7 @@ module.exports = {
       comment: "Sync adapter must not depend on React, stage, or UI layers (ADR-0008, ADR-0010).",
       from: { path: "^src/sync/" },
       to: {
-        path: ["^node_modules/(react|react-dom)/", "^src/(stage|hud|qa)/"],
+        path: ["^node_modules/(react|react-dom)/", "^src/(stage|hud|qa|ui)/"],
       },
     },
     {
@@ -59,6 +59,13 @@ module.exports = {
       comment: "Q&A adapter must wire through App composition root, not import sibling adapters.",
       from: { path: "^src/qa/" },
       to: { path: ["^src/(stage|hud|sync)/"] },
+    },
+    {
+      name: "ui-is-shared-leaf",
+      severity: "error",
+      comment: "Shared UI parts know nothing about the forum: no protocol or adapter imports.",
+      from: { path: "^src/ui/" },
+      to: { path: ["^src/(protocol|stage|hud|qa|sync)/"] },
     },
   ],
   options: {

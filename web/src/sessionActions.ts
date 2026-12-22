@@ -1,4 +1,5 @@
 import type { Dispatch, MutableRefObject, SetStateAction } from "react";
+import type { ForumClient } from "./connection";
 import type {
   ContributionKind,
   ControlMode,
@@ -13,7 +14,6 @@ import type {
 } from "./protocol/forum";
 import { toIntervention } from "./sessionErrors";
 import { saveMarkdown } from "./sessionUrl";
-import type { createForumClient } from "./sync/forumClient";
 import type { SessionSyncClient } from "./sync/wsClient";
 
 interface NewForum {
@@ -22,8 +22,6 @@ interface NewForum {
   venueTheme: VenueTheme;
   participants: Participant[];
 }
-
-export type ForumClient = ReturnType<typeof createForumClient>;
 
 interface SessionActionDeps {
   client: ForumClient;

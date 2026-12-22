@@ -1,5 +1,6 @@
 import type { StageEvent } from "../protocol/forum";
-import { SPEECH_ACT_LABELS } from "../protocol/labels";
+import { Icon } from "../ui/Icon";
+import { SpeakerLine } from "./SpeakerLine";
 
 interface TranscriptListProps {
   events: readonly StageEvent[];
@@ -14,47 +15,54 @@ interface TranscriptListProps {
 export function TranscriptList(props: TranscriptListProps) {
   const { events, bookmarkedIds, replayEventId } = props;
   if (events.length === 0) {
-    return <p className="panel hint text-center">발언이 시작되면 여기에 차례로 기록됩니다.</p>;
+    return (
+      <p className="card py-10 text-center text-[0.9375rem] text-muted">
+        발언이 시작되면 여기에 차례로 기록됩니다.
+      </p>
+    );
   }
   return (
-    <ol className="flex max-h-[640px] flex-col gap-2 overflow-y-auto">
-      {events.map((event) => {
-        const bookmarked = bookmarkedIds.has(event.id);
-        const replaying = replayEventId === event.id;
-        return (
-          <li
-            key={event.id}
-            className={`panel flex items-start gap-2 ${replaying ? "border-amber-400" : ""}`}
-          >
-            <button
-              type="button"
-              aria-pressed={replaying}
-              onClick={() => props.onSelectReplay(event.id)}
-              className="min-w-0 flex-1 cursor-pointer text-left"
-            >
-              <span className="flex flex-wrap items-center gap-1.5 text-sm font-semibold text-white">
-                {props.speakerName(event.speaker_id)}
-                <span className="chip">{SPEECH_ACT_LABELS[event.speech_act]}</span>
-              </span>
-              <span className="mt-1 block text-sm leading-relaxed text-slate-200">
-                {event.body}
-              </span>
-              {event.inner_thought ? (
-                <span className="hint mt-1 block">속마음: {event.inner_thought}</span>
-              ) : null}
-            </button>
-            <button
-              type="button"
-              aria-label="북마크"
-              aria-pressed={bookmarked}
-              onClick={() => props.onToggleBookmark(event.id)}
-              className="btn btn-icon"
-            >
-              {bookmarked ? "★" : "☆"}
-            </button>
-          </li>
-        );
-      })}
-    </ol>
+    <>
+      <p className="hint mb-2 px-1">발언을 누르면 무대가 그 순간으로 돌아갑니다.</p>
+      <ol className="flex flex-col gap-2">
+        {events.map((event) => {
+          const bookmarked = bookmarkedIds.has(event.id);
+          return (
+            <li key={event.id} className="relative">
+              <button
+                type="button"
+                aria-pressed={replayEventId === event.id}
+                onClick={() => props.onSelectReplay(event.id)}
+                className="choice w-full rounded-3xl p-4 sm:p-5"
+              >
+                <span className="block pr-10">
+                  <SpeakerLine name={props.speakerName(event.speaker_id)} act={event.speech_act} />
+                </span>
+                <span className="mt-2.5 block text-[0.9375rem] leading-[1.7] text-label">
+                  {event.body}
+                </span>
+                {event.inner_thought ? (
+                  <span className="mt-3 block border-l-2 border-line pl-3 text-sm leading-relaxed text-muted">
+                    <span className="sr-only">속마음: </span>
+                    {event.inner_thought}
+                  </span>
+                ) : null}
+              </button>
+              <button
+                type="button"
+                aria-label="북마크"
+                aria-pressed={bookmarked}
+                onClick={() => props.onToggleBookmark(event.id)}
+                className={`btn btn-plain btn-icon absolute top-3 right-3 ${bookmarked ? "text-accent" : ""}`}
+              >
+                <span key={String(bookmarked)} className={bookmarked ? "animate-pop" : ""}>
+                  <Icon name="star" filled={bookmarked} />
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+    </>
   );
 }
