@@ -1,0 +1,76 @@
+// 테스트마다 빈 포트와 새 DB로 앱을 띄운다. 순서와 병렬 실행에 영향받지 않는다.
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { createInterface } from "node:readline";
+import { test as base, expect, type Page } from "@playwright/test";
+
+const BINARY = path.resolve(import.meta.dirname, "../../bin/aiforum");
+
+async function launch(db: string) {
+  const app = spawn(BINARY, ["--addr", "127.0.0.1:0", "--pace", "1ms", "--db", db], {
+    stdio: ["ignore", "ignore", "pipe"],
+  });
+  const exited = once(app, "exit");
+  const log: string[] = [];
+  const url = await new Promise<string>((resolve, reject) => {
+    app.once("error", reject);
+    app.once("exit", () => reject(new Error(`앱이 뜨지 않았다:\n${log.join("\n")}`)));
+    createInterface({ input: app.stderr }).on("line", (line) => {
+      log.push(line);
+      const address = line.match(/listening on (\S+)$/)?.[1];
+      if (address) resolve(`http://${address}`);
+    });
+  });
+  const stop = async () => {
+    app.kill();
+    await exited;
+  };
+  return { url, log, stop };
+}
+
+/** 사용자가 보는 이름으로만 화면을 가리킨다. */
+export class ForumPage {
+  readonly stage;
+  constructor(readonly page: Page) {
+    this.stage = page.getByRole("region", { name: "발언과 진행" });
+  }
+  button(name: string) {
+    return this.page.getByRole("button", { name, exact: true });
+  }
+  speaker(name: string) {
+    return this.page.getByRole("button", { name: new RegExp(`^${name}, `) });
+  }
+  question(text: string) {
+    return this.page.getByRole("listitem").filter({ hasText: text }).first();
+  }
+  async start() {
+    await this.button("포럼 시작").click();
+    await expect(this.button("다음 발언")).toBeEnabled();
+  }
+}
+
+export const test = base.extend<{ appUrl: string; forum: ForumPage }>({
+  // biome-ignore lint/correctness/noEmptyPattern: Playwright는 첫 인자로 구조 분해만 받는다.
+  appUrl: async ({}, use, testInfo) => {
+    const dir = await mkdtemp(path.join(tmpdir(), "aiforum-e2e-"));
+    const app = await launch(path.join(dir, "forum.db"));
+    await use(app.url);
+    await app.stop();
+    await rm(dir, { recursive: true });
+    if (testInfo.status !== testInfo.expectedStatus) {
+      await testInfo.attach("server.log", { body: app.log.join("\n") });
+    }
+  },
+  forum: async ({ page, appUrl }, use) => {
+    const crashes: string[] = [];
+    page.on("pageerror", (error) => crashes.push(error.message));
+    await page.goto(appUrl);
+    await use(new ForumPage(page));
+    expect(crashes, "화면에서 처리되지 않은 오류").toEqual([]);
+  },
+});
+
+export { expect };

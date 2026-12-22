@@ -5,6 +5,7 @@ import (
 	"errors"
 	"flag"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -76,10 +77,16 @@ func main() {
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 
+	// 포트 0이면 빈 포트를 고르므로, 실제로 열린 주소를 알린다.
+	listener, err := (&net.ListenConfig{}).Listen(ctx, "tcp", *addr)
+	if err != nil {
+		log.Fatal(err)
+	}
+
 	errCh := make(chan error, 1)
 	go func() {
-		log.Printf("AI-Forum listening on %s", *addr)
-		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		log.Printf("AI-Forum listening on %s", listener.Addr())
+		if err := srv.Serve(listener); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			errCh <- err
 		}
 		close(errCh)

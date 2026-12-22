@@ -12,14 +12,19 @@
     "format": "biome check --write .",
     "check:types": "tsc -b --noEmit",
     "check:knip": "knip",
-    "check:deps": "depcruise src --config .dependency-cruiser.cjs"
+    "check:deps": "depcruise src --config .dependency-cruiser.cjs",
+    "test:e2e": "playwright test",
+    "check:size": "size-limit"
   },
   "dependencies": {
     "react": "^19.1.0",
     "react-dom": "^19.1.0"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@biomejs/biome": "^2.0.0",
+    "@playwright/test": "^1.66.1",
+    "@size-limit/file": "^14.3.0",
     "@tailwindcss/vite": "^4.1.10",
     "@types/node": "^24.0.0",
     "@types/react": "^19.1.8",
@@ -28,10 +33,31 @@
     "dependency-cruiser": "^16.10.4",
     "fast-check": "^5.0.1",
     "knip": "^5.61.2",
+    "size-limit": "^14.3.0",
     "tailwindcss": "^4.1.10",
     "typescript": "^5.8.3",
     "vite": "^6.3.5",
     "vite-plugin-pwa": "^2.0.0",
-    "vitest": "^3.2.4"
-  }
+    "vitest": "^4.1.12"
+  },
+  "size-limit": [
+    {
+      "name": "첫 화면 스크립트",
+      "path": "../internal/webui/dist/assets/index-*.js",
+      "gzip": true,
+      "limit": "120 kB"
+    },
+    {
+      "name": "첫 화면 스타일",
+      "path": "../internal/webui/dist/assets/index-*.css",
+      "gzip": true,
+      "limit": "8 kB"
+    },
+    {
+      "name": "웹 전체",
+      "path": "../internal/webui/dist/**/*.{js,css}",
+      "gzip": true,
+      "limit": "135 kB"
+    }
+  ]
 }
