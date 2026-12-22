@@ -5,16 +5,6 @@ export const LOGICAL_H = 270;
 
 export type RGB = readonly [number, number, number];
 
-export interface LightPool {
-  x: number;
-  y: number;
-  rx: number;
-  ry: number;
-  strength?: number;
-  tint?: RGB;
-  tintAlpha?: number;
-}
-
 const BAYER_4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5] as const;
 
 export function bayerThreshold(x: number, y: number): number {
@@ -36,29 +26,6 @@ export function hash2(x: number, y: number, seed = 1337): number {
   n = (n ^ (n >>> 13)) | 0;
   n = Math.imul(n, 1274126177);
   return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
-}
-
-export function sampleRamp(ramp: readonly RGB[], t: number): RGB {
-  const clamped = clamp(t, 0, 1);
-  const idx = clamped * (ramp.length - 1);
-  const i0 = Math.floor(idx);
-  const i1 = Math.min(ramp.length - 1, i0 + 1);
-  const f = idx - i0;
-  const c0 = ramp[i0];
-  const c1 = ramp[i1];
-  return [
-    Math.round(c0[0] + (c1[0] - c0[0]) * f),
-    Math.round(c0[1] + (c1[1] - c0[1]) * f),
-    Math.round(c0[2] + (c1[2] - c0[2]) * f),
-  ];
-}
-
-export function sampleRampDither(ramp: readonly RGB[], t: number, x: number, y: number): RGB {
-  const scaled = clamp(t, 0, 1) * (ramp.length - 1);
-  const i0 = Math.floor(scaled);
-  const i1 = Math.min(ramp.length - 1, i0 + 1);
-  const frac = scaled - i0;
-  return frac > bayerThreshold(x, y) ? ramp[i1] : ramp[i0];
 }
 
 export function makeRamp(hexes: readonly string[]): RGB[] {
@@ -147,58 +114,39 @@ export function createLayer(w = LOGICAL_W, h = LOGICAL_H): CanvasRenderingContex
   return ctx;
 }
 
-/**
- * 매 프레임 바뀌는 획을 캔버스에 직접 찍는 붓.
- * `signature`는 이번 프레임에 그린 내용의 해시로, 같으면 뒤따르는 비싼 처리를 건너뛸 수 있다.
- */
-export class LayerBrush extends PixelBrush {
-  signature = 0;
-  private readonly styles = new Map<number, string>();
-  private readonly imageIds = new WeakMap<object, number>();
-  private nextImageId = 1;
+export function toCanvas(rgba: Uint8ClampedArray, w: number, h: number): HTMLCanvasElement {
+  const ctx = createLayer(w, h);
+  const image = ctx.createImageData(w, h);
+  image.data.set(rgba);
+  ctx.putImageData(image, 0, 0);
+  return ctx.canvas;
+}
 
-  constructor(readonly ctx: CanvasRenderingContext2D = createLayer()) {
+/** 매 프레임 바뀌는 획을 캔버스에 직접 찍는 붓. */
+export class LayerBrush extends PixelBrush {
+  private readonly styles = new Map<number, string>();
+
+  constructor(readonly ctx: CanvasRenderingContext2D) {
     super();
   }
 
-  begin(): void {
-    this.signature = 17;
-    this.ctx.clearRect(0, 0, this.ctx.canvas.width, this.ctx.canvas.height);
-  }
-
   fillRect(x: number, y: number, w: number, h: number, c: RGB, a = 255): void {
-    const key = ((c[0] << 16) | (c[1] << 8) | c[2]) * 256 + Math.round(a);
+    // 투명도는 16단계로 묶어 색 문자열을 다시 만들지 않는다.
+    const alpha = Math.round(a / 17);
+    const key = ((c[0] << 16) | (c[1] << 8) | c[2]) * 16 + alpha;
     let style = this.styles.get(key);
     if (!style) {
-      style = `rgba(${c[0]},${c[1]},${c[2]},${a / 255})`;
+      style = `rgba(${c[0]},${c[1]},${c[2]},${alpha / 15})`;
       this.styles.set(key, style);
     }
-    const ix = x | 0;
-    const iy = y | 0;
     this.ctx.fillStyle = style;
-    this.ctx.fillRect(ix, iy, ((x + w) | 0) - ix, ((y + h) | 0) - iy);
-    this.mix(key);
-    this.mix(ix * 4096 + iy);
-    this.mix(w * 4096 + h);
-  }
-
-  stamp(image: HTMLCanvasElement, x: number, y: number): void {
-    let id = this.imageIds.get(image);
-    if (id === undefined) {
-      id = this.nextImageId++;
-      this.imageIds.set(image, id);
-    }
-    this.ctx.drawImage(image, x | 0, y | 0);
-    this.mix(id);
-    this.mix((x | 0) * 4096 + (y | 0));
-  }
-
-  private mix(value: number): void {
-    this.signature = (Math.imul(this.signature, 31) + (value | 0)) | 0;
+    const ix = Math.floor(x);
+    const iy = Math.floor(y);
+    this.ctx.fillRect(ix, iy, Math.floor(x + w) - ix, Math.floor(y + h) - iy);
   }
 }
 
-/** 디더링 재질을 한 번 굽는 정수 픽셀 프레임버퍼. */
+/** 색을 바로 찍어 한 번 굽는 정수 픽셀 프레임버퍼. */
 export class PixelSurface extends PixelBrush {
   readonly w: number;
   readonly h: number;
@@ -256,20 +204,6 @@ export class PixelSurface extends PixelBrush {
     for (let py = y0; py < y1; py += 1) {
       for (let px = x0; px < x1; px += 1) {
         this.setPx(px, py, c, a);
-      }
-    }
-  }
-
-  fillDitherGradV(x: number, y: number, w: number, h: number, ramp: readonly RGB[]): void {
-    const x0 = Math.max(0, x | 0);
-    const y0 = Math.max(0, y | 0);
-    const x1 = Math.min(this.w, (x + w) | 0);
-    const y1 = Math.min(this.h, (y + h) | 0);
-    const denom = Math.max(1, h - 1);
-    for (let py = y0; py < y1; py += 1) {
-      const t = (py - y) / denom;
-      for (let px = x0; px < x1; px += 1) {
-        this.setPx(px, py, sampleRampDither(ramp, t, px, py), 255);
       }
     }
   }

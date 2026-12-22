@@ -72,8 +72,8 @@ export class StageOverlay {
   setScreen(style: ScreenStyle, title: string, body: string): void {
     setText(this.screenTitle, title);
     setText(this.screenBody, body);
-    if (this.screen.dataset.mode === style.mode) return;
-    this.screen.dataset.mode = style.mode;
+    if (this.screen.dataset.accent === style.accent) return;
+    this.screen.dataset.accent = style.accent;
     const { x, y, w, h } = style;
     this.screen.style.cssText = `left:${(x / LOGICAL_W) * 100}%;top:${(y / LOGICAL_H) * 100}%;width:${(w / LOGICAL_W) * 100}%;height:${(h / LOGICAL_H) * 100}%;--accent:${style.accent}`;
   }

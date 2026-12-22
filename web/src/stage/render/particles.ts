@@ -63,18 +63,25 @@ export class ParticleField {
     this.items = this.items.filter((p) => p.life > 0);
   }
 
-  draw(ctx: CanvasRenderingContext2D, scale: number): void {
+  draw(ctx: CanvasRenderingContext2D): void {
     for (const p of this.items) {
-      ctx.globalAlpha = p.life / p.span;
+      const left = p.life / p.span;
+      ctx.globalAlpha = Math.ceil(left * 4) / 4;
+      ctx.fillStyle = p.style;
       if (p.ring) {
-        ctx.strokeStyle = p.style;
-        ctx.lineWidth = scale;
-        ctx.beginPath();
-        ctx.arc(p.x * scale, p.y * scale, (8 + (1 - p.life / p.span) * 14) * scale, 0, Math.PI * 2);
-        ctx.stroke();
+        const r = 8 + (1 - left) * 14;
+        for (let i = 0; i < 36; i += 1) {
+          const angle = (i / 36) * Math.PI * 2;
+          ctx.fillRect(
+            Math.round(p.x + Math.cos(angle) * r),
+            Math.round(p.y + Math.sin(angle) * r),
+            1,
+            1,
+          );
+        }
       } else {
-        ctx.fillStyle = p.style;
-        ctx.fillRect(Math.round(p.x) * scale, Math.round(p.y) * scale, 2 * scale, 2 * scale);
+        const size = left > 0.4 ? 2 : 1;
+        ctx.fillRect(Math.round(p.x), Math.round(p.y), size, size);
       }
     }
     ctx.globalAlpha = 1;

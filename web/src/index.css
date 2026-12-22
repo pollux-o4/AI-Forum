@@ -137,7 +137,8 @@ dialog::backdrop {
   display: block;
   width: 100%;
   height: 100%;
-  image-rendering: pixelated;
+  /* 정수배로 키운 그림을 줄여 보여 주므로, 부드럽게 줄여야 픽셀 크기가 고르다. */
+  image-rendering: auto;
 }
 
 .stage-overlay {

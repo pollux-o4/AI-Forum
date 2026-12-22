@@ -37,19 +37,21 @@ let compositor: Compositor | null = null;
 function draw(venue: VenueTheme): string {
   const troupe = new Troupe(true);
   troupe.recast(EXTRAS, {});
-  const scene = sceneFor(venue).render(
+  compositor ??= new Compositor(2);
+  compositor.composite(
+    sceneFor(venue),
     {
       actors: troupe.views(STATES),
       heat: HEAT[venue],
       applause: venue === "twilight_studio",
       hearts: false,
       rebuttal: null,
+      spotlight: PODIUM,
       showcase: true,
     },
     PREVIEW_TIME,
+    "full",
   );
-  compositor ??= new Compositor(2);
-  compositor.composite(scene, PODIUM, PREVIEW_TIME, "full");
   return compositor.canvas.toDataURL("image/webp", 0.92);
 }
 

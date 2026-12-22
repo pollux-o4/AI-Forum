@@ -76,6 +76,7 @@ class PixelStage implements StageHandle {
   private readonly troupe = new Troupe(this.still);
   private readonly overlay: StageOverlay;
   private readonly visibility: IntersectionObserver;
+  private readonly size: ResizeObserver;
   private readonly applause = new Countdown();
   private readonly hearts = new Countdown();
   private readonly sparks = new Countdown();
@@ -125,6 +126,10 @@ class PixelStage implements StageHandle {
       else this.pause();
     });
     this.visibility.observe(host);
+    this.size = new ResizeObserver(([entry]) => {
+      if (this.compositor.fit(entry.contentRect.width * devicePixelRatio)) this.dirty = true;
+    });
+    this.size.observe(host);
   }
 
   show(snapshot: SessionSnapshot): void {
@@ -180,6 +185,7 @@ class PixelStage implements StageHandle {
   destroy(): void {
     this.pause();
     this.visibility.disconnect();
+    this.size.disconnect();
     this.overlay.destroy();
     this.compositor.canvas.remove();
   }
@@ -317,19 +323,21 @@ class PixelStage implements StageHandle {
     const t = this.still ? STILL_TIME : this.time;
     const actors = this.actorViews();
     const event = this.shownEvent;
-    const scene = sceneFor(this.venue).render(
+    this.compositor.composite(
+      sceneFor(this.venue),
       {
         actors,
         heat: Math.max(0.04, Math.min(1, this.heat / 100)),
         applause: this.applause.active,
         hearts: this.hearts.active,
         rebuttal: this.rebuttalArc(event),
+        spotlight: this.spotlight,
         showcase: false,
       },
       t,
+      this.monitor.tier,
+      this.particles,
     );
-    this.compositor.composite(scene, this.spotlight, t, this.monitor.tier);
-    if (this.particles.active) this.compositor.drawParticles(this.particles);
 
     for (const { mark, at, state, lift } of actors) {
       const point = { x: at.x, y: at.y - lift };

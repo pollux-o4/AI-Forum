@@ -42,7 +42,6 @@ function drawBubble(body: PixelBrush, x: number, y: number, w: number, paper: RG
 
 export function drawEmote(
   body: PixelBrush,
-  glow: PixelBrush,
   state: CharacterActionState,
   x: number,
   y: number,
@@ -54,7 +53,6 @@ export function drawEmote(
       const hop = Math.floor(t * 5) % 4 === i ? 1 : 0;
       body.fillRect(x + 3 + i * 3, y + 4 - hop, 2, 2, INK);
     }
-    glow.fillRect(x + 1, y + 1, 11, 7, PAPER, 60);
     return;
   }
   const emote = EMOTES[state];
