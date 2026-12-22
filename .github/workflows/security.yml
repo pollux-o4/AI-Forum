@@ -1,0 +1,25 @@
+name: Security
+# 취약점은 코드가 그대로여도 새로 공개되므로 병합 관문과 분리해 정기적으로 본다(ADR-0013).
+on:
+  schedule:
+    - cron: "0 0 * * 1"
+  push:
+    branches: [dev]
+    paths: [go.mod, go.sum, mise.toml, web/package.json, web/pnpm-lock.yaml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  vulnerabilities:
+    name: 의존성 취약점 검사
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: jdx/mise-action@v4
+        with:
+          cache: true
+      - run: pnpm --dir web install --frozen-lockfile
+      - run: mise run check:security
