@@ -1,115 +1,19 @@
-import type {
-  ForumProceedings,
-  ForumSession,
-  QaBoardItem,
-  SessionSnapshot,
-  StageEvent,
-  WsMessage,
-} from "../protocol/forum";
+import type { QaBoardItem, SessionSnapshot, WsMessage } from "../protocol/forum";
+import { applyWsMessage, mergeQaItem, mergeSnapshot } from "./snapshot";
 
 export type SyncConnectionState = "connecting" | "connected" | "reconnecting" | "offline";
 
 const BASE_RECONNECT_DELAY_MS = 500;
 const MAX_RECONNECT_DELAY_MS = 5000;
 
-export function computeReconnectDelayMs(attempt: number): number {
+function computeReconnectDelayMs(attempt: number): number {
   const safeAttempt = Math.max(0, Math.floor(attempt));
   return Math.min(BASE_RECONNECT_DELAY_MS * 2 ** safeAttempt, MAX_RECONNECT_DELAY_MS);
-}
-
-function mergeStageEvents(existing: readonly StageEvent[], incoming: StageEvent): StageEvent[] {
-  const duplicateIndex = existing.findIndex(
-    (item) => item.id === incoming.id || item.seq === incoming.seq,
-  );
-  if (duplicateIndex !== -1) {
-    return [...existing];
-  }
-  return [...existing, incoming].sort((a, b) => a.seq - b.seq);
-}
-
-function upsertQaItem(existing: readonly QaBoardItem[], incoming: QaBoardItem): QaBoardItem[] {
-  if (!incoming || typeof incoming.id !== "string" || incoming.id.trim() === "") {
-    return [...existing];
-  }
-  const index = existing.findIndex((item) => item.id === incoming.id);
-  if (index === -1) {
-    return [...existing, incoming];
-  }
-  const next = [...existing];
-  next[index] = incoming;
-  return next;
-}
-
-export function applyWsMessage(
-  prev: SessionSnapshot | null,
-  msg: WsMessage,
-): SessionSnapshot | null {
-  switch (msg.type) {
-    case "snapshot": {
-      return msg.payload as SessionSnapshot;
-    }
-    case "stage_event": {
-      if (!prev) {
-        return null;
-      }
-      const incoming = msg.payload as StageEvent;
-      return {
-        ...prev,
-        stage_events: mergeStageEvents(prev.stage_events ?? [], incoming),
-      };
-    }
-    case "session_update": {
-      if (!prev) {
-        return null;
-      }
-      const session = msg.payload as ForumSession;
-      return {
-        ...prev,
-        session: {
-          ...prev.session,
-          ...session,
-        },
-        frame: session.frame ?? prev.frame,
-        proceedings: session.proceedings ?? prev.proceedings,
-      };
-    }
-    case "qa_update": {
-      if (!prev) {
-        return null;
-      }
-      const payload = msg.payload;
-      const qaItems = Array.isArray(payload)
-        ? (payload as QaBoardItem[])
-        : upsertQaItem(prev.qa_items ?? [], payload as QaBoardItem);
-      return {
-        ...prev,
-        qa_items: qaItems,
-      };
-    }
-    case "proceedings": {
-      if (!prev) {
-        return null;
-      }
-      const proceedings = msg.payload as ForumProceedings;
-      return {
-        ...prev,
-        session: {
-          ...prev.session,
-          proceedings,
-        },
-        proceedings,
-      };
-    }
-    case "error": {
-      return prev;
-    }
-  }
 }
 
 export interface WebSocketLike {
   onopen: ((event: Event) => void) | null;
   onmessage: ((event: MessageEvent<string>) => void) | null;
-  onerror: ((event: Event) => void) | null;
   onclose: ((event: CloseEvent) => void) | null;
   close(code?: number, reason?: string): void;
 }
@@ -179,6 +83,17 @@ export class SessionSyncClient {
     return this.state;
   }
 
+  applySnapshot(next: SessionSnapshot): void {
+    this.commit(mergeSnapshot(this.snapshot, next));
+  }
+
+  applyQaItem(item: QaBoardItem): void {
+    if (!this.snapshot) return;
+    const items = this.snapshot.qa_items ?? [];
+    const merged = mergeQaItem(items, item);
+    if (merged !== items) this.commit({ ...this.snapshot, qa_items: merged });
+  }
+
   connect(): void {
     if (this.disposed) {
       return;
@@ -205,13 +120,6 @@ export class SessionSyncClient {
       this.handleMessage(event.data);
     };
 
-    socket.onerror = () => {
-      if (this.disposed || this.socket !== socket) {
-        return;
-      }
-      this.onError?.("WebSocket connection error");
-    };
-
     socket.onclose = () => {
       if (this.socket !== socket) {
         return;
@@ -233,7 +141,6 @@ export class SessionSyncClient {
     if (socket) {
       socket.onopen = null;
       socket.onmessage = null;
-      socket.onerror = null;
       socket.onclose = null;
       socket.close(1000, "client disposed");
     }
@@ -245,21 +152,23 @@ export class SessionSyncClient {
     try {
       msg = JSON.parse(raw) as WsMessage;
     } catch {
-      this.onError?.("Failed to parse WebSocket message");
+      this.onError?.("실시간 메시지를 해석하지 못했습니다.");
       return;
     }
 
     if (msg.type === "error") {
       const payload = msg.payload as { error?: string } | undefined;
-      this.onError?.(payload?.error ?? "Server reported WebSocket error");
+      this.onError?.(payload?.error ?? "실시간 동기화 중 오류가 발생했습니다.");
       return;
     }
 
-    const nextSnapshot = applyWsMessage(this.snapshot, msg);
-    if (nextSnapshot && nextSnapshot !== this.snapshot) {
-      this.snapshot = nextSnapshot;
-      this.onSnapshot?.(nextSnapshot);
-    }
+    this.commit(applyWsMessage(this.snapshot, msg));
+  }
+
+  private commit(next: SessionSnapshot | null): void {
+    if (!next || next === this.snapshot) return;
+    this.snapshot = next;
+    this.onSnapshot?.(next);
   }
 
   private scheduleReconnect(): void {

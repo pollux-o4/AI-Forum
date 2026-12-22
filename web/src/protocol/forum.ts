@@ -97,37 +97,32 @@ export type VenueTheme = (typeof VENUE_THEMES)[number];
 interface VenueDescriptor {
   id: VenueTheme;
   name: string;
+  shortName: string;
   subtitle: string;
-  badge: string;
   accent: string;
-  tags: readonly string[];
 }
 
 export const VENUE_CATALOG: readonly VenueDescriptor[] = [
   {
     id: "hd2d_hall",
-    name: "HD-2D 클래식 대강당",
-    subtitle: "프로시니엄 아치, 촛불 벽등, 참나무 마루 위 따뜻한 골든 갓레이의 정통 의정 무대",
-    badge: "Classic",
+    name: "클래식 대강당",
+    shortName: "대강당",
+    subtitle: "촛불과 벨벳 커튼이 있는 정통 토론 무대",
     accent: "#f59e0b",
-    tags: ["벨벳 커튼", "골든 갓레이", "황동 전광판"],
   },
   {
     id: "twilight_studio",
-    name: "2.5D 노을 스튜디오",
-    subtitle: "파노라마 노을 바다와 등대·유람선이 보이는 밝고 생동감 넘치는 라이브 토크 스튜디오",
-    badge: "Studio",
+    name: "노을 스튜디오",
+    shortName: "스튜디오",
+    subtitle: "노을 지는 바다가 보이는 밝은 대담 무대",
     accent: "#22d3ee",
-    tags: ["노을 해안", "아쿠아 LED", "몬스테라"],
   },
   {
     id: "cyber_neon",
-    name: "시네마틱 네온 포럼",
-    subtitle:
-      "비 내리는 메가시티 스카이라인, 젖은 흑요석 반사 바닥, 반박 아크가 교차하는 심야 토론장",
-    badge: "Cyber",
+    name: "네온 포럼",
+    shortName: "네온",
+    subtitle: "비 내리는 도시를 배경으로 한 심야 토론장",
     accent: "#ff2e93",
-    tags: ["네온 빗줄기", "홀로 프리즘", "전기 반박 아크"],
   },
 ] as const;
 
@@ -581,13 +576,17 @@ export interface PerfTelemetry {
   qualityTier: PerfQualityTier;
 }
 
-export interface StageCharacterSelection {
+/** 무대에서 고른 연사. side는 연사를 가리지 않고 정보 창을 놓을 쪽이다. */
+export interface ActorSelection {
   participant: Participant;
-  x: number;
-  y: number;
-  innerThought?: string;
   actionState: CharacterActionState;
+  innerThought?: string;
+  side: "left" | "right";
 }
+
+/** TWIN-002: 무대에서 연사를 놓은 결과로 생기는 의정 명령. */
+export type StageCommand =
+  { kind: "give_floor"; actorId: string } | { kind: "rebut"; actorId: string; opponentId: string };
 
 /**
  * Returns a sorted copy ordered by upvotes desc, then contribution richness desc, then ID asc.
