@@ -25,6 +25,8 @@ AI-Forum 프로젝트의 에이전트 작업 지침과 탐색 진입점.
   - 현재 적용 결정 검색: `rg --files decisions | rg -- '--current\.md$'`
 - 실행 계획: `plan/`
   - 구조: `plan/goal{num}-{관심사}/m{num}-{관심사}.md`
+- 에이전트 스킬: `.agents/skills/` (원본), `.claude/skills/` (심볼릭 링크)
+  - 픽셀 아트 제작·검수: `pixelcore`
 - 운영 절차: `operations/` (`OPS-*`, `RULE-OPS`)
 
 ## 탐색 방법
