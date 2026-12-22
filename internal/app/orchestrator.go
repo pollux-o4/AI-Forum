@@ -26,12 +26,51 @@ type CreateSessionInput struct {
 
 type sessionRuntime struct {
 	mu                  sync.Mutex
+	stepMu              sync.Mutex
+	seqMu               sync.Mutex
+	lastSeq             int64
 	turnStates          map[string]*domain.ReusableTurnState
 	pendingIntervention *domain.Intervention
 	panelTurnCount      int
 	phaseProduced       map[domain.ArtifactKey]bool
 	autoCancel          context.CancelFunc
 	autoWake            chan struct{}
+}
+
+// OrchestratorOption configures optional Orchestrator behavior.
+type OrchestratorOption func(*Orchestrator)
+
+// WithPace sets the delay between turns in auto mode.
+func WithPace(d time.Duration) OrchestratorOption {
+	return func(o *Orchestrator) {
+		if d < 0 {
+			d = 0
+		}
+		o.pace = d
+	}
+}
+
+// WithWaitFunc injects the wait function used by the auto loop between turns.
+func WithWaitFunc(fn func(context.Context, time.Duration) error) OrchestratorOption {
+	return func(o *Orchestrator) {
+		if fn != nil {
+			o.waitFunc = fn
+		}
+	}
+}
+
+func defaultWait(ctx context.Context, d time.Duration) error {
+	if d <= 0 {
+		return ctx.Err()
+	}
+	timer := time.NewTimer(d)
+	defer timer.Stop()
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-timer.C:
+		return nil
+	}
 }
 
 // Orchestrator drives the event-driven, zero-polling forum lifecycle (FORUM-001..003, COST-001).
@@ -41,6 +80,8 @@ type Orchestrator struct {
 	translator  domain.ChoreographyTranslator
 	broadcaster domain.EventBroadcaster
 	budget      ContextBudget
+	pace        time.Duration
+	waitFunc    func(context.Context, time.Duration) error
 
 	idSeq    atomic.Int64
 	mu       sync.Mutex
@@ -53,18 +94,26 @@ func NewOrchestrator(
 	driver domain.AgentDriver,
 	translator domain.ChoreographyTranslator,
 	broadcaster domain.EventBroadcaster,
+	opts ...OrchestratorOption,
 ) *Orchestrator {
 	if translator == nil {
 		translator = DefaultChoreographyTranslator{}
 	}
-	return &Orchestrator{
+	o := &Orchestrator{
 		store:       store,
 		driver:      driver,
 		translator:  translator,
 		broadcaster: broadcaster,
 		budget:      DefaultContextBudget(),
+		waitFunc:    defaultWait,
 		runtimes:    make(map[string]*sessionRuntime),
 	}
+	for _, opt := range opts {
+		if opt != nil {
+			opt(o)
+		}
+	}
+	return o
 }
 
 // PollingCalls always returns 0 because the orchestrator is strictly event/channel-driven (COST-001).
@@ -296,6 +345,11 @@ func (o *Orchestrator) ensureAutoLoop(sessionID string) {
 						o.publish(sessionID, domain.WsError, 0, map[string]string{"error": err.Error()})
 						break
 					}
+					if o.pace > 0 {
+						if err := o.waitFunc(loopCtx, o.pace); err != nil {
+							return
+						}
+					}
 				}
 			}
 		}
@@ -334,6 +388,10 @@ func (o *Orchestrator) StepNext(ctx context.Context, sessionID string) (domain.S
 	if err := o.ensureStore(); err != nil {
 		return domain.SessionSnapshot{}, err
 	}
+	rt := o.runtimeFor(sessionID)
+	rt.stepMu.Lock()
+	defer rt.stepMu.Unlock()
+
 	snap, err := o.store.LoadSessionSnapshot(ctx, sessionID)
 	if err != nil {
 		return domain.SessionSnapshot{}, err
@@ -354,6 +412,12 @@ func (o *Orchestrator) StepNext(ctx context.Context, sessionID string) (domain.S
 	}
 
 	phase := session.Blueprint.Phases[session.CurrentPhaseIndex]
+	if phase.Stage != domain.StagePanel {
+		if pending := o.takePendingIntervention(rt); pending != nil {
+			return o.stepPendingIntervention(ctx, snap, phase, pending)
+		}
+	}
+
 	switch phase.Stage {
 	case domain.StageKeynote:
 		return o.stepKeynote(ctx, snap, phase)
@@ -366,6 +430,108 @@ func (o *Orchestrator) StepNext(ctx context.Context, sessionID string) (domain.S
 	default:
 		return o.stepPanel(ctx, snap, phase)
 	}
+}
+
+// restorePendingIntervention은 발언 생성이 실패했을 때 지목을 되돌려, 다시 시도하면 이어지게 한다.
+func (o *Orchestrator) restorePendingIntervention(rt *sessionRuntime, pending *domain.Intervention) {
+	rt.mu.Lock()
+	defer rt.mu.Unlock()
+	if rt.pendingIntervention == nil {
+		rt.pendingIntervention = pending
+	}
+}
+
+func (o *Orchestrator) takePendingIntervention(rt *sessionRuntime) *domain.Intervention {
+	rt.mu.Lock()
+	defer rt.mu.Unlock()
+	pending := rt.pendingIntervention
+	rt.pendingIntervention = nil
+	return pending
+}
+
+// ResolveRebuttalOpponent determines the opponent participant ID for a direct_rebuttal.
+// Priority: valid payload["opponent_id"] != speakerID -> most recent other speaker in events
+// -> first debater (presenter/guest_panelist) != speakerID -> "".
+func ResolveRebuttalOpponent(participants []domain.Participant, events []domain.StageEvent, speakerID string, payload map[string]any) string {
+	if payload != nil {
+		if raw, ok := payload["opponent_id"].(string); ok {
+			opp := strings.TrimSpace(raw)
+			if opp != "" && opp != speakerID {
+				if _, exists := findParticipantByID(participants, opp); exists {
+					return opp
+				}
+			}
+		}
+	}
+	for i := len(events) - 1; i >= 0; i-- {
+		sp := strings.TrimSpace(events[i].SpeakerID)
+		if sp != "" && sp != speakerID {
+			return sp
+		}
+	}
+	for _, p := range participants {
+		if (p.Role == domain.RolePresenter || p.Role == domain.RoleGuestPanelist) && p.ID != speakerID {
+			return p.ID
+		}
+	}
+	return ""
+}
+
+func (o *Orchestrator) prepareInterventionForTurn(session domain.ForumSession, events []domain.StageEvent, speaker domain.Participant, pending *domain.Intervention) (*domain.Intervention, string) {
+	if pending == nil {
+		return nil, ""
+	}
+	cp := *pending
+	if cp.Kind != domain.InterventionDirectRebuttal {
+		return &cp, ""
+	}
+	opponentID := ResolveRebuttalOpponent(session.Participants, events, speaker.ID, cp.Payload)
+	payload := make(map[string]any, len(cp.Payload)+2)
+	for k, v := range cp.Payload {
+		payload[k] = v
+	}
+	if opponentID != "" {
+		payload["opponent_id"] = opponentID
+		if opp, ok := findParticipantByID(session.Participants, opponentID); ok && strings.TrimSpace(opp.Name) != "" {
+			payload["opponent_name"] = opp.Name
+		}
+	}
+	cp.Payload = payload
+	return &cp, opponentID
+}
+
+func (o *Orchestrator) stepPendingIntervention(ctx context.Context, snap domain.SessionSnapshot, currentPhase domain.PhaseSpec, pending *domain.Intervention) (domain.SessionSnapshot, error) {
+	session := snap.Session
+	speaker, ok := findParticipantByID(session.Participants, pending.TargetID)
+	if !ok {
+		return domain.SessionSnapshot{}, fmt.Errorf("unknown speaker participant: %s", pending.TargetID)
+	}
+	genPhase := domain.PhaseSpec{
+		ID:            currentPhase.ID,
+		Stage:         domain.StagePanel,
+		Title:         currentPhase.Title,
+		Purpose:       currentPhase.Purpose,
+		ExecutionMode: domain.ExecInteractiveBoard,
+	}
+	iv, opponentID := o.prepareInterventionForTurn(session, snap.StageEvents, speaker, pending)
+	req := BuildTurnContextWithBudget(o.budget, session, genPhase, speaker, o.getOrCreateTurnState(session.ID, speaker.ID), snap.Frame, snap.IssueSummaries, snap.StageEvents, iv)
+	turn, err := o.generateTurnWithRetry(ctx, req)
+	if err != nil {
+		o.restorePendingIntervention(o.runtimeFor(session.ID), pending)
+		return domain.SessionSnapshot{}, err
+	}
+	turn.SpeakerID = speaker.ID
+	if pending.Kind == domain.InterventionDirectRebuttal {
+		turn.Act = domain.ActRebuttal
+		turn.TargetID = opponentID
+	} else if turn.Act == "" {
+		turn.Act = domain.ActClaim
+	}
+	if _, err := o.appendNextEvent(ctx, session, currentPhase, turn); err != nil {
+		return domain.SessionSnapshot{}, err
+	}
+	o.updateTurnState(session.ID, speaker.ID, turn.Summary, turn.Summary)
+	return o.store.LoadSessionSnapshot(ctx, session.ID)
 }
 
 func (o *Orchestrator) generateTurnWithRetry(ctx context.Context, req domain.TurnContext) (domain.SpeechTurn, error) {
@@ -434,13 +600,12 @@ func (o *Orchestrator) updateTurnState(sessionID, speakerID, digest, claim strin
 	st.Reuse(digest, claim)
 }
 
-func (o *Orchestrator) appendEvent(ctx context.Context, session domain.ForumSession, phase domain.PhaseSpec, seq int64, turn domain.SpeechTurn) (domain.StageEvent, error) {
+func (o *Orchestrator) appendNextEvent(ctx context.Context, session domain.ForumSession, phase domain.PhaseSpec, turn domain.SpeechTurn) (domain.StageEvent, error) {
 	choreo := o.translator.Translate(turn, session.Participants)
 	ev := domain.StageEvent{
 		ID:            o.nextID("ev"),
 		SessionID:     session.ID,
 		SchemaVersion: domain.SchemaVersion,
-		Seq:           seq,
 		PhaseID:       phase.ID,
 		Stage:         phase.Stage,
 		SpeakerID:     turn.SpeakerID,
@@ -456,12 +621,31 @@ func (o *Orchestrator) appendEvent(ctx context.Context, session domain.ForumSess
 	if len(turn.IssueIDs) > 0 {
 		ev.IssueID = turn.IssueIDs[0]
 	}
+
+	rt := o.runtimeFor(session.ID)
+	rt.seqMu.Lock()
+	existing, err := o.store.ListStageEvents(ctx, session.ID, rt.lastSeq)
+	if err != nil {
+		rt.seqMu.Unlock()
+		return domain.StageEvent{}, err
+	}
+	for _, e := range existing {
+		if e.Seq > rt.lastSeq {
+			rt.lastSeq = e.Seq
+		}
+	}
+	ev.Seq = rt.lastSeq + 1
 	if err := ev.Validate(); err != nil {
+		rt.seqMu.Unlock()
 		return domain.StageEvent{}, err
 	}
 	if err := o.store.AppendStageEvent(ctx, ev); err != nil {
+		rt.seqMu.Unlock()
 		return domain.StageEvent{}, err
 	}
+	rt.lastSeq = ev.Seq
+	rt.seqMu.Unlock()
+
 	o.publish(session.ID, domain.WsStageEvent, ev.Seq, ev)
 	return ev, nil
 }
@@ -492,17 +676,9 @@ func (o *Orchestrator) advancePhaseLocked(ctx context.Context, session *domain.F
 	return nil
 }
 
-func (o *Orchestrator) nextSeq(events []domain.StageEvent) int64 {
-	if len(events) == 0 {
-		return 1
-	}
-	return events[len(events)-1].Seq + 1
-}
-
 func (o *Orchestrator) stepKeynote(ctx context.Context, snap domain.SessionSnapshot, phase domain.PhaseSpec) (domain.SessionSnapshot, error) {
 	session := snap.Session
 	speaker := findSpeakerByRoles(session.Participants, domain.RoleKeynoteSpeaker, domain.RoleModerator, domain.RolePresenter)
-	seq := o.nextSeq(snap.StageEvents)
 	now := time.Now().UTC()
 
 	if snap.Frame == nil {
@@ -533,7 +709,7 @@ func (o *Orchestrator) stepKeynote(ctx context.Context, snap domain.SessionSnaps
 			return domain.SessionSnapshot{}, err
 		}
 		session.Frame = &frame
-		if _, err := o.appendEvent(ctx, session, phase, seq, turn); err != nil {
+		if _, err := o.appendNextEvent(ctx, session, phase, turn); err != nil {
 			return domain.SessionSnapshot{}, err
 		}
 		o.updateTurnState(session.ID, speaker.ID, turn.Summary, turn.Summary)
@@ -544,7 +720,7 @@ func (o *Orchestrator) stepKeynote(ctx context.Context, snap domain.SessionSnaps
 			Summary:   strings.Join(snap.Frame.CoreQuestions, " / "),
 			Body:      "개회 프레임 확정: " + strings.Join(snap.Frame.CoreQuestions, " / "),
 		}
-		if _, err := o.appendEvent(ctx, session, phase, seq, turn); err != nil {
+		if _, err := o.appendNextEvent(ctx, session, phase, turn); err != nil {
 			return domain.SessionSnapshot{}, err
 		}
 	}
@@ -613,7 +789,6 @@ func (o *Orchestrator) stepPresentation(ctx context.Context, snap domain.Session
 	}
 	wg.Wait()
 
-	seq := o.nextSeq(snap.StageEvents)
 	now := time.Now().UTC()
 	for _, res := range results {
 		if res.err != nil {
@@ -651,10 +826,9 @@ func (o *Orchestrator) stepPresentation(ctx context.Context, snap domain.Session
 		if err := o.store.SaveIssueSummary(ctx, summary); err != nil {
 			return domain.SessionSnapshot{}, err
 		}
-		if _, err := o.appendEvent(ctx, session, phase, seq, turn); err != nil {
+		if _, err := o.appendNextEvent(ctx, session, phase, turn); err != nil {
 			return domain.SessionSnapshot{}, err
 		}
-		seq++
 		o.updateTurnState(session.ID, res.speaker.ID, turn.Summary, turn.Summary)
 	}
 
@@ -699,15 +873,21 @@ func (o *Orchestrator) stepPanel(ctx context.Context, snap domain.SessionSnapsho
 		speaker = debaters[turnIdx%len(debaters)]
 	}
 
-	req := BuildTurnContextWithBudget(o.budget, session, phase, speaker, o.getOrCreateTurnState(session.ID, speaker.ID), snap.Frame, snap.IssueSummaries, snap.StageEvents, pending)
+	iv, opponentID := o.prepareInterventionForTurn(session, snap.StageEvents, speaker, pending)
+	req := BuildTurnContextWithBudget(o.budget, session, phase, speaker, o.getOrCreateTurnState(session.ID, speaker.ID), snap.Frame, snap.IssueSummaries, snap.StageEvents, iv)
 	turn, err := o.generateTurnWithRetry(ctx, req)
 	if err != nil {
+		o.restorePendingIntervention(o.runtimeFor(session.ID), pending)
 		return domain.SessionSnapshot{}, err
 	}
-	if turn.Act == "" {
+	if pending != nil && pending.Kind == domain.InterventionDirectRebuttal {
+		turn.SpeakerID = speaker.ID
+		turn.Act = domain.ActRebuttal
+		turn.TargetID = opponentID
+	} else if turn.Act == "" {
 		turn.Act = domain.ActRebuttal
 	}
-	if _, err := o.appendEvent(ctx, session, phase, o.nextSeq(snap.StageEvents), turn); err != nil {
+	if _, err := o.appendNextEvent(ctx, session, phase, turn); err != nil {
 		return domain.SessionSnapshot{}, err
 	}
 	o.updateTurnState(session.ID, speaker.ID, turn.Summary, turn.Summary)
@@ -787,7 +967,7 @@ func (o *Orchestrator) stepQA(ctx context.Context, snap domain.SessionSnapshot, 
 	}
 	o.publish(session.ID, domain.WsQaUpdate, 0, *target)
 
-	if _, err := o.appendEvent(ctx, session, phase, o.nextSeq(snap.StageEvents), turn); err != nil {
+	if _, err := o.appendNextEvent(ctx, session, phase, turn); err != nil {
 		return domain.SessionSnapshot{}, err
 	}
 	o.updateTurnState(session.ID, speaker.ID, turn.Summary, turn.Summary)
@@ -967,6 +1147,12 @@ func (o *Orchestrator) ApplyIntervention(ctx context.Context, sessionID string, 
 		}
 
 	case domain.InterventionSelectSpeaker, domain.InterventionDirectRebuttal:
+		if strings.TrimSpace(iv.TargetID) == "" {
+			return domain.SessionSnapshot{}, errors.New("target_id is required for speaker nomination")
+		}
+		if _, ok := findParticipantByID(session.Participants, iv.TargetID); !ok {
+			return domain.SessionSnapshot{}, fmt.Errorf("unknown participant target_id: %s", iv.TargetID)
+		}
 		rt.mu.Lock()
 		cp := iv
 		rt.pendingIntervention = &cp
@@ -996,7 +1182,7 @@ func (o *Orchestrator) ApplyIntervention(ctx context.Context, sessionID string, 
 		if err := o.store.SaveIssueSummary(ctx, summary); err != nil {
 			return domain.SessionSnapshot{}, err
 		}
-		_, err := o.appendEvent(ctx, session, phase, o.nextSeq(snap.StageEvents), domain.SpeechTurn{
+		_, err := o.appendNextEvent(ctx, session, phase, domain.SpeechTurn{
 			SpeakerID: "user",
 			Act:       domain.ActQuestion,
 			Summary:   title,
@@ -1112,7 +1298,7 @@ func (o *Orchestrator) ApplyIntervention(ctx context.Context, sessionID string, 
 		if strings.HasSuffix(body, "?") {
 			act = domain.ActQuestion
 		}
-		if _, err := o.appendEvent(ctx, session, phase, o.nextSeq(snap.StageEvents), domain.SpeechTurn{
+		if _, err := o.appendNextEvent(ctx, session, phase, domain.SpeechTurn{
 			SpeakerID: "user",
 			Act:       act,
 			Summary:   truncateChars(body, 120),

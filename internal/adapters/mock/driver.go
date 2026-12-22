@@ -4,32 +4,23 @@ import (
 	"context"
 	"fmt"
 	"strings"
-	"time"
 
 	"ai-forum/internal/domain"
 )
 
 // Driver is a deterministic local implementation of domain.AgentDriver that produces
 // contrasting Korean forum speeches without calling external AI providers.
-type Driver struct {
-	turnDelay time.Duration
-}
+type Driver struct{}
 
-// NewDriver constructs a mock AgentDriver that waits turnDelay before returning each turn.
-func NewDriver(turnDelay time.Duration) *Driver {
-	return &Driver{turnDelay: turnDelay}
+// NewDriver constructs a mock AgentDriver without artificial latency.
+func NewDriver() *Driver {
+	return &Driver{}
 }
 
 // GenerateTurn implements domain.AgentDriver with stage-aware Korean debate content.
 func (d *Driver) GenerateTurn(ctx context.Context, req domain.TurnContext) (domain.SpeechTurn, error) {
-	if d.turnDelay > 0 {
-		timer := time.NewTimer(d.turnDelay)
-		defer timer.Stop()
-		select {
-		case <-ctx.Done():
-			return domain.SpeechTurn{}, ctx.Err()
-		case <-timer.C:
-		}
+	if err := ctx.Err(); err != nil {
+		return domain.SpeechTurn{}, err
 	}
 
 	var turn domain.SpeechTurn
@@ -173,7 +164,7 @@ func buildPanelTurn(req domain.TurnContext) domain.SpeechTurn {
 		thought = "상대방이 유리한 전제 위에서 프레임하지 못하도록 기준점을 먼저 옮겨 놓자."
 	case domain.ActRebuttal:
 		summary = fmt.Sprintf("[%s] 반박: %s의 전제 허점 지적", lens, issueLabel)
-		body = fmt.Sprintf("앞선 발언(%s)의 논리는 이상적인 초기 조건만 가정하고 있습니다. %s 쟁점에서는 오히려 예외 상황과 장애 대응이 성패를 가릅니다. %s 관점에서 그 수치는 현실보다 과대평가되어 있습니다.", safeTarget(targetID), issueLabel, lens)
+		body = fmt.Sprintf("%s의 논리는 이상적인 초기 조건만 가정하고 있습니다. %s 쟁점에서는 오히려 예외 상황과 장애 대응이 성패를 가릅니다. %s 관점에서 그 수치는 현실보다 과대평가되어 있습니다.", previousSpeaker, issueLabel, lens)
 		thought = "저 수치에는 운영·유지보수 비용이 빠져 있다 — 반론 준비 중"
 	case domain.ActEvidence:
 		summary = fmt.Sprintf("[%s] 근거 제시: %s 현장 데이터 보강", lens, issueLabel)
@@ -181,7 +172,7 @@ func buildPanelTurn(req domain.TurnContext) domain.SpeechTurn {
 		thought = "추상적 논쟁으로 빠지지 않게 검증 가능한 시간축 데이터를 밀어 넣자."
 	case domain.ActQuestion:
 		summary = fmt.Sprintf("[%s] 질문: %s의 손익분기점 추궁", lens, issueLabel)
-		body = fmt.Sprintf("%s께 직접 묻겠습니다. %s 쟁점에서 지금 말씀하신 전략이 실패할 때의 복구 비용은 누가 감당합니까? 어느 지점을 손익분기점으로 보시는지 분명히 해 주시죠.", safeTarget(targetID), issueLabel)
+		body = fmt.Sprintf("%s께 직접 묻겠습니다. %s 쟁점에서 지금 말씀하신 전략이 실패할 때의 복구 비용은 누가 감당합니까? 어느 지점을 손익분기점으로 보시는지 분명히 해 주시죠.", previousSpeaker, issueLabel)
 		thought = "답변이 모호하게 흘러가면 바로 후속 질문으로 책임 경계를 못 박자."
 	case domain.ActSynthesis:
 		summary = fmt.Sprintf("[%s] 종합: %s 상충 축의 조건부 합의안", lens, issueLabel)
@@ -189,7 +180,7 @@ func buildPanelTurn(req domain.TurnContext) domain.SpeechTurn {
 		thought = "서로 다른 이야기를 하는 게 아니라 다른 리스크 구간을 보고 있다는 점을 짚자."
 	case domain.ActConcession:
 		summary = fmt.Sprintf("[%s] 일부 수용: %s의 타당성 인정 및 조건 제시", lens, issueLabel)
-		body = fmt.Sprintf("방금 %s께서 지적하신 부분은 일정 수준 타당합니다. 다만 %s 쟁점이 실제로 풀리려면 %s 관점의 최소 검증 기준이 반드시 전제되어야 합니다.", safeTarget(targetID), issueLabel, lens)
+		body = fmt.Sprintf("방금 %s께서 지적하신 부분은 일정 수준 타당합니다. 다만 %s 쟁점이 실제로 풀리려면 %s 관점의 최소 검증 기준이 반드시 전제되어야 합니다.", previousSpeaker, issueLabel, lens)
 		thought = "인정할 건 인정해야 다음 핵심 반론의 설득력이 높아진다."
 	}
 
@@ -230,18 +221,24 @@ func buildQATurn(req domain.TurnContext) domain.SpeechTurn {
 func applyIntervention(turn *domain.SpeechTurn, req domain.TurnContext) {
 	iv := req.Intervention
 	content := strings.TrimSpace(iv.Content)
-	if content == "" {
-		content = "개입 지침"
-	}
 	switch iv.Kind {
 	case domain.InterventionDirectRebuttal:
 		turn.Act = domain.ActRebuttal
-		if iv.TargetID != "" {
-			turn.TargetID = iv.TargetID
+		opponentName := resolveOpponentName(iv)
+		if opponentID, ok := payloadString(iv.Payload, "opponent_id"); ok {
+			turn.TargetID = opponentID
 		}
-		turn.Summary = fmt.Sprintf("[직접 반박 지시] %s", content)
-		turn.Body = fmt.Sprintf("[직접 반박 개입: %s] 대상(%s)의 주장을 정면으로 반박합니다. %s", content, safeTarget(turn.TargetID), turn.Body)
+		if content != "" {
+			turn.Summary = fmt.Sprintf("%s의 주장에 대한 직접 반박: %s", opponentName, content)
+			turn.Body = fmt.Sprintf("%s의 앞선 주장에 대해 직접 반박하겠습니다. %s. %s", opponentName, content, turn.Body)
+		} else {
+			turn.Summary = fmt.Sprintf("%s의 주장에 대한 직접 반박", opponentName)
+			turn.Body = fmt.Sprintf("%s의 앞선 주장에 대해 직접 반박하겠습니다. %s", opponentName, turn.Body)
+		}
 	case domain.InterventionInjectIssue:
+		if content == "" {
+			content = "추가 쟁점"
+		}
 		turn.Summary = fmt.Sprintf("[쟁점 주입] %s", content)
 		turn.Body = fmt.Sprintf("[신규 쟁점 주입: %s] 이 쟁점을 최우선 검증 대상으로 다루겠습니다. %s", content, turn.Body)
 		turn.NewIssues = append(turn.NewIssues, domain.Issue{
@@ -259,6 +256,31 @@ func applyIntervention(turn *domain.SpeechTurn, req domain.TurnContext) {
 	}
 }
 
+func payloadString(payload map[string]any, key string) (string, bool) {
+	if payload == nil {
+		return "", false
+	}
+	v, ok := payload[key].(string)
+	if !ok {
+		return "", false
+	}
+	v = strings.TrimSpace(v)
+	return v, v != ""
+}
+
+func resolveOpponentName(iv *domain.Intervention) string {
+	if iv != nil {
+		if name, ok := payloadString(iv.Payload, "opponent_name"); ok {
+			short, _, _ := strings.Cut(name, " (")
+			return short
+		}
+	}
+	return "상대 연사"
+}
+
+// previousSpeaker는 드라이버가 이름을 모르는 상대를 부르는 말이다. 내부 ID를 문장에 넣지 않는다.
+const previousSpeaker = "앞선 연사"
+
 func estimateTokens(body string) int {
 	return len([]rune(body))/2 + 20
 }
@@ -275,11 +297,4 @@ func safeStance(p domain.Participant) string {
 		return s
 	}
 	return "근거 중심으로 쟁점을 검토한다"
-}
-
-func safeTarget(targetID string) string {
-	if strings.TrimSpace(targetID) == "" {
-		return "앞선 연사"
-	}
-	return targetID
 }

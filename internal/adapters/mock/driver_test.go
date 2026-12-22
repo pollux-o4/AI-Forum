@@ -5,7 +5,6 @@ import (
 	"errors"
 	"strings"
 	"testing"
-	"time"
 
 	"ai-forum/internal/domain"
 )
@@ -43,7 +42,7 @@ func TestPresetsAndLineupDiversity(t *testing.T) {
 }
 
 func TestGenerateTurnAcrossStagesAndInterventions(t *testing.T) {
-	d := NewDriver(0)
+	d := NewDriver()
 	p, ok := FindPreset("solo-ai-vs-saas")
 	if !ok {
 		t.Fatal("missing preset")
@@ -155,9 +154,9 @@ func TestGenerateTurnAcrossStagesAndInterventions(t *testing.T) {
 }
 
 func TestGenerateTurnContextCancellation(t *testing.T) {
-	d := NewDriver(2 * time.Second)
-	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
-	defer cancel()
+	d := NewDriver()
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
 
 	_, err := d.GenerateTurn(ctx, domain.TurnContext{
 		SessionID: "sess-cancel",
@@ -165,7 +164,7 @@ func TestGenerateTurnContextCancellation(t *testing.T) {
 		Phase:     domain.PhaseSpec{ID: "p1", Stage: domain.StageKeynote},
 		Speaker:   BuildLineupForTopic("취소 테스트")[0],
 	})
-	if !errors.Is(err, context.DeadlineExceeded) {
-		t.Fatalf("expected context.DeadlineExceeded, got %v", err)
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("expected context.Canceled, got %v", err)
 	}
 }

@@ -40,9 +40,9 @@ func main() {
 		}
 	}()
 
-	driver := mock.NewDriver(*pace)
+	driver := mock.NewDriver()
 	hub := httpadapter.NewHub()
-	orch := app.NewOrchestrator(store, driver, app.DefaultChoreographyTranslator{}, hub)
+	orch := app.NewOrchestrator(store, driver, app.DefaultChoreographyTranslator{}, hub, app.WithPace(*pace))
 	defer orch.StopAutoLoops()
 
 	svc := app.NewServiceWithStore(store)
@@ -78,7 +78,7 @@ func main() {
 
 	errCh := make(chan error, 1)
 	go func() {
-		log.Printf("AI-Forum listening on http://localhost%s", *addr)
+		log.Printf("AI-Forum listening on %s", *addr)
 		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			errCh <- err
 		}

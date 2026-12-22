@@ -4,9 +4,11 @@ import (
 	"ai-forum/internal/domain"
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"sync"
 	"testing"
+	"testing/quick"
 	"time"
 )
 
@@ -556,5 +558,209 @@ func TestCost001ZeroPollingReusableTurnsAndContextCompression(t *testing.T) {
 	ctxBlind := BuildTurnContext(session, blindPhase, testParticipants()[0], state, nil, nil, history, nil)
 	if ctxBlind.RecentTurns != nil {
 		t.Fatalf("expected nil RecentTurns during blind parallel")
+	}
+}
+
+func TestTwin002DirectRebuttalOpponentProperty(t *testing.T) {
+	fn := func(nParts uint8, nEvents uint8, rawOpp string) bool {
+		count := int(nParts%5) + 2
+		participants := make([]domain.Participant, count)
+		for i := range count {
+			participants[i] = domain.Participant{
+				ID:   fmt.Sprintf("p-%d", i),
+				Name: fmt.Sprintf("Speaker %d", i),
+				Role: domain.RolePresenter,
+			}
+		}
+		speakerID := participants[0].ID
+		evCount := int(nEvents % 6)
+		events := make([]domain.StageEvent, evCount)
+		for i := range evCount {
+			events[i] = domain.StageEvent{SpeakerID: participants[i%count].ID}
+		}
+		payload := map[string]any{"opponent_id": rawOpp}
+		opp := ResolveRebuttalOpponent(participants, events, speakerID, payload)
+		return opp != "" && opp != speakerID
+	}
+	if err := quick.Check(fn, &quick.Config{MaxCount: 200}); err != nil {
+		t.Fatalf("property failed: %v", err)
+	}
+}
+
+func TestForum003PendingNominationOutsidePanel(t *testing.T) {
+	ctx := context.Background()
+	store := newMemStore()
+	driver := &recordingDriver{
+		fn: func(req domain.TurnContext) (domain.SpeechTurn, error) {
+			// Deliberately return wrong speaker/target/act to verify app enforces the contract.
+			return domain.SpeechTurn{
+				SpeakerID: req.Speaker.ID,
+				Act:       domain.ActClaim,
+				TargetID:  req.Speaker.ID,
+				Summary:   "rebuttal summary",
+				Body:      "rebuttal body",
+			}, nil
+		},
+	}
+	orch := NewOrchestrator(store, driver, nil, &recordingBroadcaster{})
+
+	if _, err := orch.CreateSession(ctx, CreateSessionInput{
+		ID:           "s-nom",
+		Topic:        "Nomination outside panel",
+		Participants: testParticipants(),
+		ControlMode:  domain.ModeManualIntervention,
+	}); err != nil {
+		t.Fatalf("CreateSession: %v", err)
+	}
+
+	if _, err := orch.ApplyIntervention(ctx, "s-nom", domain.Intervention{
+		Kind:     domain.InterventionSelectSpeaker,
+		TargetID: "does-not-exist",
+	}); err == nil {
+		t.Fatalf("expected error for unknown target_id")
+	}
+
+	if _, err := orch.ApplyIntervention(ctx, "s-nom", domain.Intervention{
+		Kind:     domain.InterventionDirectRebuttal,
+		TargetID: "p-a",
+		Payload:  map[string]any{"opponent_id": "p-b"},
+		Content:  "check assumption",
+	}); err != nil {
+		t.Fatalf("ApplyIntervention direct_rebuttal: %v", err)
+	}
+
+	snap, err := orch.StepNext(ctx, "s-nom")
+	if err != nil {
+		t.Fatalf("StepNext: %v", err)
+	}
+	if snap.Session.CurrentStage != domain.StageKeynote {
+		t.Fatalf("expected stage to remain keynote, got %s", snap.Session.CurrentStage)
+	}
+	if len(snap.StageEvents) != 1 {
+		t.Fatalf("expected 1 event, got %d", len(snap.StageEvents))
+	}
+	ev := snap.StageEvents[0]
+	if ev.Stage != domain.StageKeynote || ev.SpeakerID != "p-a" || ev.TargetID != "p-b" || ev.SpeechAct != domain.ActRebuttal {
+		t.Fatalf("unexpected event: %+v", ev)
+	}
+	rt := orch.runtimeFor("s-nom")
+	rt.mu.Lock()
+	defer rt.mu.Unlock()
+	if rt.panelTurnCount != 0 || rt.phaseProduced[domain.ArtifactDiscussionFrame] || rt.phaseProduced[domain.ArtifactDebatePositions] {
+		t.Fatalf("non-panel nomination mutated panel/phase counters: panel=%d produced=%v", rt.panelTurnCount, rt.phaseProduced)
+	}
+	driver.mu.Lock()
+	defer driver.mu.Unlock()
+	if len(driver.requests) != 1 || driver.requests[0].Phase.Stage != domain.StagePanel {
+		t.Fatalf("expected generation request with panel stage, got %+v", driver.requests)
+	}
+}
+
+func TestForum001ConcurrentSeqAndStepNext(t *testing.T) {
+	ctx := context.Background()
+	store := newMemStore()
+	entered := make(chan struct{}, 4)
+	release := make(chan struct{})
+	driver := &recordingDriver{
+		fn: func(req domain.TurnContext) (domain.SpeechTurn, error) {
+			entered <- struct{}{}
+			<-release
+			return domain.SpeechTurn{
+				SpeakerID: req.Speaker.ID,
+				Act:       domain.ActFrame,
+				Summary:   "ok",
+				Body:      "ok",
+			}, nil
+		},
+	}
+	orch := NewOrchestrator(store, driver, nil, nil)
+
+	if _, err := orch.CreateSession(ctx, CreateSessionInput{
+		ID:           "s-seq",
+		Topic:        "Concurrent seq",
+		Participants: testParticipants(),
+		ControlMode:  domain.ModeManualIntervention,
+	}); err != nil {
+		t.Fatalf("CreateSession: %v", err)
+	}
+	if _, err := orch.StartSession(ctx, "s-seq"); err != nil {
+		t.Fatalf("StartSession: %v", err)
+	}
+
+	var wg sync.WaitGroup
+	wg.Add(2)
+	for range 2 {
+		go func() {
+			defer wg.Done()
+			if _, err := orch.StepNext(ctx, "s-seq"); err != nil {
+				t.Errorf("StepNext: %v", err)
+			}
+		}()
+	}
+
+	// Wait until StepNext is blocked inside GenerateTurn.
+	<-entered
+
+	// user_speech must not block on StepNext's GenerateTurn.
+	for i := range 3 {
+		if _, err := orch.ApplyIntervention(ctx, "s-seq", domain.Intervention{
+			Kind:    domain.InterventionUserSpeech,
+			Content: fmt.Sprintf("user comment %d", i),
+		}); err != nil {
+			t.Fatalf("user_speech %d: %v", i, err)
+		}
+	}
+
+	close(release)
+	wg.Wait()
+
+	snap, err := orch.GetSnapshot(ctx, "s-seq")
+	if err != nil {
+		t.Fatalf("GetSnapshot: %v", err)
+	}
+	if len(snap.StageEvents) == 0 {
+		t.Fatal("expected events")
+	}
+	for i, ev := range snap.StageEvents {
+		want := int64(i + 1)
+		if ev.Seq != want {
+			t.Fatalf("event[%d].Seq = %d, want %d", i, ev.Seq, want)
+		}
+	}
+}
+
+func TestForum001AutoLoopPacingAndCancel(t *testing.T) {
+	ctx := context.Background()
+	store := newMemStore()
+	driver := &recordingDriver{}
+	waited := make(chan time.Duration, 1)
+	orch := NewOrchestrator(
+		store,
+		driver,
+		nil,
+		nil,
+		WithPace(500*time.Millisecond),
+		WithWaitFunc(func(_ context.Context, d time.Duration) error {
+			waited <- d
+			return context.Canceled
+		}),
+	)
+	defer orch.StopAutoLoops()
+
+	if _, err := orch.CreateSession(ctx, CreateSessionInput{
+		ID:           "s-pace",
+		Topic:        "Pacing",
+		Participants: testParticipants(),
+		ControlMode:  domain.ModeAuto,
+	}); err != nil {
+		t.Fatalf("CreateSession: %v", err)
+	}
+	if _, err := orch.StartSession(ctx, "s-pace"); err != nil {
+		t.Fatalf("StartSession: %v", err)
+	}
+
+	d := <-waited
+	if d != 500*time.Millisecond {
+		t.Fatalf("expected wait duration 500ms, got %v", d)
 	}
 }

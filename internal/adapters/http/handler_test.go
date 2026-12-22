@@ -83,7 +83,7 @@ func TestE2EForumSessionWebSocketAndSQLite(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = store.Close() })
 
-	driver := mock.NewDriver(0)
+	driver := mock.NewDriver()
 	hub := httpadapter.NewHub()
 	orch := app.NewOrchestrator(store, driver, app.DefaultChoreographyTranslator{}, hub)
 	t.Cleanup(orch.StopAutoLoops)
