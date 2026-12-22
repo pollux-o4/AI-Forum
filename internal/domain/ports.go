@@ -1,8 +1,13 @@
 package domain
 
-import "context"
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"time"
+)
 
-// SpeechTurn is a structured contribution produced by an AgentDriver (MCP or Mock).
+// SpeechTurn is a structured contribution produced by an AgentDriver.
 type SpeechTurn struct {
 	SpeakerID    string      `json:"speaker_id"`
 	Act          SpeechAct   `json:"act"`
@@ -22,6 +27,7 @@ type SpeechTurn struct {
 // TurnState carries the expert AI's reusable turn thread across presentation, panel, and Q&A.
 type TurnContext struct {
 	SessionID    string             `json:"session_id"`
+	Engine       Engine             `json:"-"`
 	Topic        string             `json:"topic"`
 	Phase        PhaseSpec          `json:"phase"`
 	Speaker      Participant        `json:"speaker"`
@@ -32,7 +38,7 @@ type TurnContext struct {
 	Intervention *Intervention      `json:"intervention,omitempty"`
 }
 
-// AgentDriver is the outbound port implemented by MCP (ADR-0001) or local Mock adapters.
+// AgentDriver writes one speech: a scripted demo, a hosted model or an invited guest (ADR-0015).
 type AgentDriver interface {
 	GenerateTurn(ctx context.Context, req TurnContext) (SpeechTurn, error)
 }
@@ -51,7 +57,7 @@ type EventBroadcaster interface {
 type ForumStore interface {
 	SaveSession(ctx context.Context, session ForumSession) error
 	GetSession(ctx context.Context, sessionID string) (ForumSession, error)
-	ListSessions(ctx context.Context) ([]ForumSession, error)
+	ListSessions(ctx context.Context, ownerID string) ([]ForumSession, error)
 	SaveDiscussionFrame(ctx context.Context, frame DiscussionFrame) error
 	SaveIssueSummary(ctx context.Context, summary IssueSummary) error
 	AppendStageEvent(ctx context.Context, event StageEvent) error
@@ -62,4 +68,96 @@ type ForumStore interface {
 	RecordQaUpvote(ctx context.Context, rec QaUpvoteRecord) (int, error)
 	SaveProceedings(ctx context.Context, proceedings ForumProceedings) error
 	LoadSessionSnapshot(ctx context.Context, sessionID string) (SessionSnapshot, error)
+}
+
+// Prompt asks a hosted model for one JSON object matching Schema.
+type Prompt struct {
+	Engine Engine
+	// Seat keeps one speaker on one provider and spreads different speakers over all of them.
+	Seat      int
+	System    string
+	User      string
+	Schema    json.RawMessage
+	MaxTokens int
+}
+
+// Completion is a model's JSON answer and what it cost.
+type Completion struct {
+	JSON   json.RawMessage
+	Tokens int
+}
+
+// Completer calls a hosted model (ADR-0015).
+type Completer interface {
+	Complete(ctx context.Context, prompt Prompt) (Completion, error)
+}
+
+// Reservation asks for credits. Ref makes it idempotent: the same work is never charged twice.
+type Reservation struct {
+	AccountID string
+	Ref       string
+	Cost      int
+	Limit     int
+	Since     time.Time
+	// PoolLimit caps what all free accounts together may spend since PoolSince. 0 means no cap.
+	PoolLimit int
+	PoolSince time.Time
+	At        time.Time
+}
+
+// AccountStore persists accounts, their access keys and the credit ledger (DATA-003).
+type AccountStore interface {
+	// CreateAccount stores the account and its first key. The very first account adopts forums
+	// made before accounts existed.
+	CreateAccount(ctx context.Context, account Account, keyHash string) error
+	AddKey(ctx context.Context, accountID, keyHash string, at time.Time) error
+	AccountByID(ctx context.Context, accountID string) (Account, error)
+	AccountByKey(ctx context.Context, keyHash string) (Account, error)
+	// ChangePlan records the state of one subscription, unless a newer one is known, and gives the
+	// account the best plan among all of its subscriptions.
+	ChangePlan(ctx context.Context, change PlanChange) error
+	// Reserve atomically records the cost, or returns ErrAllowanceSpent or ErrServiceBusy.
+	Reserve(ctx context.Context, r Reservation) error
+	Refund(ctx context.Context, accountID, ref string) error
+	CreditsUsed(ctx context.Context, accountID string, since time.Time) (int, error)
+	SaveAnalysis(ctx context.Context, analysis Analysis) error
+	ListAnalyses(ctx context.Context, ownerID string) ([]Analysis, error)
+}
+
+// PlanChange is a verified event from the payment provider.
+type PlanChange struct {
+	AccountID       string
+	SubscriptionRef string
+	Plan            PlanID // free once the subscription stopped
+	BillingRef      string
+	At              time.Time
+}
+
+// BillingGateway is the payment provider (ADR-0016).
+type BillingGateway interface {
+	CheckoutURL(ctx context.Context, account Account, plan PlanID) (string, error)
+	PortalURL(ctx context.Context, account Account) (string, error)
+	// ParseEvent verifies the signature. ok is false for genuine events that do not change a plan.
+	ParseEvent(header http.Header, body []byte) (change PlanChange, ok bool, err error)
+}
+
+// Seat is a speaker's place taken by a guest who brings their own AI (FORUM-005).
+type Seat struct {
+	SessionID     string
+	ParticipantID string
+	GuestName     string
+	KeyHash       string
+	CreatedAt     time.Time
+}
+
+// SeatStore persists invitations and the seats guests took.
+type SeatStore interface {
+	// SaveInvite replaces the session's previous invitation.
+	SaveInvite(ctx context.Context, sessionID, inviteHash string, expires time.Time) error
+	SessionByInvite(ctx context.Context, inviteHash string, now time.Time) (string, error)
+	// TakeSeat returns ErrSeatTaken if another guest already has the seat.
+	TakeSeat(ctx context.Context, seat Seat) error
+	LeaveSeat(ctx context.Context, keyHash string) error
+	SeatByKey(ctx context.Context, keyHash string) (Seat, error)
+	ListSeats(ctx context.Context, sessionID string) ([]Seat, error)
 }

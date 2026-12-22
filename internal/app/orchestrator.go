@@ -14,6 +14,8 @@ import (
 // CreateSessionInput holds the parameters required to create a new forum session.
 type CreateSessionInput struct {
 	ID           string
+	OwnerID      string
+	Engine       domain.Engine
 	Topic        string
 	Blueprint    domain.ForumBlueprint
 	Participants []domain.Participant
@@ -60,6 +62,17 @@ func WithWaitFunc(fn func(context.Context, time.Duration) error) OrchestratorOpt
 	}
 }
 
+// Concluder compares the options of a finished forum.
+type Concluder interface {
+	Conclude(ctx context.Context, snap domain.SessionSnapshot) (domain.Decision, error)
+}
+
+// WithLedger charges hosted forums when they start (FORUM-006).
+func WithLedger(l Ledger) OrchestratorOption { return func(o *Orchestrator) { o.ledger = l } }
+
+// WithConcluder adds a trade-off analysis to the proceedings (DATA-002).
+func WithConcluder(c Concluder) OrchestratorOption { return func(o *Orchestrator) { o.concluder = c } }
+
 func defaultWait(ctx context.Context, d time.Duration) error {
 	if d <= 0 {
 		return ctx.Err()
@@ -85,6 +98,8 @@ type Orchestrator struct {
 	budget      ContextBudget
 	pace        time.Duration
 	waitFunc    func(context.Context, time.Duration) error
+	ledger      Ledger
+	concluder   Concluder
 
 	idSeq    atomic.Int64
 	mu       sync.Mutex
@@ -227,24 +242,30 @@ func (o *Orchestrator) StepNext(ctx context.Context, sessionID string) (domain.S
 	if session.Status == domain.StatusCompleted {
 		return snap, nil
 	}
-	if session.Status == domain.StatusDraft {
-		updated, err := o.mutateSession(ctx, sessionID, func(s *domain.ForumSession) error {
-			if s.Status == domain.StatusDraft {
-				s.Status = domain.StatusRunning
-			}
-			return nil
-		})
-		if err != nil {
-			return domain.SessionSnapshot{}, err
-		}
-		session = updated
-		snap.Session = updated
+	session, err = o.admit(ctx, snap)
+	if errors.Is(err, ErrForumFull) {
+		return o.finalizeSession(ctx, snap)
 	}
+	if err != nil {
+		return domain.SessionSnapshot{}, err
+	}
+	snap.Session = session
 	if session.Status == domain.StatusPaused || session.Status == domain.StatusCompleted {
 		return snap, nil
 	}
 
-	phase, err := currentPhase(session)
+	next, err := o.speakNext(ctx, rt, snap)
+	if !errors.Is(err, ErrForumFull) {
+		return next, err
+	}
+	if snap, err = o.store.LoadSessionSnapshot(ctx, sessionID); err != nil {
+		return domain.SessionSnapshot{}, err
+	}
+	return o.finalizeSession(ctx, snap)
+}
+
+func (o *Orchestrator) speakNext(ctx context.Context, rt *sessionRuntime, snap domain.SessionSnapshot) (domain.SessionSnapshot, error) {
+	phase, err := currentPhase(snap.Session)
 	if err != nil {
 		return domain.SessionSnapshot{}, err
 	}

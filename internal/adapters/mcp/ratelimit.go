@@ -7,32 +7,41 @@ import (
 	"ai-forum/internal/domain"
 )
 
-// RateLimiter enforces a token-bucket limit on incoming MCP tool calls.
-type RateLimiter struct {
-	mu     sync.Mutex
-	burst  float64
+const (
+	// idleBucketTTL is how long a caller may stay silent before its bucket is dropped.
+	idleBucketTTL = 10 * time.Minute
+	// sweepEvery bounds how often the idle buckets are scanned.
+	sweepEvery = time.Minute
+)
+
+type bucket struct {
 	tokens float64
-	rate   float64 // tokens per second
 	last   time.Time
-	now    func() time.Time
 }
 
-// NewRateLimiter creates a token-bucket RateLimiter.
-// If ratePerSecond <= 0 or burst <= 0, the limiter allows all requests.
+// RateLimiter is a token bucket per caller key. Idle buckets are evicted, so one noisy caller
+// cannot throttle the others and the map cannot grow without bound.
+type RateLimiter struct {
+	mu        sync.Mutex
+	rate      float64 // tokens per second
+	burst     float64
+	buckets   map[string]*bucket
+	lastSweep time.Time
+	now       func() time.Time
+}
+
+// NewRateLimiter allows ratePerSecond calls per caller with bursts of burst. Zero or negative values allow everything.
 func NewRateLimiter(ratePerSecond float64, burst int) *RateLimiter {
-	now := time.Now
-	b := float64(burst)
 	return &RateLimiter{
-		burst:  b,
-		tokens: b,
-		rate:   ratePerSecond,
-		last:   now(),
-		now:    now,
+		rate:    ratePerSecond,
+		burst:   float64(burst),
+		buckets: make(map[string]*bucket),
+		now:     time.Now,
 	}
 }
 
-// Allow consumes one token or returns *domain.RateLimitError with RetryAfter.
-func (rl *RateLimiter) Allow() error {
+// Allow spends one token of key's bucket or returns *domain.RateLimitError with RetryAfter.
+func (rl *RateLimiter) Allow(key string) error {
 	if rl == nil || rl.rate <= 0 || rl.burst <= 0 {
 		return nil
 	}
@@ -40,17 +49,33 @@ func (rl *RateLimiter) Allow() error {
 	defer rl.mu.Unlock()
 
 	now := rl.now()
-	if elapsed := now.Sub(rl.last).Seconds(); elapsed > 0 {
-		rl.tokens = min(rl.burst, rl.tokens+elapsed*rl.rate)
-		rl.last = now
+	rl.sweep(now)
+	b := rl.buckets[key]
+	if b == nil {
+		b = &bucket{tokens: rl.burst, last: now}
+		rl.buckets[key] = b
 	}
-	if rl.tokens >= 1 {
-		rl.tokens--
+	if elapsed := now.Sub(b.last).Seconds(); elapsed > 0 {
+		b.tokens = min(rl.burst, b.tokens+elapsed*rl.rate)
+		b.last = now
+	}
+	if b.tokens >= 1 {
+		b.tokens--
 		return nil
 	}
-	retryAfter := max(time.Millisecond, time.Duration((1-rl.tokens)/rl.rate*float64(time.Second)))
-	return &domain.RateLimitError{
-		RetryAfter: retryAfter,
-		Message:    "mcp tool call rate limit exceeded",
+	retryAfter := max(time.Millisecond, time.Duration((1-b.tokens)/rl.rate*float64(time.Second)))
+	return &domain.RateLimitError{RetryAfter: retryAfter, Message: "mcp tool call rate limit exceeded"}
+}
+
+// sweep drops buckets that have been idle long enough to have refilled. Caller holds rl.mu.
+func (rl *RateLimiter) sweep(now time.Time) {
+	if now.Sub(rl.lastSweep) < sweepEvery {
+		return
+	}
+	rl.lastSweep = now
+	for key, b := range rl.buckets {
+		if now.Sub(b.last) > idleBucketTTL {
+			delete(rl.buckets, key)
+		}
 	}
 }

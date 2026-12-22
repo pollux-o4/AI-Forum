@@ -39,10 +39,12 @@ func (h *apiHandler) handleSubmitQa(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// audience signs what viewers add. Requests cannot name an author, so nobody speaks as a panelist.
+const audience = "audience"
+
 type addQaContributionRequest struct {
-	AuthorID string                  `json:"author_id,omitempty"`
-	Kind     domain.ContributionKind `json:"kind"`
-	Body     string                  `json:"body"`
+	Kind domain.ContributionKind `json:"kind"`
+	Body string                  `json:"body"`
 }
 
 func (h *apiHandler) handleAddQaContribution(w http.ResponseWriter, r *http.Request) {
@@ -51,27 +53,19 @@ func (h *apiHandler) handleAddQaContribution(w http.ResponseWriter, r *http.Requ
 		if body == "" {
 			return nil, badRequestError{"body is required"}
 		}
-		authorID := strings.TrimSpace(req.AuthorID)
-		if authorID == "" {
-			authorID = "audience"
-		}
 		contrib := domain.AudienceContribution{
 			ID:        "qac-" + uuid.NewString(),
-			AuthorID:  authorID,
+			AuthorID:  audience,
 			Kind:      req.Kind,
 			Body:      body,
 			CreatedAt: time.Now().UTC().Format(time.RFC3339),
 		}
-		if err := o.AddQaContribution(ctx, r.PathValue("id"), r.PathValue("qaId"), contrib); err != nil {
-			return nil, err
-		}
-		return contrib, nil
+		return o.AddQaContribution(ctx, r.PathValue("id"), r.PathValue("qaId"), contrib)
 	})
 }
 
 type upvoteQaRequest struct {
-	VoterID string `json:"voter_id,omitempty"`
-	Delta   int    `json:"delta"`
+	Delta int `json:"delta"`
 }
 
 func (h *apiHandler) handleUpvoteQa(w http.ResponseWriter, r *http.Request) {
@@ -79,15 +73,7 @@ func (h *apiHandler) handleUpvoteQa(w http.ResponseWriter, r *http.Request) {
 		if req.Delta == 0 {
 			req.Delta = 1
 		}
-		voterID := strings.TrimSpace(req.VoterID)
-		if voterID == "" {
-			voterID = "audience"
-		}
-		score, err := o.UpvoteQaItem(ctx, r.PathValue("id"), r.PathValue("qaId"), voterID, req.Delta)
-		if err != nil {
-			return nil, err
-		}
-		return map[string]any{"score": score}, nil
+		return o.UpvoteQaItem(ctx, r.PathValue("id"), r.PathValue("qaId"), audience, req.Delta)
 	})
 }
 

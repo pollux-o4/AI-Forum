@@ -35,6 +35,9 @@ func (o *Orchestrator) RequestAnswer(ctx context.Context, sessionID, qaItemID, s
 	if err != nil {
 		return domain.QaBoardItem{}, err
 	}
+	if snap.Session, err = o.admit(ctx, snap); err != nil {
+		return domain.QaBoardItem{}, err
+	}
 	phase, err := currentPhase(snap.Session)
 	if err != nil {
 		return domain.QaBoardItem{}, err

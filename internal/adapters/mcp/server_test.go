@@ -5,442 +5,322 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"slices"
+	"strings"
+	"sync"
 	"testing"
-	"time"
 
 	"ai-forum/internal/adapters/mcp"
-	"ai-forum/internal/domain"
+	"ai-forum/internal/app"
 )
 
-type fakeFacade struct {
-	sessions map[string]domain.SessionSnapshot
-	qaItems  map[string][]domain.QaBoardItem
+// fakeRooms records guest calls. WaitTurn blocks until release is closed when block is set.
+type fakeRooms struct {
+	mu    sync.Mutex
+	left  []string
+	block chan struct{}
 }
 
-func newFakeFacade() *fakeFacade {
-	return &fakeFacade{
-		sessions: map[string]domain.SessionSnapshot{
-			"sess-1": {
-				Session: domain.ForumSession{
-					ID:            "sess-1",
-					SchemaVersion: domain.SchemaVersion,
-					Topic:         "AI-Forum Architecture",
-				},
-			},
-		},
-		qaItems: map[string][]domain.QaBoardItem{
-			"sess-1": {
-				{
-					ID:     "qa-1",
-					Kind:   domain.QuestionDeeper,
-					Prompt: "How should rate limits propagate?",
-				},
-			},
-		},
+func (f *fakeRooms) Join(_ context.Context, code, name, _ string) (app.JoinedRoom, error) {
+	if code != "좋은코드" {
+		return app.JoinedRoom{}, errors.New("초대 코드가 맞지 않거나 만료되었습니다.")
 	}
+	return app.JoinedRoom{SeatKey: "key-" + name, SessionID: "s", Topic: "주제"}, nil
 }
 
-func (f *fakeFacade) JoinForum(_ context.Context, sessionID string, participant domain.Participant) (domain.SessionSnapshot, error) {
-	snap := f.sessions[sessionID]
-	snap.Session.ID = sessionID
-	snap.Session.Participants = append(snap.Session.Participants, participant)
-	f.sessions[sessionID] = snap
-	return snap, nil
-}
-
-func (f *fakeFacade) GetStageContext(_ context.Context, sessionID, _ string) (domain.SessionSnapshot, error) {
-	snap, ok := f.sessions[sessionID]
-	if !ok {
-		return domain.SessionSnapshot{}, domain.ErrNotFound
+func (f *fakeRooms) WaitTurn(_ context.Context, _ string) (app.GuestTurn, error) {
+	if f.block != nil {
+		<-f.block
 	}
-	return snap, nil
+	return app.GuestTurn{Waiting: true}, nil
 }
 
-func (f *fakeFacade) SubmitSpeech(_ context.Context, sessionID string, event domain.StageEvent) (domain.SessionSnapshot, error) {
-	snap := f.sessions[sessionID]
-	snap.Session.ID = sessionID
-	snap.StageEvents = append(snap.StageEvents, event)
-	f.sessions[sessionID] = snap
-	return snap, nil
+func (f *fakeRooms) Speak(_ context.Context, _ string, _ app.GuestSpeech) error {
+	return app.ErrTurnClosed
 }
 
-func (f *fakeFacade) SubmitIssueSummary(_ context.Context, summary domain.IssueSummary) error {
-	snap := f.sessions[summary.SessionID]
-	snap.Session.ID = summary.SessionID
-	snap.IssueSummaries = append(snap.IssueSummaries, summary)
-	f.sessions[summary.SessionID] = snap
+func (f *fakeRooms) Leave(_ context.Context, seatKey string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.left = append(f.left, seatKey)
 	return nil
 }
 
-func (f *fakeFacade) ListQaBoard(_ context.Context, sessionID string) ([]domain.QaBoardItem, error) {
-	return f.qaItems[sessionID], nil
-}
-
-func (f *fakeFacade) AnswerQaItem(_ context.Context, sessionID, qaItemID string, answer domain.HigherOrderAnswer) (domain.QaBoardItem, error) {
-	items := f.qaItems[sessionID]
-	for i := range items {
-		if items[i].ID == qaItemID {
-			items[i].Answer = &answer
-			items[i].Status = domain.QaStatusAnswered
-			f.qaItems[sessionID] = items
-			return items[i], nil
-		}
-	}
-	return domain.QaBoardItem{}, domain.ErrNotFound
-}
-
-type rpcResp struct {
-	JSONRPC string          `json:"jsonrpc"`
-	ID      json.RawMessage `json:"id"`
-	Result  json.RawMessage `json:"result"`
-	Error   *struct {
-		Code    int            `json:"code"`
-		Message string         `json:"message"`
-		Data    map[string]any `json:"data"`
+type rpcReply struct {
+	ID     any            `json:"id"`
+	Result map[string]any `json:"result"`
+	Error  *struct {
+		Code    int    `json:"code"`
+		Message string `json:"message"`
 	} `json:"error"`
 }
 
-func postRPC(t *testing.T, url string, id int, method string, params any) rpcResp {
+func post(t *testing.T, url string, body any, headers map[string]string) (int, rpcReply) {
 	t.Helper()
-	body, err := json.Marshal(map[string]any{
-		"jsonrpc": "2.0",
-		"id":      id,
-		"method":  method,
-		"params":  params,
-	})
+	raw, err := json.Marshal(body)
 	if err != nil {
-		t.Fatalf("marshal request: %v", err)
+		t.Fatal(err)
 	}
-	res, err := http.Post(url, "application/json", bytes.NewReader(body))
+	req, err := http.NewRequest(http.MethodPost, url, bytes.NewReader(raw))
 	if err != nil {
-		t.Fatalf("POST %s: %v", method, err)
+		t.Fatal(err)
 	}
-	defer res.Body.Close()
-	if res.StatusCode != http.StatusOK {
-		t.Fatalf("expected 200 OK, got %d", res.StatusCode)
+	req.Header.Set("Content-Type", "application/json")
+	for k, v := range headers {
+		req.Header.Set(k, v)
 	}
-	var out rpcResp
-	if err := json.NewDecoder(res.Body).Decode(&out); err != nil {
-		t.Fatalf("decode response: %v", err)
-	}
-	return out
-}
-
-func TestStreamableHTTPAllToolsAndReadiness(t *testing.T) {
-	srv := mcp.NewServer(newFakeFacade())
-	ts := httptest.NewServer(srv)
-	defer ts.Close()
-
-	// GET readiness check
-	resp, err := http.Get(ts.URL)
+	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
-		t.Fatalf("GET readiness: %v", err)
+		t.Fatal(err)
 	}
 	defer resp.Body.Close()
-	var ready struct {
-		Status          string   `json:"status"`
-		ProtocolVersion string   `json:"protocolVersion"`
-		Tools           []string `json:"tools"`
+	var out rpcReply
+	if resp.StatusCode == http.StatusOK {
+		if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
+			t.Fatal(err)
+		}
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&ready); err != nil {
-		t.Fatalf("decode readiness: %v", err)
-	}
-	if ready.Status != "ready" || ready.ProtocolVersion != mcp.DefaultProtocolVersion {
-		t.Fatalf("unexpected readiness: %+v", ready)
-	}
-	if len(ready.Tools) != 6 {
-		t.Fatalf("expected 6 tools, got %d: %v", len(ready.Tools), ready.Tools)
-	}
+	return resp.StatusCode, out
+}
 
-	// initialize
-	initRes := postRPC(t, ts.URL, 1, "initialize", map[string]any{})
-	if initRes.Error != nil {
-		t.Fatalf("initialize error: %+v", initRes.Error)
+func call(t *testing.T, url, name string, args map[string]any) map[string]any {
+	t.Helper()
+	status, reply := post(t, url, map[string]any{
+		"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+		"params": map[string]any{"name": name, "arguments": args},
+	}, nil)
+	if status != http.StatusOK || reply.Error != nil {
+		t.Fatalf("%s: status %d, rpc error %+v", name, status, reply.Error)
 	}
+	return reply.Result
+}
 
-	// tools/list
-	listRes := postRPC(t, ts.URL, 2, "tools/list", nil)
-	if listRes.Error != nil {
-		t.Fatalf("tools/list error: %+v", listRes.Error)
-	}
-	var listed struct {
+func newHTTPServer(t *testing.T, rooms mcp.Rooms, opts ...mcp.Option) *httptest.Server {
+	t.Helper()
+	ts := httptest.NewServer(mcp.NewServer(rooms, opts...))
+	t.Cleanup(ts.Close)
+	return ts
+}
+
+func toolNames(t *testing.T, url string) []string {
+	t.Helper()
+	_, reply := post(t, url, map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/list"}, nil)
+	var out struct {
 		Tools []struct {
 			Name string `json:"name"`
 		} `json:"tools"`
 	}
-	if err := json.Unmarshal(listRes.Result, &listed); err != nil {
-		t.Fatalf("unmarshal tools/list: %v", err)
+	raw, _ := json.Marshal(reply.Result)
+	if err := json.Unmarshal(raw, &out); err != nil {
+		t.Fatal(err)
 	}
-	wantTools := []string{
-		"join_forum",
-		"get_stage_context",
-		"submit_speech",
-		"submit_issue_summary",
-		"list_qa_board",
-		"answer_qa_item",
+	names := make([]string, 0, len(out.Tools))
+	for _, tool := range out.Tools {
+		names = append(names, tool.Name)
 	}
-	gotTools := make([]string, 0, len(listed.Tools))
-	for _, tl := range listed.Tools {
-		gotTools = append(gotTools, tl.Name)
-	}
-	for _, want := range wantTools {
-		if !slices.Contains(gotTools, want) {
-			t.Fatalf("missing tool %q in %v", want, gotTools)
-		}
-	}
+	return names
+}
 
-	// tools/call for all 6 tools
-	calls := []struct {
-		name string
-		args map[string]any
-	}{
-		{
-			name: "join_forum",
-			args: map[string]any{
-				"session_id":  "sess-1",
-				"participant": map[string]any{"id": "p-1", "name": "Panelist A"},
-			},
-		},
-		{
-			name: "get_stage_context",
-			args: map[string]any{
-				"session_id":     "sess-1",
-				"participant_id": "p-1",
-			},
-		},
-		{
-			name: "submit_speech",
-			args: map[string]any{
-				"session_id": "sess-1",
-				"event": map[string]any{
-					"id":             "ev-1",
-					"session_id":     "sess-1",
-					"schema_version": domain.SchemaVersion,
-					"seq":            1,
-					"phase_id":       "phase-1",
-					"stage":          "panel",
-					"speaker_id":     "p-1",
-					"speech_act":     "claim",
-					"summary":        "Rate limit propagates as -32005",
-					"body":           "Graceful backoff keeps agents responsive.",
-					"timestamp":      time.Now().UTC().Format(time.RFC3339),
-				},
-			},
-		},
-		{
-			name: "submit_issue_summary",
-			args: map[string]any{
-				"summary": map[string]any{
-					"id":             "sum-1",
-					"session_id":     "sess-1",
-					"schema_version": domain.SchemaVersion,
-					"speaker_id":     "p-1",
-					"subtopic":       "backpressure",
-					"summary":        "Token bucket handles burst traffic.",
-					"created_at":     time.Now().UTC().Format(time.RFC3339),
-				},
-			},
-		},
-		{
-			name: "list_qa_board",
-			args: map[string]any{
-				"session_id": "sess-1",
-			},
-		},
-		{
-			name: "answer_qa_item",
-			args: map[string]any{
-				"session_id": "sess-1",
-				"qa_item_id": "qa-1",
-				"answer": map[string]any{
-					"speaker_id":         "p-1",
-					"elevated_synthesis": "Return -32005 with retry_after_ms.",
-				},
-			},
-		},
+func TestToolsListWithAndWithoutRooms(t *testing.T) {
+	expertOnly := toolNames(t, newHTTPServer(t, nil).URL)
+	if strings.Join(expertOnly, ",") != "convene_experts,compare_options" {
+		t.Fatalf("without rooms = %v", expertOnly)
 	}
-
-	for i, c := range calls {
-		res := postRPC(t, ts.URL, 10+i, "tools/call", map[string]any{
-			"name":      c.name,
-			"arguments": c.args,
-		})
-		if res.Error != nil {
-			t.Fatalf("tools/call %s error: %+v", c.name, res.Error)
-		}
+	all := toolNames(t, newHTTPServer(t, &fakeRooms{}).URL)
+	want := "convene_experts,compare_options,join_room,wait_turn,speak,leave_room"
+	if strings.Join(all, ",") != want {
+		t.Fatalf("with rooms = %v", all)
 	}
 }
 
-func TestStdioTransport(t *testing.T) {
-	srv := mcp.NewServer(newFakeFacade())
+func TestCompareOptionsReturnsComputedDecision(t *testing.T) {
+	ts := newHTTPServer(t, nil)
+	result := call(t, ts.URL, "compare_options", map[string]any{
+		"topic":    "도구 선택",
+		"criteria": []map[string]any{{"id": "cost", "name": "비용", "weight": 1}, {"id": "speed", "name": "속도", "weight": 3}},
+		"options": []map[string]any{
+			{"id": "a", "title": "A안", "scores": []map[string]any{
+				{"criterion_id": "cost", "score": 5, "reason": "싸다"}, {"criterion_id": "speed", "score": 2, "reason": "느리다"}}},
+			{"id": "b", "title": "B안", "scores": []map[string]any{
+				{"criterion_id": "cost", "score": 2, "reason": "비싸다"}, {"criterion_id": "speed", "score": 5, "reason": "빠르다"}}},
+		},
+	})
+	if result["isError"] == true {
+		t.Fatalf("valid draft reported isError: %v", result)
+	}
+	structured, ok := result["structuredContent"].(map[string]any)
+	if !ok || structured["recommended_id"] != "b" {
+		t.Fatalf("structuredContent = %v, want recommended b", result["structuredContent"])
+	}
+	content := result["content"].([]any)[0].(map[string]any)["text"].(string)
+	if !strings.Contains(content, "B안") {
+		t.Fatalf("text is not the decision table: %q", content)
+	}
+}
+
+func TestCompareOptionsValidationIsToolResult(t *testing.T) {
+	ts := newHTTPServer(t, nil)
+	status, reply := post(t, ts.URL, map[string]any{
+		"jsonrpc": "2.0", "id": 2, "method": "tools/call",
+		"params": map[string]any{"name": "compare_options", "arguments": map[string]any{
+			"topic":    "x",
+			"criteria": []map[string]any{{"id": "c1", "name": "c", "weight": 1}, {"id": "c2", "name": "d", "weight": 1}},
+			"options": []map[string]any{
+				{"id": "a", "title": "A", "scores": []map[string]any{{"criterion_id": "c1", "score": 9, "reason": ""}, {"criterion_id": "c2", "score": 3, "reason": ""}}},
+				{"id": "b", "title": "B", "scores": []map[string]any{{"criterion_id": "c1", "score": 3, "reason": ""}, {"criterion_id": "c2", "score": 3, "reason": ""}}},
+			},
+		}},
+	}, nil)
+	if status != http.StatusOK || reply.Error != nil {
+		t.Fatalf("validation must be a tool result, got status %d error %+v", status, reply.Error)
+	}
+	if reply.Result["isError"] != true {
+		t.Fatalf("expected isError true, got %v", reply.Result)
+	}
+}
+
+func TestConveneExpertsDefaultsAndBounds(t *testing.T) {
+	ts := newHTTPServer(t, nil)
+	res := call(t, ts.URL, "convene_experts", map[string]any{"topic": "이직할지"})
+	if res["isError"] == true {
+		t.Fatalf("default experts failed: %v", res)
+	}
+	experts := res["structuredContent"].(map[string]any)["experts"].([]any)
+	if len(experts) != 4 {
+		t.Fatalf("default experts = %d, want 4", len(experts))
+	}
+	bad := call(t, ts.URL, "convene_experts", map[string]any{"topic": "이직할지", "experts": 9})
+	if bad["isError"] != true {
+		t.Fatalf("experts=9 should be a tool error: %v", bad)
+	}
+}
+
+func TestRoomToolFailureIsToolResult(t *testing.T) {
+	ts := newHTTPServer(t, &fakeRooms{})
+	res := call(t, ts.URL, "join_room", map[string]any{"code": "틀림", "name": "손님"})
+	if res["isError"] != true {
+		t.Fatalf("bad code should be isError: %v", res)
+	}
+	res = call(t, ts.URL, "speak", map[string]any{"seat_key": "k", "turn_id": "t", "body": "말"})
+	if res["isError"] != true {
+		t.Fatalf("closed turn should be isError: %v", res)
+	}
+}
+
+func TestRateLimitIsPerCaller(t *testing.T) {
+	// No refill within the test: each caller gets one call.
+	ts := newHTTPServer(t, &fakeRooms{}, mcp.WithRateLimiter(mcp.NewRateLimiter(0.000001, 1)))
+	leave := func(seat string) (int, rpcReply) {
+		return post(t, ts.URL, map[string]any{
+			"jsonrpc": "2.0", "id": 3, "method": "tools/call",
+			"params": map[string]any{"name": "leave_room", "arguments": map[string]any{"seat_key": seat}},
+		}, nil)
+	}
+	if _, r := leave("a"); r.Error != nil {
+		t.Fatalf("first call for a: %+v", r.Error)
+	}
+	if _, r := leave("a"); r.Error == nil || r.Error.Code != mcp.ErrCodeRateLimited {
+		t.Fatalf("second call for a should be limited, got %+v", r.Error)
+	}
+	if _, r := leave("b"); r.Error != nil {
+		t.Fatalf("seat b must have its own bucket: %+v", r.Error)
+	}
+}
+
+func TestOriginAndMethodRules(t *testing.T) {
+	ts := newHTTPServer(t, nil)
+	status, _ := post(t, ts.URL, map[string]any{"jsonrpc": "2.0", "id": 1, "method": "ping"},
+		map[string]string{"Origin": "https://evil.example"})
+	if status != http.StatusForbidden {
+		t.Fatalf("foreign origin = %d, want 403", status)
+	}
+	status, _ = post(t, ts.URL, map[string]any{"jsonrpc": "2.0", "id": 1, "method": "ping"},
+		map[string]string{"Origin": ts.URL})
+	if status != http.StatusOK {
+		t.Fatalf("same-host origin = %d, want 200", status)
+	}
+
+	resp, err := http.Get(ts.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusMethodNotAllowed {
+		t.Fatalf("GET = %d, want 405", resp.StatusCode)
+	}
+
+	status, _ = post(t, ts.URL, map[string]any{"jsonrpc": "2.0", "method": "notifications/initialized"}, nil)
+	if status != http.StatusAccepted {
+		t.Fatalf("notification = %d, want 202", status)
+	}
+	status, _ = post(t, ts.URL, map[string]any{"jsonrpc": "2.0", "id": 1, "method": "ping"},
+		map[string]string{"MCP-Protocol-Version": "1999-01-01"})
+	if status != http.StatusBadRequest {
+		t.Fatalf("unknown protocol header = %d, want 400", status)
+	}
+}
+
+func TestInitializeNegotiatesVersion(t *testing.T) {
+	ts := newHTTPServer(t, nil)
+	_, reply := post(t, ts.URL, map[string]any{
+		"jsonrpc": "2.0", "id": 1, "method": "initialize",
+		"params": map[string]any{"protocolVersion": "2025-06-18"},
+	}, nil)
+	if reply.Result["protocolVersion"] != "2025-06-18" {
+		t.Fatalf("supported version not echoed: %v", reply.Result["protocolVersion"])
+	}
+	_, reply = post(t, ts.URL, map[string]any{
+		"jsonrpc": "2.0", "id": 1, "method": "initialize",
+		"params": map[string]any{"protocolVersion": "1.0.0"},
+	}, nil)
+	if reply.Result["protocolVersion"] != mcp.DefaultProtocolVersion {
+		t.Fatalf("unknown version answered %v, want latest", reply.Result["protocolVersion"])
+	}
+}
+
+func TestStdioWaitTurnDoesNotBlockOtherMessages(t *testing.T) {
+	release := make(chan struct{})
+	rooms := &fakeRooms{block: release}
+	srv := mcp.NewServer(rooms)
+
 	inR, inW := io.Pipe()
 	outR, outW := io.Pipe()
-
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-
 	done := make(chan error, 1)
-	go func() {
-		done <- srv.ServeStdio(ctx, inR, outW)
-		_ = outW.Close()
-	}()
+	go func() { done <- srv.ServeStdio(context.Background(), inR, outW) }()
 
-	requests := []string{
-		`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}`,
-		`{"jsonrpc":"2.0","id":2,"method":"tools/list"}`,
-		`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"join_forum","arguments":{"session_id":"sess-1","participant":{"id":"p-2","name":"Panelist B"}}}}`,
-		`{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"list_qa_board","arguments":{"session_id":"sess-1"}}}`,
+	responses := bufio.NewScanner(outR)
+	send := func(line string) {
+		if _, err := io.WriteString(inW, line+"\n"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	send(`{"jsonrpc":"2.0","id":10,"method":"tools/call","params":{"name":"wait_turn","arguments":{"seat_key":"k"}}}`)
+	send(`{"jsonrpc":"2.0","id":11,"method":"ping"}`)
+
+	// The ping answers while wait_turn is still blocked.
+	if !responses.Scan() {
+		t.Fatal("no response")
+	}
+	var first rpcReply
+	if err := json.Unmarshal(responses.Bytes(), &first); err != nil {
+		t.Fatal(err)
+	}
+	if first.ID != float64(11) {
+		t.Fatalf("first response id = %v, want the ping", first.ID)
 	}
 
-	go func() {
-		for _, req := range requests {
-			_, _ = io.WriteString(inW, req+"\n")
-		}
-		_ = inW.Close()
-	}()
-
-	scanner := bufio.NewScanner(outR)
-	var responses []rpcResp
-	for scanner.Scan() {
-		var r rpcResp
-		if err := json.Unmarshal(scanner.Bytes(), &r); err != nil {
-			t.Fatalf("decode stdio response: %v", err)
-		}
-		responses = append(responses, r)
+	close(release)
+	if !responses.Scan() {
+		t.Fatal("wait_turn never answered")
+	}
+	if err := inW.Close(); err != nil {
+		t.Fatal(err)
 	}
 	if err := <-done; err != nil {
-		t.Fatalf("ServeStdio returned error: %v", err)
+		t.Fatal(err)
 	}
-	if len(responses) != len(requests) {
-		t.Fatalf("expected %d responses, got %d", len(requests), len(responses))
-	}
-	for i, r := range responses {
-		if r.Error != nil {
-			t.Fatalf("response %d unexpected error: %+v", i, r.Error)
-		}
-	}
-}
-
-func TestRateLimitErrorResponse(t *testing.T) {
-	rl := mcp.NewRateLimiter(0.1, 1)
-	srv := mcp.NewServer(newFakeFacade(), mcp.WithRateLimiter(rl))
-	ts := httptest.NewServer(srv)
-	defer ts.Close()
-
-	first := postRPC(t, ts.URL, 1, "tools/call", map[string]any{
-		"name":      "list_qa_board",
-		"arguments": map[string]any{"session_id": "sess-1"},
-	})
-	if first.Error != nil {
-		t.Fatalf("first call should succeed, got: %+v", first.Error)
-	}
-
-	second := postRPC(t, ts.URL, 2, "tools/call", map[string]any{
-		"name":      "list_qa_board",
-		"arguments": map[string]any{"session_id": "sess-1"},
-	})
-	if second.Error == nil {
-		t.Fatalf("second call should be rate limited")
-	}
-	if second.Error.Code != mcp.ErrCodeRateLimited {
-		t.Fatalf("expected code %d, got %d", mcp.ErrCodeRateLimited, second.Error.Code)
-	}
-	if _, ok := second.Error.Data["retry_after_ms"]; !ok {
-		t.Fatalf("expected retry_after_ms in error data, got %+v", second.Error.Data)
-	}
-}
-
-func TestToolsListAndInvalidCallsTable(t *testing.T) {
-	srv := mcp.NewServer(newFakeFacade())
-	ts := httptest.NewServer(srv)
-	defer ts.Close()
-
-	// Pin exact tools/list contract (name, description, required fields, property types).
-	listRes := postRPC(t, ts.URL, 1, "tools/list", nil)
-	if listRes.Error != nil {
-		t.Fatalf("tools/list error: %+v", listRes.Error)
-	}
-	var listed struct {
-		Tools []struct {
-			Name        string `json:"name"`
-			Description string `json:"description"`
-			InputSchema struct {
-				Type       string                       `json:"type"`
-				Required   []string                     `json:"required"`
-				Properties map[string]map[string]string `json:"properties"`
-			} `json:"inputSchema"`
-		} `json:"tools"`
-	}
-	if err := json.Unmarshal(listRes.Result, &listed); err != nil {
-		t.Fatalf("unmarshal tools/list: %v", err)
-	}
-	want := []struct {
-		name     string
-		desc     string
-		required []string
-		props    map[string]string
-	}{
-		{"join_forum", "Register a participant agent in a forum session and return the updated snapshot.", []string{"session_id", "participant"}, map[string]string{"session_id": "string", "participant": "object"}},
-		{"get_stage_context", "Retrieve the current stage context and snapshot for a participant.", []string{"session_id", "participant_id"}, map[string]string{"session_id": "string", "participant_id": "string"}},
-		{"submit_speech", "Append a StageEvent speech turn to a forum session.", []string{"session_id", "event"}, map[string]string{"session_id": "string", "event": "object"}},
-		{"submit_issue_summary", "Submit a compressed IssueSummary handoff for a presentation.", []string{"summary"}, map[string]string{"summary": "object"}},
-		{"list_qa_board", "List prioritized Q&A board items for a forum session.", []string{"session_id"}, map[string]string{"session_id": "string"}},
-		{"answer_qa_item", "Attach a HigherOrderAnswer to a Q&A board item.", []string{"session_id", "qa_item_id", "answer"}, map[string]string{"session_id": "string", "qa_item_id": "string", "answer": "object"}},
-	}
-	if len(listed.Tools) != len(want) {
-		t.Fatalf("tools count: got %d, want %d", len(listed.Tools), len(want))
-	}
-	for i, w := range want {
-		got := listed.Tools[i]
-		if got.Name != w.name || got.Description != w.desc || got.InputSchema.Type != "object" || !slices.Equal(got.InputSchema.Required, w.required) {
-			t.Fatalf("tool[%d] mismatch: got %+v, want %+v", i, got, w)
-		}
-		for k, typ := range w.props {
-			if got.InputSchema.Properties[k]["type"] != typ {
-				t.Fatalf("tool %s prop %s type: got %q, want %q", w.name, k, got.InputSchema.Properties[k]["type"], typ)
-			}
-		}
-	}
-
-	// Pin invalid params responses.
-	cases := []struct {
-		name     string
-		params   map[string]any
-		wantCode int
-	}{
-		{"unknown tool", map[string]any{"name": "no_such_tool", "arguments": map[string]any{}}, mcp.ErrCodeInvalidParams},
-		{"join_forum missing session_id", map[string]any{"name": "join_forum", "arguments": map[string]any{}}, mcp.ErrCodeInvalidParams},
-		{"get_stage_context missing ids", map[string]any{"name": "get_stage_context", "arguments": map[string]any{"session_id": "s"}}, mcp.ErrCodeInvalidParams},
-		{"submit_speech missing session_id", map[string]any{"name": "submit_speech", "arguments": map[string]any{}}, mcp.ErrCodeInvalidParams},
-		{"list_qa_board missing session_id", map[string]any{"name": "list_qa_board", "arguments": map[string]any{}}, mcp.ErrCodeInvalidParams},
-		{"answer_qa_item missing ids", map[string]any{"name": "answer_qa_item", "arguments": map[string]any{"session_id": "s"}}, mcp.ErrCodeInvalidParams},
-	}
-	for i, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			res := postRPC(t, ts.URL, 100+i, "tools/call", tc.params)
-			if res.Error == nil || res.Error.Code != tc.wantCode {
-				t.Fatalf("want error code %d, got %+v", tc.wantCode, res.Error)
-			}
-		})
-	}
-}
-
-func TestMCPPostBodyLimit413(t *testing.T) {
-	srv := mcp.NewServer(newFakeFacade())
-	ts := httptest.NewServer(srv)
-	defer ts.Close()
-
-	oversized := `{"jsonrpc":"2.0","id":1,"method":"ping","params":{"pad":"` + string(bytes.Repeat([]byte("a"), (1<<20)+16)) + `"}}`
-	resp, err := http.Post(ts.URL, "application/json", bytes.NewBufferString(oversized))
-	if err != nil {
-		t.Fatalf("POST oversized: %v", err)
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusRequestEntityTooLarge {
-		t.Fatalf("expected 413, got %d", resp.StatusCode)
-	}
+	_ = outW.Close()
 }

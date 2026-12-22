@@ -144,7 +144,7 @@ func (h *Hub) ServeWS(
 	sessionID string,
 	loadSnapshot func(ctx context.Context) (domain.SessionSnapshot, error),
 ) {
-	conn, err := websocket.Accept(w, r, nil)
+	conn, err := websocket.Accept(w, r, &websocket.AcceptOptions{CompressionMode: websocket.CompressionNoContextTakeover})
 	if err != nil {
 		return
 	}

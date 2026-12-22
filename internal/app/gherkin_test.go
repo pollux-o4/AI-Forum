@@ -137,9 +137,10 @@ func (w *forumWorld) react(id string, votes, comments int) {
 	_, err := w.UpvoteQaItem(w.ctx, "s", id, "voter", votes)
 	w.must(err)
 	for i := range comments {
-		w.must(w.AddQaContribution(w.ctx, "s", id, domain.AudienceContribution{
+		_, err := w.AddQaContribution(w.ctx, "s", id, domain.AudienceContribution{
 			ID: fmt.Sprintf("%s-%d", id, i), AuthorID: "a", Kind: domain.ContributionExperience, Body: "경험",
-		}))
+		})
+		w.must(err)
 	}
 }
 

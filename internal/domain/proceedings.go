@@ -18,6 +18,7 @@ type ForumProceedings struct {
 	Agreements       []string        `json:"agreements"`
 	OpenTradeoffs    []string        `json:"open_tradeoffs"`
 	TopQA            []QaBoardItem   `json:"top_qa,omitempty"`
+	Decision         *Decision       `json:"decision,omitempty"`
 	SpinOffSeedTopic []string        `json:"spinoff_seed_topics"`
 	CreatedAt        time.Time       `json:"created_at,omitempty"`
 }
@@ -46,6 +47,9 @@ func (fp ForumProceedings) Validate() error {
 func (fp ForumProceedings) ToMarkdown() string {
 	var b strings.Builder
 	b.WriteString("# AI-Forum 회의록: " + fp.Topic + "\n\n")
+	if fp.Decision != nil {
+		b.WriteString(strings.ReplaceAll(fp.Decision.ToMarkdown(), "\n## ", "\n### ")[len("# "+fp.Decision.Topic)+2:] + "\n")
+	}
 	b.WriteString("## 1. 개회 프레임 (DiscussionFrame)\n")
 	if fp.Frame.FramedBy != "" {
 		b.WriteString("- 작성 주체: `" + string(fp.Frame.FramedBy) + "`\n")

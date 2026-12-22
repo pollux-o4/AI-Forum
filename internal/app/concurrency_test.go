@@ -138,7 +138,8 @@ func Test_forum_002_every_board_change_holds_the_qa_lock(t *testing.T) {
 	}
 	_, err := o.UpvoteQaItem(ctx, "s", "a", "v", 1)
 	must(err)
-	must(o.AddQaContribution(ctx, "s", "a", domain.AudienceContribution{ID: "c", AuthorID: "v", Kind: domain.ContributionBelief, Body: "c"}))
+	_, err = o.AddQaContribution(ctx, "s", "a", domain.AudienceContribution{ID: "c", AuthorID: "v", Kind: domain.ContributionBelief, Body: "c"})
+	must(err)
 	_, err = o.MergeQaItems(ctx, "s", "b", "a")
 	must(err)
 	_, err = o.DeferQaItem(ctx, "s", "b")

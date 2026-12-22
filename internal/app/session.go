@@ -2,6 +2,7 @@ package app
 
 import (
 	"ai-forum/internal/domain"
+	"cmp"
 	"context"
 	"errors"
 	"slices"
@@ -15,9 +16,9 @@ func (o *Orchestrator) CreateSession(ctx context.Context, input CreateSessionInp
 	if err := o.ensureStore(); err != nil {
 		return domain.SessionSnapshot{}, err
 	}
-	topic := strings.TrimSpace(input.Topic)
-	if topic == "" {
-		return domain.SessionSnapshot{}, errors.New("session topic is required")
+	topic, err := cleanTopic(input.Topic)
+	if err != nil {
+		return domain.SessionSnapshot{}, err
 	}
 	if err := domain.ValidateLineupDiversity(input.Participants); err != nil {
 		return domain.SessionSnapshot{}, err
@@ -46,12 +47,14 @@ func (o *Orchestrator) CreateSession(ctx context.Context, input CreateSessionInp
 
 	sessionID := strings.TrimSpace(input.ID)
 	if sessionID == "" {
-		sessionID = o.nextID("session")
+		sessionID = randomID("session") // 주소를 아는 사람만 볼 수 있으므로 짐작할 수 없어야 한다.
 	}
 	now := time.Now().UTC()
 
 	session := domain.ForumSession{
 		ID:                sessionID,
+		OwnerID:           input.OwnerID,
+		Engine:            cmp.Or(input.Engine, domain.EngineDemo),
 		SchemaVersion:     domain.SchemaVersion,
 		Topic:             topic,
 		Blueprint:         bp,
@@ -102,6 +105,12 @@ func (o *Orchestrator) CreateSession(ctx context.Context, input CreateSessionInp
 		items := make([]domain.QaBoardItem, len(input.SeedQaItems))
 		nowStr := now.Format(time.RFC3339Nano)
 		for i, item := range input.SeedQaItems {
+			// 예시 질문은 모든 포럼이 같은 원본에서 온다. 포럼마다 새 id를 준다.
+			item.ID = ""
+			item.Contributions = slices.Clone(item.Contributions)
+			for k := range item.Contributions {
+				item.Contributions[k].ID = o.nextID("contrib")
+			}
 			prepared := o.prepareQaItem(sessionID, item, nowStr)
 			if err := prepared.Validate(); err != nil {
 				return domain.SessionSnapshot{}, err
@@ -127,11 +136,17 @@ func (o *Orchestrator) StartSession(ctx context.Context, sessionID string) (doma
 	if err := o.ensureStore(); err != nil {
 		return domain.SessionSnapshot{}, err
 	}
+	snap, err := o.store.LoadSessionSnapshot(ctx, sessionID)
+	if err != nil {
+		return domain.SessionSnapshot{}, err
+	}
+	if _, err := o.admit(ctx, snap); err != nil {
+		return domain.SessionSnapshot{}, err
+	}
 	session, err := o.mutateSession(ctx, sessionID, func(s *domain.ForumSession) error {
-		if s.Status == domain.StatusCompleted {
-			return nil
+		if s.Status != domain.StatusCompleted {
+			s.Status = domain.StatusRunning
 		}
-		s.Status = domain.StatusRunning
 		return nil
 	})
 	if err != nil {
@@ -166,6 +181,15 @@ func (o *Orchestrator) SetControlMode(ctx context.Context, sessionID string, mod
 	return o.store.LoadSessionSnapshot(ctx, sessionID)
 }
 
+// OwnerOf returns the account that opened the forum, without loading the forum's history.
+func (o *Orchestrator) OwnerOf(ctx context.Context, sessionID string) (string, error) {
+	if err := o.ensureStore(); err != nil {
+		return "", err
+	}
+	session, err := o.store.GetSession(ctx, sessionID)
+	return session.OwnerID, err
+}
+
 // CreateSpinOff launches a follow-up forum session inheriting source participants (FORUM-003).
 func (o *Orchestrator) CreateSpinOff(ctx context.Context, sourceSessionID, seedTopic string) (domain.SessionSnapshot, error) {
 	if err := o.ensureStore(); err != nil {
@@ -183,6 +207,8 @@ func (o *Orchestrator) CreateSpinOff(ctx context.Context, sourceSessionID, seedT
 		topic = snap.Session.Topic + " (후속 포럼)"
 	}
 	return o.CreateSession(ctx, CreateSessionInput{
+		OwnerID:      snap.Session.OwnerID,
+		Engine:       snap.Session.Engine,
 		Topic:        topic,
 		Blueprint:    domain.DefaultStandardForumBlueprint(),
 		Participants: snap.Session.Participants,
@@ -199,12 +225,12 @@ func (o *Orchestrator) GetSnapshot(ctx context.Context, sessionID string) (domai
 	return o.store.LoadSessionSnapshot(ctx, sessionID)
 }
 
-// ListSessions returns all persisted forum sessions.
-func (o *Orchestrator) ListSessions(ctx context.Context) ([]domain.ForumSession, error) {
+// ListSessions returns the forums owned by one account.
+func (o *Orchestrator) ListSessions(ctx context.Context, ownerID string) ([]domain.ForumSession, error) {
 	if err := o.ensureStore(); err != nil {
 		return nil, err
 	}
-	return o.store.ListSessions(ctx)
+	return o.store.ListSessions(ctx, ownerID)
 }
 
 // GetProceedingsMarkdown returns the Korean Markdown export for a session's proceedings.

@@ -6,7 +6,6 @@ import (
 	"errors"
 	"io/fs"
 	"net/http"
-	"strings"
 
 	"ai-forum/internal/app"
 	"ai-forum/internal/domain"
@@ -32,6 +31,14 @@ type HandlerOptions struct {
 	MCPHandler  http.Handler
 	Presets     []PresetDTO
 	BuildLineup func(topic string) []domain.Participant
+	// Accounts turns on accounts and ownership. Nil keeps the open, unowned API.
+	Accounts *app.Accounts
+	Analyst  *app.Analyst
+	Guests   Inviter
+	// HostedReady says a model provider is configured, so "engine": "hosted" is honoured.
+	HostedReady bool
+	// NewSessionFor runs once after a new account opens, e.g. to seed a first forum. May be nil.
+	NewSessionFor func(ctx context.Context, account domain.Account)
 }
 
 // NewHandler wires inbound HTTP/API boundaries and SPA static fallback (ADR-0007, ADR-0008).
@@ -51,18 +58,27 @@ func NewHandlerWithOptions(svc *app.Service, staticFS fs.FS, opts HandlerOptions
 	mux.HandleFunc("GET /api/sessions", h.handleListSessions)
 	mux.HandleFunc("POST /api/sessions", h.handleCreateSession)
 	mux.HandleFunc("GET /api/sessions/{id}/snapshot", h.handleGetSnapshot)
-	mux.HandleFunc("POST /api/sessions/{id}/start", h.handleStartSession)
-	mux.HandleFunc("POST /api/sessions/{id}/step", h.handleStepNext)
-	mux.HandleFunc("POST /api/sessions/{id}/mode", h.handleSetMode)
-	mux.HandleFunc("POST /api/sessions/{id}/intervene", h.handleIntervene)
-	mux.HandleFunc("POST /api/sessions/{id}/qa", h.handleSubmitQa)
-	mux.HandleFunc("POST /api/sessions/{id}/qa/{qaId}/contributions", h.handleAddQaContribution)
-	mux.HandleFunc("POST /api/sessions/{id}/qa/{qaId}/upvote", h.handleUpvoteQa)
-	mux.HandleFunc("POST /api/sessions/{id}/qa/{qaId}/merge", h.handleMergeQa)
-	mux.HandleFunc("POST /api/sessions/{id}/qa/{qaId}/defer", h.handleDeferQa)
-	mux.HandleFunc("POST /api/sessions/{id}/qa/{qaId}/answer", h.handleAnswerQa)
+	mux.HandleFunc("POST /api/sessions/{id}/start", h.owned(h.handleStartSession))
+	mux.HandleFunc("POST /api/sessions/{id}/step", h.owned(h.handleStepNext))
+	mux.HandleFunc("POST /api/sessions/{id}/mode", h.owned(h.handleSetMode))
+	mux.HandleFunc("POST /api/sessions/{id}/intervene", h.owned(h.handleIntervene))
+	mux.HandleFunc("POST /api/sessions/{id}/qa", h.owned(h.handleSubmitQa))
+	mux.HandleFunc("POST /api/sessions/{id}/qa/{qaId}/contributions", h.owned(h.handleAddQaContribution))
+	mux.HandleFunc("POST /api/sessions/{id}/qa/{qaId}/upvote", h.owned(h.handleUpvoteQa))
+	mux.HandleFunc("POST /api/sessions/{id}/qa/{qaId}/merge", h.owned(h.handleMergeQa))
+	mux.HandleFunc("POST /api/sessions/{id}/qa/{qaId}/defer", h.owned(h.handleDeferQa))
+	mux.HandleFunc("POST /api/sessions/{id}/qa/{qaId}/answer", h.owned(h.handleAnswerQa))
 	mux.HandleFunc("GET /api/sessions/{id}/proceedings", h.handleProceedings)
-	mux.HandleFunc("POST /api/sessions/{id}/spinoff", h.handleSpinOff)
+	mux.HandleFunc("POST /api/sessions/{id}/spinoff", h.owned(h.handleSpinOff))
+	if opts.Accounts != nil {
+		h.registerAccountRoutes(mux)
+	}
+	if opts.Analyst != nil {
+		h.registerAnalysisRoutes(mux)
+	}
+	if opts.Guests != nil {
+		h.registerGuestRoutes(mux)
+	}
 
 	mux.HandleFunc("GET /ws/sessions/{id}", h.handleWS)
 
@@ -76,7 +92,7 @@ func NewHandlerWithOptions(svc *app.Service, staticFS fs.FS, opts HandlerOptions
 	mux.Handle("/api/", http.NotFoundHandler())
 	mux.Handle("/ws/", http.NotFoundHandler())
 	mux.Handle("/", spaHandler(staticFS))
-	return mux
+	return h.gate(mux)
 }
 
 type apiHandler struct {
@@ -97,7 +113,7 @@ func (h *apiHandler) orch(w http.ResponseWriter) *app.Orchestrator {
 	return o
 }
 
-const maxBodyBytes = 1 << 20
+const maxBodyBytes = 64 << 10
 
 // callJSON runs the shared orch -> optional/required JSON decode -> service call -> JSON response pipeline.
 func callJSON[Req any](
@@ -114,13 +130,7 @@ func callJSON[Req any](
 	}
 	var req Req
 	if !optionalBody || (r.Body != nil && r.ContentLength != 0) {
-		if err := decodeJSON(w, r, &req); err != nil {
-			var maxErr *http.MaxBytesError
-			if errors.As(err, &maxErr) {
-				writeError(w, http.StatusRequestEntityTooLarge, err.Error())
-				return
-			}
-			writeError(w, http.StatusBadRequest, err.Error())
+		if !decodeBody(w, r, &req) {
 			return
 		}
 	}
@@ -128,7 +138,7 @@ func callJSON[Req any](
 	if err != nil {
 		var br badRequestError
 		if errors.As(err, &br) {
-			writeError(w, http.StatusBadRequest, br.msg)
+			writeCoded(w, http.StatusBadRequest, "invalid_request", br.msg)
 			return
 		}
 		writeStatusError(w, err)
@@ -152,6 +162,20 @@ func (h *apiHandler) handleWS(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// decodeBody reads a JSON body and answers 400 or 413 itself when it cannot.
+func decodeBody(w http.ResponseWriter, r *http.Request, dst any) bool {
+	if err := decodeJSON(w, r, dst); err != nil {
+		var maxErr *http.MaxBytesError
+		if errors.As(err, &maxErr) {
+			writeCoded(w, http.StatusRequestEntityTooLarge, "too_large", err.Error())
+			return false
+		}
+		writeCoded(w, http.StatusBadRequest, "invalid_request", err.Error())
+		return false
+	}
+	return true
+}
+
 func decodeJSON(w http.ResponseWriter, r *http.Request, dst any) error {
 	if r.Body == nil {
 		return errors.New("request body is required")
@@ -167,19 +191,4 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 
 func writeError(w http.ResponseWriter, status int, msg string) {
 	writeJSON(w, status, map[string]string{"error": msg})
-}
-
-func writeStatusError(w http.ResponseWriter, err error) {
-	msg := err.Error()
-	lower := strings.ToLower(msg)
-	switch {
-	case errors.Is(err, app.ErrQuestionClosed):
-		writeError(w, http.StatusConflict, msg)
-	case strings.Contains(lower, "not found"):
-		writeError(w, http.StatusNotFound, msg)
-	case strings.Contains(lower, "invalid"), strings.Contains(lower, "required"):
-		writeError(w, http.StatusBadRequest, msg)
-	default:
-		writeError(w, http.StatusInternalServerError, msg)
-	}
 }

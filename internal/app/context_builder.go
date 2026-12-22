@@ -7,35 +7,16 @@ import (
 
 // ContextBudget bounds the structured context passed to an AgentDriver (COST-001).
 type ContextBudget struct {
-	MaxRecentTurns   int
-	MaxBodyChars     int
-	TokenBudget      int
-	MaxTurnsPerAgent int
+	MaxRecentTurns int
+	MaxBodyChars   int
 }
 
 // DefaultContextBudget returns the canonical token-minimizing context budget (COST-001).
 func DefaultContextBudget() ContextBudget {
 	return ContextBudget{
-		MaxRecentTurns:   4,
-		MaxBodyChars:     1200,
-		TokenBudget:      12000,
-		MaxTurnsPerAgent: 6,
+		MaxRecentTurns: 4,
+		MaxBodyChars:   1200,
 	}
-}
-
-// SummaryWrapUpMode reports whether the session has reached 85% of the token budget
-// and should transition into wrap-up/synthesis mode (COST-001).
-func SummaryWrapUpMode(totalTokens int) bool {
-	return SummaryWrapUpModeWithBudget(totalTokens, DefaultContextBudget())
-}
-
-// SummaryWrapUpModeWithBudget reports whether totalTokens meets or exceeds 85% of budget.TokenBudget.
-func SummaryWrapUpModeWithBudget(totalTokens int, budget ContextBudget) bool {
-	tb := budget.TokenBudget
-	if tb <= 0 {
-		tb = DefaultContextBudget().TokenBudget
-	}
-	return totalTokens >= int(float64(tb)*0.85)
 }
 
 // BuildTurnContext constructs the minimal structured TurnContext for a speaker (COST-001).
@@ -86,6 +67,7 @@ func BuildTurnContextWithBudget(
 
 	ctx := domain.TurnContext{
 		SessionID:    session.ID,
+		Engine:       session.Engine,
 		Topic:        session.Topic,
 		Phase:        phase,
 		Speaker:      speaker,

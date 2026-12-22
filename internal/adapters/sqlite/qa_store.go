@@ -67,13 +67,12 @@ func (s *Store) SaveQaItems(ctx context.Context, items ...domain.QaBoardItem) er
 	return inTx(ctx, s.db, func(tx *sql.Tx) error {
 		for _, p := range prepared {
 			item := p.item
-			_, err := tx.ExecContext(ctx, `
+			res, err := tx.ExecContext(ctx, `
 INSERT INTO qa_items (
 	id, session_id, schema_version, issue_id, kind, prompt,
 	upvotes, priority_score, merged_from_json, status, answer_json, created_at, updated_at
 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT(id) DO UPDATE SET
-	session_id = excluded.session_id,
 	schema_version = excluded.schema_version,
 	issue_id = excluded.issue_id,
 	kind = excluded.kind,
@@ -84,17 +83,18 @@ ON CONFLICT(id) DO UPDATE SET
 	status = excluded.status,
 	answer_json = excluded.answer_json,
 	updated_at = excluded.updated_at
+WHERE session_id = excluded.session_id
 `,
 				item.ID, item.SessionID, p.schemaVersion, item.IssueID, string(item.Kind),
 				item.Prompt, item.Upvotes, item.PriorityScore, p.mergedJSON, string(p.status),
 				p.ansJSON, item.CreatedAt, item.UpdatedAt,
 			)
-			if err != nil {
+			if err := savedInForum(res, err); err != nil {
 				return fmt.Errorf("upsert qa item %s: %w", item.ID, err)
 			}
 
 			for _, c := range item.Contributions {
-				_, err := tx.ExecContext(ctx, `
+				res, err := tx.ExecContext(ctx, `
 INSERT INTO qa_comments (id, session_id, qa_item_id, author_id, kind, body, created_at)
 VALUES (?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT(id) DO UPDATE SET
@@ -103,10 +103,11 @@ ON CONFLICT(id) DO UPDATE SET
 	kind = excluded.kind,
 	body = excluded.body,
 	created_at = excluded.created_at
+WHERE session_id = excluded.session_id
 `,
 					c.ID, item.SessionID, item.ID, c.AuthorID, string(c.Kind), c.Body, c.CreatedAt,
 				)
-				if err != nil {
+				if err := savedInForum(res, err); err != nil {
 					return fmt.Errorf("upsert qa comment %s: %w", c.ID, err)
 				}
 			}

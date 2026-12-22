@@ -45,10 +45,12 @@ func (o *Orchestrator) mutateQaItem(ctx context.Context, sessionID, qaItemID str
 	return item, nil
 }
 
-func (o *Orchestrator) publishQaItemIfPresent(ctx context.Context, sessionID, qaItemID string) {
-	if item, err := o.store.GetQaItem(ctx, sessionID, qaItemID); err == nil {
+func (o *Orchestrator) publishQaItem(ctx context.Context, sessionID, qaItemID string) (domain.QaBoardItem, error) {
+	item, err := o.store.GetQaItem(ctx, sessionID, qaItemID)
+	if err == nil {
 		o.publish(sessionID, domain.WsQaUpdate, 0, item)
 	}
+	return item, err
 }
 
 // SubmitQaItem creates and persists a new Q&A board item.
@@ -71,9 +73,9 @@ func (o *Orchestrator) SubmitQaItem(ctx context.Context, sessionID string, item 
 }
 
 // AddQaContribution appends an audience experience/alternative/convention/belief/heuristic to a Q&A item.
-func (o *Orchestrator) AddQaContribution(ctx context.Context, sessionID, qaItemID string, contrib domain.AudienceContribution) error {
+func (o *Orchestrator) AddQaContribution(ctx context.Context, sessionID, qaItemID string, contrib domain.AudienceContribution) (domain.QaBoardItem, error) {
 	if err := o.ensureStore(); err != nil {
-		return err
+		return domain.QaBoardItem{}, err
 	}
 	if contrib.ID == "" {
 		contrib.ID = o.nextID("contrib")
@@ -85,16 +87,15 @@ func (o *Orchestrator) AddQaContribution(ctx context.Context, sessionID, qaItemI
 	rt.qaMu.Lock()
 	defer rt.qaMu.Unlock()
 	if err := o.store.AddQaContribution(ctx, sessionID, qaItemID, contrib); err != nil {
-		return err
+		return domain.QaBoardItem{}, err
 	}
-	o.publishQaItemIfPresent(ctx, sessionID, qaItemID)
-	return nil
+	return o.publishQaItem(ctx, sessionID, qaItemID)
 }
 
-// UpvoteQaItem records a vote on a Q&A item and returns the updated upvote total.
-func (o *Orchestrator) UpvoteQaItem(ctx context.Context, sessionID, qaItemID, voterID string, delta int) (int, error) {
+// UpvoteQaItem records a vote on a Q&A item and returns the updated item.
+func (o *Orchestrator) UpvoteQaItem(ctx context.Context, sessionID, qaItemID, voterID string, delta int) (domain.QaBoardItem, error) {
 	if err := o.ensureStore(); err != nil {
-		return 0, err
+		return domain.QaBoardItem{}, err
 	}
 	rec := domain.QaUpvoteRecord{
 		ID:        o.nextID("vote"),
@@ -107,12 +108,10 @@ func (o *Orchestrator) UpvoteQaItem(ctx context.Context, sessionID, qaItemID, vo
 	rt := o.runtimeFor(sessionID)
 	rt.qaMu.Lock()
 	defer rt.qaMu.Unlock()
-	total, err := o.store.RecordQaUpvote(ctx, rec)
-	if err != nil {
-		return 0, err
+	if _, err := o.store.RecordQaUpvote(ctx, rec); err != nil {
+		return domain.QaBoardItem{}, err
 	}
-	o.publishQaItemIfPresent(ctx, sessionID, qaItemID)
-	return total, nil
+	return o.publishQaItem(ctx, sessionID, qaItemID)
 }
 
 // MergeQaItems folds sourceID into targetID atomically without losing contributions or upvotes (FORUM-002).

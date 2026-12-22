@@ -1,6 +1,7 @@
 package sqlite
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -11,7 +12,7 @@ import (
 )
 
 const sessionSelectCols = `
-	id, schema_version, topic, blueprint_json, current_phase_index,
+	id, owner_id, engine, schema_version, topic, blueprint_json, current_phase_index,
 	current_stage, control_mode, venue_theme, status, created_at, updated_at`
 
 func scanSession(scan func(...any) error) (domain.ForumSession, error) {
@@ -26,7 +27,7 @@ func scanSession(scan func(...any) error) (domain.ForumSession, error) {
 		updatedAt  string
 	)
 	err := scan(
-		&sess.ID, &sess.SchemaVersion, &sess.Topic, &bpJSON, &sess.CurrentPhaseIndex,
+		&sess.ID, &sess.OwnerID, &sess.Engine, &sess.SchemaVersion, &sess.Topic, &bpJSON, &sess.CurrentPhaseIndex,
 		&stage, &ctrlMode, &venueTheme, &status, &createdAt, &updatedAt,
 	)
 	if err != nil {
@@ -66,13 +67,14 @@ func (s *Store) SaveSession(ctx context.Context, session domain.ForumSession) er
 	if venue == "" {
 		venue = domain.DefaultVenueTheme()
 	}
+	engine := cmp.Or(session.Engine, domain.EngineDemo)
 
 	return inTx(ctx, s.db, func(tx *sql.Tx) error {
 		_, err := tx.ExecContext(ctx, `
 INSERT INTO sessions (
-	id, schema_version, topic, blueprint_json, current_phase_index,
+	id, owner_id, engine, schema_version, topic, blueprint_json, current_phase_index,
 	current_stage, control_mode, venue_theme, status, created_at, updated_at
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT(id) DO UPDATE SET
 	schema_version = excluded.schema_version,
 	topic = excluded.topic,
@@ -84,7 +86,7 @@ ON CONFLICT(id) DO UPDATE SET
 	status = excluded.status,
 	updated_at = excluded.updated_at
 `,
-			session.ID, session.SchemaVersion, session.Topic, bpJSON, session.CurrentPhaseIndex,
+			session.ID, session.OwnerID, string(engine), session.SchemaVersion, session.Topic, bpJSON, session.CurrentPhaseIndex,
 			string(session.CurrentStage), string(session.ControlMode), string(venue),
 			string(session.Status), formatTime(session.CreatedAt), formatTime(session.UpdatedAt),
 		)
@@ -162,11 +164,11 @@ ORDER BY position ASC, id ASC
 	})
 }
 
-// ListSessions returns all sessions ordered by created_at DESC, id ASC.
-func (s *Store) ListSessions(ctx context.Context) ([]domain.ForumSession, error) {
+// ListSessions returns the owner's sessions ordered by created_at DESC, id ASC.
+func (s *Store) ListSessions(ctx context.Context, ownerID string) ([]domain.ForumSession, error) {
 	sessions, err := queryAll(ctx, s.db, "sessions",
-		`SELECT`+sessionSelectCols+` FROM sessions ORDER BY created_at DESC, id ASC`,
-		nil,
+		`SELECT`+sessionSelectCols+` FROM sessions WHERE owner_id = ? ORDER BY created_at DESC, id ASC`,
+		[]any{ownerID},
 		func(rows *sql.Rows) (domain.ForumSession, error) { return scanSession(rows.Scan) },
 	)
 	if err != nil {
@@ -183,8 +185,9 @@ func (s *Store) ListSessions(ctx context.Context) ([]domain.ForumSession, error)
 	rows, err := queryAll(ctx, s.db, "all participants", `
 SELECT session_id, id, name, role, subtopic, perspective_domain, perspective_lens, perspective_stance, provocation_level
 FROM participants
+WHERE session_id IN (SELECT id FROM sessions WHERE owner_id = ?)
 ORDER BY session_id ASC, position ASC, id ASC
-`, nil, func(r *sql.Rows) (keyedParticipant, error) {
+`, []any{ownerID}, func(r *sql.Rows) (keyedParticipant, error) {
 		var kp keyedParticipant
 		var role string
 		if err := r.Scan(
@@ -208,4 +211,16 @@ ORDER BY session_id ASC, position ASC, id ASC
 		sessions[i].Participants = bySession[sessions[i].ID]
 	}
 	return sessions, nil
+}
+
+// CountCall adds one model call to the forum in a single statement, so parallel speakers cannot
+// slip past the limit.
+func (s *Store) CountCall(ctx context.Context, sessionID string, limit int) (bool, error) {
+	res, err := s.db.ExecContext(ctx,
+		`UPDATE sessions SET model_calls = model_calls + 1 WHERE id = ? AND model_calls < ?`, sessionID, limit)
+	if err != nil {
+		return false, fmt.Errorf("count model call: %w", err)
+	}
+	n, err := res.RowsAffected()
+	return n == 1, err
 }

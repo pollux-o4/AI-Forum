@@ -184,6 +184,66 @@ WHERE EXISTS (
 CREATE INDEX IF NOT EXISTS idx_qa_comments_session ON qa_comments(session_id, created_at, id);
 `,
 	},
+	{
+		// key_hash·invite_hash hold SHA-256 hashes, so a leaked database cannot be used to sign in.
+		version: 4,
+		name:    "accounts_decisions_and_seats",
+		sql: `
+CREATE TABLE accounts (
+	id TEXT PRIMARY KEY,
+	plan TEXT NOT NULL,
+	anchor TEXT NOT NULL,
+	billing_ref TEXT NOT NULL DEFAULT '',
+	created_at TEXT NOT NULL
+);
+CREATE TABLE subscriptions (
+	ref TEXT PRIMARY KEY,
+	account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+	plan TEXT NOT NULL,
+	billing_ref TEXT NOT NULL,
+	event_at_us INTEGER NOT NULL
+);
+CREATE INDEX idx_subscriptions_account ON subscriptions(account_id, plan);
+CREATE TABLE account_keys (
+	key_hash TEXT PRIMARY KEY,
+	account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+	created_at TEXT NOT NULL
+);
+CREATE TABLE credit_ledger (
+	account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+	ref TEXT NOT NULL,
+	cost INTEGER NOT NULL CHECK (cost > 0),
+	at_unix INTEGER NOT NULL,
+	PRIMARY KEY (account_id, ref)
+) WITHOUT ROWID;
+CREATE INDEX idx_credit_ledger_at ON credit_ledger(at_unix, account_id, cost);
+CREATE TABLE analyses (
+	id TEXT PRIMARY KEY,
+	owner_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+	decision_json TEXT NOT NULL,
+	created_at TEXT NOT NULL
+);
+CREATE INDEX idx_analyses_owner ON analyses(owner_id, created_at);
+CREATE TABLE seat_invites (
+	session_id TEXT PRIMARY KEY REFERENCES sessions(id) ON DELETE CASCADE,
+	invite_hash TEXT NOT NULL UNIQUE,
+	expires_unix INTEGER NOT NULL
+);
+CREATE TABLE seats (
+	session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+	participant_id TEXT NOT NULL,
+	guest_name TEXT NOT NULL,
+	key_hash TEXT NOT NULL UNIQUE,
+	created_at TEXT NOT NULL,
+	PRIMARY KEY (session_id, participant_id)
+);
+ALTER TABLE sessions ADD COLUMN owner_id TEXT NOT NULL DEFAULT '';
+ALTER TABLE sessions ADD COLUMN engine TEXT NOT NULL DEFAULT 'demo';
+ALTER TABLE sessions ADD COLUMN model_calls INTEGER NOT NULL DEFAULT 0;
+CREATE INDEX idx_sessions_owner ON sessions(owner_id, created_at);
+ALTER TABLE proceedings ADD COLUMN decision_json TEXT NOT NULL DEFAULT '';
+`,
+	},
 }
 
 // Migrate applies all pending versioned schema migrations idempotently.

@@ -47,11 +47,15 @@ func saveProceedingsTx(ctx context.Context, tx *sql.Tx, p domain.ForumProceeding
 	if err != nil {
 		return err
 	}
+	decisionJSON, err := marshalJSON(p.Decision, "")
+	if err != nil {
+		return err
+	}
 	_, err = tx.ExecContext(ctx, `
 INSERT INTO proceedings (
 	id, session_id, schema_version, topic, frame_json, key_evidence_json,
-	issues_json, agreements_json, open_tradeoffs_json, top_qa_json, spinoff_seed_topics_json, created_at
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+	issues_json, agreements_json, open_tradeoffs_json, top_qa_json, spinoff_seed_topics_json, decision_json, created_at
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT(session_id) DO UPDATE SET
 	id = excluded.id,
 	schema_version = excluded.schema_version,
@@ -63,10 +67,11 @@ ON CONFLICT(session_id) DO UPDATE SET
 	open_tradeoffs_json = excluded.open_tradeoffs_json,
 	top_qa_json = excluded.top_qa_json,
 	spinoff_seed_topics_json = excluded.spinoff_seed_topics_json,
+	decision_json = excluded.decision_json,
 	created_at = excluded.created_at
 `,
 		p.ID, p.SessionID, p.SchemaVersion, p.Topic, frameJSON, evJSON,
-		issJSON, agrJSON, otJSON, qaJSON, spJSON, formatTime(p.CreatedAt),
+		issJSON, agrJSON, otJSON, qaJSON, spJSON, decisionJSON, formatTime(p.CreatedAt),
 	)
 	if err != nil {
 		return fmt.Errorf("upsert proceedings: %w", err)
@@ -77,7 +82,7 @@ ON CONFLICT(session_id) DO UPDATE SET
 func (s *Store) loadProceedings(ctx context.Context, sessionID string) (*domain.ForumProceedings, error) {
 	return queryOptional(ctx, s.db, "proceedings", `
 SELECT id, session_id, schema_version, topic, frame_json, key_evidence_json,
-       issues_json, agreements_json, open_tradeoffs_json, top_qa_json, spinoff_seed_topics_json, created_at
+       issues_json, agreements_json, open_tradeoffs_json, top_qa_json, spinoff_seed_topics_json, decision_json, created_at
 FROM proceedings WHERE session_id = ?
 `, []any{sessionID}, func(row *sql.Row) (domain.ForumProceedings, error) {
 		var (
@@ -89,11 +94,12 @@ FROM proceedings WHERE session_id = ?
 			otJSON    string
 			qaJSON    string
 			spJSON    string
+			decision  string
 			createdAt string
 		)
 		if err := row.Scan(
 			&p.ID, &p.SessionID, &p.SchemaVersion, &p.Topic,
-			&frameJSON, &evJSON, &issJSON, &agrJSON, &otJSON, &qaJSON, &spJSON, &createdAt,
+			&frameJSON, &evJSON, &issJSON, &agrJSON, &otJSON, &qaJSON, &spJSON, &decision, &createdAt,
 		); err != nil {
 			return domain.ForumProceedings{}, err
 		}
@@ -108,6 +114,7 @@ FROM proceedings WHERE session_id = ?
 			{otJSON, &p.OpenTradeoffs},
 			{qaJSON, &p.TopQA},
 			{spJSON, &p.SpinOffSeedTopic},
+			{decision, &p.Decision},
 		}
 		for _, f := range fields {
 			if err := unmarshalJSON(f.raw, f.dst); err != nil {

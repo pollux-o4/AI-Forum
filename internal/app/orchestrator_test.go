@@ -216,12 +216,6 @@ func TestCost001ZeroPollingReusableTurnsAndContextCompression(t *testing.T) {
 	if orch.PollingCalls() != 0 {
 		t.Fatalf("expected 0 polling calls, got %d", orch.PollingCalls())
 	}
-	if !SummaryWrapUpMode(10200) {
-		t.Fatalf("expected wrap-up mode at 85%% of 12000")
-	}
-	if SummaryWrapUpMode(10000) {
-		t.Fatalf("did not expect wrap-up mode below 85%%")
-	}
 
 	history := make([]domain.StageEvent, 8)
 	for i := range history {

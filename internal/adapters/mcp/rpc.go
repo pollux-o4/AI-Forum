@@ -10,8 +10,8 @@ import (
 )
 
 const (
-	// DefaultProtocolVersion is the MCP protocol version advertised by Server.
-	DefaultProtocolVersion = "2025-03-26"
+	// DefaultProtocolVersion is the newest MCP revision this server speaks; it is answered when a client asks for an unknown one.
+	DefaultProtocolVersion = "2025-11-25"
 	// DefaultServerName identifies this MCP server in initialize responses.
 	DefaultServerName = "ai-forum-mcp"
 	// DefaultServerVersion identifies the server build version in initialize responses.
@@ -24,9 +24,21 @@ const (
 	ErrCodeInvalidParams  = -32602
 	ErrCodeInternalError  = -32603
 
-	// Application-specific error code for rate limiting (ADR-0001, COST-001).
+	// ErrCodeRateLimited is an application code for per-caller rate limiting (COST-001).
 	ErrCodeRateLimited = -32005
 )
+
+// supportedVersions are the revisions whose Streamable HTTP rules this server follows.
+var supportedVersions = []string{"2025-11-25", "2025-06-18", "2025-03-26"}
+
+func supportedVersion(v string) bool {
+	for _, s := range supportedVersions {
+		if s == v {
+			return true
+		}
+	}
+	return false
+}
 
 type rpcRequest struct {
 	JSONRPC string          `json:"jsonrpc"`
@@ -59,31 +71,16 @@ type toolCallParams struct {
 	Arguments json.RawMessage `json:"arguments"`
 }
 
+// toolCallResult carries text for every client and structuredContent for clients that read it (2025-06-18).
 type toolCallResult struct {
-	Content []contentItem `json:"content"`
-	IsError bool          `json:"isError,omitempty"`
+	Content           []contentItem `json:"content"`
+	StructuredContent any           `json:"structuredContent,omitempty"`
+	IsError           bool          `json:"isError,omitempty"`
 }
 
 type contentItem struct {
 	Type string `json:"type"`
 	Text string `json:"text"`
-}
-
-type resourceDef struct {
-	URI         string `json:"uri"`
-	Name        string `json:"name"`
-	Description string `json:"description,omitempty"`
-	MimeType    string `json:"mimeType,omitempty"`
-}
-
-type resourceReadParams struct {
-	URI string `json:"uri"`
-}
-
-type resourceContent struct {
-	URI      string `json:"uri"`
-	MimeType string `json:"mimeType,omitempty"`
-	Text     string `json:"text"`
 }
 
 func normalizeID(id json.RawMessage) json.RawMessage {

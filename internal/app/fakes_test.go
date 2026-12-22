@@ -44,7 +44,7 @@ func (m *memStore) GetSession(_ context.Context, id string) (domain.ForumSession
 	return s, nil
 }
 
-func (m *memStore) ListSessions(_ context.Context) ([]domain.ForumSession, error) {
+func (m *memStore) ListSessions(_ context.Context, _ string) ([]domain.ForumSession, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	out := make([]domain.ForumSession, 0, len(m.sessions))

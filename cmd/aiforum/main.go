@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"flag"
+	"fmt"
 	"log"
 	"net"
 	"net/http"
@@ -12,7 +13,9 @@ import (
 	"syscall"
 	"time"
 
+	"ai-forum/internal/adapters/billing"
 	httpadapter "ai-forum/internal/adapters/http"
+	"ai-forum/internal/adapters/llm"
 	"ai-forum/internal/adapters/mcp"
 	"ai-forum/internal/adapters/mock"
 	"ai-forum/internal/adapters/sqlite"
@@ -24,110 +27,124 @@ import (
 func main() {
 	addr := flag.String("addr", ":8080", "HTTP listen address")
 	dbPath := flag.String("db", "aiforum.db", "SQLite database path")
-	pace := flag.Duration("pace", 900*time.Millisecond, "mock agent turn pacing delay")
-	mcpStdio := flag.Bool("mcp-stdio", false, "serve MCP over stdin/stdout instead of HTTP")
+	pace := flag.Duration("pace", 900*time.Millisecond, "delay between turns in auto mode")
+	mcpStdio := flag.Bool("mcp-stdio", false, "serve the expert tools over stdin/stdout, without a server or database")
+	freePool := flag.Int("free-pool", 500, "credits all free accounts may spend together per day (0: no cap)")
 	flag.Parse()
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	store, err := sqlite.Open(*dbPath)
+	if *mcpStdio {
+		// 전문가 도구만 쓰는 길이라 저장소도 웹 서버도 띄우지 않는다.
+		if err := mcp.NewServer(nil).ServeStdio(ctx, os.Stdin, os.Stdout); err != nil && !errors.Is(err, context.Canceled) {
+			log.Fatalf("mcp stdio server: %v", err)
+		}
+		return
+	}
+	if err := serve(ctx, *addr, *dbPath, *pace, *freePool); err != nil {
+		log.Fatal(err)
+	}
+}
+
+func serve(ctx context.Context, addr, dbPath string, pace time.Duration, freePool int) error {
+	store, err := sqlite.Open(dbPath)
 	if err != nil {
-		log.Fatalf("open sqlite store: %v", err)
+		return fmt.Errorf("open sqlite store: %w", err)
 	}
 	defer func() {
 		if err := store.Close(); err != nil {
 			log.Printf("close sqlite store: %v", err)
 		}
 	}()
-
-	driver := mock.NewDriver()
-	hub := httpadapter.NewHub()
-	orch := app.NewOrchestrator(store, driver, app.DefaultChoreographyTranslator{}, hub, app.WithPace(*pace))
-	defer orch.StopAutoLoops()
-
-	svc := app.NewServiceWithStore(store)
-	svc.SetOrchestrator(orch)
-
-	if err := seedDemoSessionIfEmpty(ctx, store, orch); err != nil {
-		log.Printf("seed demo session: %v", err)
-	}
-
-	facade := &mcpFacade{store: store, orch: orch}
-	mcpServer := mcp.NewServer(facade, mcp.WithRateLimiter(mcp.NewRateLimiter(10, 20)))
-
-	if *mcpStdio {
-		if err := mcpServer.ServeStdio(ctx, os.Stdin, os.Stdout); err != nil && !errors.Is(err, context.Canceled) {
-			log.Fatalf("mcp stdio server: %v", err)
-		}
-		return
-	}
-
-	presets := toPresetDTOs(mock.Presets())
-	handler := httpadapter.NewHandlerWithOptions(svc, webui.DistFS(), httpadapter.HandlerOptions{
-		Hub:         hub,
-		MCPHandler:  mcpServer,
-		Presets:     presets,
-		BuildLineup: mock.BuildLineupForTopic,
-	})
-
-	srv := &http.Server{
-		Addr:              *addr,
-		Handler:           handler,
-		ReadHeaderTimeout: 5 * time.Second,
-	}
-
-	// 포트 0이면 빈 포트를 고르므로, 실제로 열린 주소를 알린다.
-	listener, err := (&net.ListenConfig{}).Listen(ctx, "tcp", *addr)
-	if err != nil {
-		log.Fatal(err)
-	}
-
-	errCh := make(chan error, 1)
-	go func() {
-		log.Printf("AI-Forum listening on %s", listener.Addr())
-		if err := srv.Serve(listener); err != nil && !errors.Is(err, http.ErrServerClosed) {
-			errCh <- err
-		}
-		close(errCh)
-	}()
-
-	select {
-	case err := <-errCh:
-		if err != nil {
-			log.Fatal(err)
-		}
-	case <-ctx.Done():
-		log.Printf("shutting down AI-Forum...")
-		orch.StopAutoLoops()
-		shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		if err := srv.Shutdown(shutdownCtx); err != nil {
-			log.Printf("http shutdown error: %v", err)
-		}
-	}
-}
-
-func seedDemoSessionIfEmpty(ctx context.Context, store domain.ForumStore, orch *app.Orchestrator) error {
-	sessions, err := store.ListSessions(ctx)
+	payments, err := paymentsFromEnv()
 	if err != nil {
 		return err
 	}
-	if len(sessions) > 0 {
-		return nil
+
+	models := app.EngineCompleter{Demo: mock.Completer{}}
+	speakers := app.EngineDriver{Demo: mock.NewDriver()}
+	pool := llm.FromEnv(os.Getenv)
+	if pool != nil {
+		models.Hosted = pool
+		speakers.Hosted = app.HostedDriver{Models: pool, Meter: store}
+		log.Printf("AI providers: %v", pool.Names())
+	}
+
+	hub := httpadapter.NewHub()
+	accounts := app.NewAccounts(store, payments, app.WithFreePool(freePool))
+	analyst := app.NewAnalyst(models, accounts, store)
+	guests := app.NewGuestDesk(store, store, speakers)
+	orch := app.NewOrchestrator(store, guests, app.DefaultChoreographyTranslator{}, hub,
+		app.WithPace(pace), app.WithLedger(accounts), app.WithConcluder(analyst))
+	defer orch.StopAutoLoops()
+	svc := app.NewServiceWithStore(store)
+	svc.SetOrchestrator(orch)
+
+	return listen(ctx, addr, httpadapter.NewHandlerWithOptions(svc, webui.DistFS(), httpadapter.HandlerOptions{
+		Hub:         hub,
+		MCPHandler:  mcp.NewServer(guests),
+		Presets:     toPresetDTOs(mock.Presets()),
+		BuildLineup: mock.BuildLineupForTopic,
+		Accounts:    accounts,
+		Analyst:     analyst,
+		Guests:      guests,
+		HostedReady: pool != nil,
+		NewSessionFor: func(ctx context.Context, account domain.Account) {
+			if err := openDemoForum(ctx, orch, account.ID); err != nil {
+				log.Printf("open demo forum: %v", err)
+			}
+		},
+	}))
+}
+
+// paymentsFromEnv는 설정이 없을 때 nil 포인터가 아니라 nil 인터페이스를 돌려준다.
+func paymentsFromEnv() (domain.BillingGateway, error) {
+	paddle, err := billing.FromEnv(os.Getenv)
+	if err != nil || paddle == nil {
+		return nil, err
+	}
+	return paddle, nil
+}
+
+func listen(ctx context.Context, addr string, handler http.Handler) error {
+	srv := &http.Server{Handler: handler, ReadHeaderTimeout: 5 * time.Second}
+	// 포트 0이면 빈 포트를 고르므로, 실제로 열린 주소를 알린다.
+	listener, err := (&net.ListenConfig{}).Listen(ctx, "tcp", addr)
+	if err != nil {
+		return err
+	}
+	log.Printf("AI-Forum listening on %s", listener.Addr())
+
+	failed := make(chan error, 1)
+	go func() { failed <- srv.Serve(listener) }()
+	select {
+	case err := <-failed:
+		return err
+	case <-ctx.Done():
+		log.Printf("shutting down AI-Forum...")
+		shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		defer cancel()
+		return srv.Shutdown(shutdownCtx)
+	}
+}
+
+// openDemoForum gives a new account something to watch before it spends anything.
+func openDemoForum(ctx context.Context, orch *app.Orchestrator, ownerID string) error {
+	owned, err := orch.ListSessions(ctx, ownerID)
+	if err != nil || len(owned) > 0 {
+		return err
 	}
 	preset, ok := mock.FindPreset("solo-ai-vs-saas")
 	if !ok {
 		return nil
 	}
-	frame := preset.DefaultFrame
 	_, err = orch.CreateSession(ctx, app.CreateSessionInput{
-		ID:           "demo-solo-ai-vs-saas",
+		OwnerID:      ownerID,
 		Topic:        preset.Topic,
 		Participants: preset.Participants,
-		ControlMode:  domain.ModeManualIntervention,
 		VenueTheme:   preset.VenueTheme,
-		InitialFrame: &frame,
+		InitialFrame: &preset.DefaultFrame,
 		SeedQaItems:  preset.SeedQaItems,
 	})
 	return err
@@ -150,61 +167,4 @@ func toPresetDTOs(presets []mock.Preset) []httpadapter.PresetDTO {
 		})
 	}
 	return out
-}
-
-type mcpFacade struct {
-	store domain.ForumStore
-	orch  *app.Orchestrator
-}
-
-func (f *mcpFacade) JoinForum(ctx context.Context, sessionID string, participant domain.Participant) (domain.SessionSnapshot, error) {
-	sess, err := f.store.GetSession(ctx, sessionID)
-	if err != nil {
-		return domain.SessionSnapshot{}, err
-	}
-	found := false
-	for i := range sess.Participants {
-		if sess.Participants[i].ID == participant.ID {
-			sess.Participants[i] = participant
-			found = true
-			break
-		}
-	}
-	if !found {
-		sess.Participants = append(sess.Participants, participant)
-	}
-	if err := f.store.SaveSession(ctx, sess); err != nil {
-		return domain.SessionSnapshot{}, err
-	}
-	return f.orch.GetSnapshot(ctx, sessionID)
-}
-
-func (f *mcpFacade) GetStageContext(ctx context.Context, sessionID, _ string) (domain.SessionSnapshot, error) {
-	return f.orch.GetSnapshot(ctx, sessionID)
-}
-
-func (f *mcpFacade) SubmitSpeech(ctx context.Context, sessionID string, event domain.StageEvent) (domain.SessionSnapshot, error) {
-	if event.SessionID == "" {
-		event.SessionID = sessionID
-	}
-	if err := f.store.AppendStageEvent(ctx, event); err != nil {
-		return domain.SessionSnapshot{}, err
-	}
-	return f.orch.GetSnapshot(ctx, sessionID)
-}
-
-func (f *mcpFacade) SubmitIssueSummary(ctx context.Context, summary domain.IssueSummary) error {
-	return f.store.SaveIssueSummary(ctx, summary)
-}
-
-func (f *mcpFacade) ListQaBoard(ctx context.Context, sessionID string) ([]domain.QaBoardItem, error) {
-	snap, err := f.orch.GetSnapshot(ctx, sessionID)
-	if err != nil {
-		return nil, err
-	}
-	return snap.QaItems, nil
-}
-
-func (f *mcpFacade) AnswerQaItem(ctx context.Context, sessionID, qaItemID string, answer domain.HigherOrderAnswer) (domain.QaBoardItem, error) {
-	return f.orch.AnswerQaItem(ctx, sessionID, qaItemID, answer)
 }

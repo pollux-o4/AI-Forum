@@ -3,6 +3,7 @@ package sqlite
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 
 	"ai-forum/internal/domain"
@@ -21,12 +22,11 @@ func (s *Store) SaveIssueSummary(ctx context.Context, summary domain.IssueSummar
 	if err != nil {
 		return err
 	}
-	_, err = s.db.ExecContext(ctx, `
+	res, err := s.db.ExecContext(ctx, `
 INSERT INTO issue_summaries (
 	id, session_id, schema_version, speaker_id, subtopic, summary, evidence_json, issues_json, created_at
 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT(id) DO UPDATE SET
-	session_id = excluded.session_id,
 	schema_version = excluded.schema_version,
 	speaker_id = excluded.speaker_id,
 	subtopic = excluded.subtopic,
@@ -34,11 +34,12 @@ ON CONFLICT(id) DO UPDATE SET
 	evidence_json = excluded.evidence_json,
 	issues_json = excluded.issues_json,
 	created_at = excluded.created_at
+WHERE session_id = excluded.session_id
 `,
 		summary.ID, summary.SessionID, summary.SchemaVersion, summary.SpeakerID,
 		summary.Subtopic, summary.Summary, evJSON, issJSON, formatTime(summary.CreatedAt),
 	)
-	if err != nil {
+	if err := savedInForum(res, err); err != nil {
 		return fmt.Errorf("upsert issue summary: %w", err)
 	}
 	return nil
@@ -75,4 +76,16 @@ ORDER BY created_at ASC, id ASC
 		}
 		return sum, nil
 	})
+}
+
+// savedInForum refuses an upsert whose id already belongs to another forum. Overwriting it would
+// move that forum's record here.
+func savedInForum(res sql.Result, err error) error {
+	if err != nil {
+		return err
+	}
+	if n, err := res.RowsAffected(); err != nil || n == 0 {
+		return errors.Join(errors.New("id belongs to another forum"), err)
+	}
+	return nil
 }

@@ -47,7 +47,7 @@ func TestData001SchemaFileAndCoreDefs(t *testing.T) {
 		"QuestionKind",
 		"ContributionKind",
 		"QaItemStatus",
-		"McpToolName",
+		"Engine",
 		"VenueTheme",
 		// Objects
 		"PhaseSpec",
@@ -68,7 +68,12 @@ func TestData001SchemaFileAndCoreDefs(t *testing.T) {
 		"QaBoardItem",
 		"ForumProceedings",
 		"ForumSession",
-		"McpAgentBridge",
+		"Criterion",
+		"OptionScore",
+		"Option",
+		"ExpertView",
+		"Flip",
+		"Decision",
 		"SessionSnapshot",
 	}
 	for _, name := range requiredDefs {
@@ -254,6 +259,17 @@ func TestData001CoreModelRoundTrip(t *testing.T) {
 		t.Fatalf("QaBoardItem invalid after round-trip: %v", err)
 	}
 
+	decision, err := domain.Decide("Local-first AI Forums", domain.DecisionDraft{
+		Criteria: []domain.Criterion{{ID: "speed", Name: "속도", Weight: 2}, {ID: "trust", Name: "신뢰", Weight: 1}},
+		Options: []domain.Option{
+			{ID: "local", Title: "로컬", Scores: []domain.OptionScore{{CriterionID: "speed", Score: 4, Reason: "빠르다"}, {CriterionID: "trust", Score: 5, Reason: "데이터가 남는다"}}},
+			{ID: "cloud", Title: "클라우드", Scores: []domain.OptionScore{{CriterionID: "speed", Score: 3, Reason: "느리다"}, {CriterionID: "trust", Score: 2, Reason: "외부로 나간다"}}},
+		},
+		Views: []domain.ExpertView{{Lens: "운영", Summary: "로컬이 낫다"}},
+	})
+	if err != nil {
+		t.Fatalf("Decide failed: %v", err)
+	}
 	proc := domain.ForumProceedings{
 		ID:               "proc-1",
 		SessionID:        "sess-1",
@@ -266,6 +282,7 @@ func TestData001CoreModelRoundTrip(t *testing.T) {
 		OpenTradeoffs:    []string{"Local vs cloud sync"},
 		TopQA:            []domain.QaBoardItem{qa},
 		SpinOffSeedTopic: []string{"Multi-node sync"},
+		Decision:         &decision,
 		CreatedAt:        now,
 	}
 	if err := roundTrip(t, "ForumProceedings", proc).Validate(); err != nil {
@@ -280,6 +297,7 @@ func TestData001CoreModelRoundTrip(t *testing.T) {
 		CurrentPhaseIndex: 0,
 		CurrentStage:      domain.StageKeynote,
 		ControlMode:       domain.ModeAuto,
+		Engine:            domain.EngineStandard,
 		VenueTheme:        domain.VenueCyberNeon,
 		Status:            domain.StatusRunning,
 		Participants:      participants,
@@ -292,21 +310,20 @@ func TestData001CoreModelRoundTrip(t *testing.T) {
 	if err := roundSession.Validate(); err != nil {
 		t.Fatalf("ForumSession invalid after round-trip: %v", err)
 	}
+	if roundSession.Engine != domain.EngineStandard {
+		t.Fatalf("expected engine %q after round-trip, got %q", domain.EngineStandard, roundSession.Engine)
+	}
+	if roundTrip(t, "ForumProceedings with decision", proc).Decision == nil {
+		t.Fatal("decision must survive the round-trip")
+	}
+	// Recordings written before engine existed carry no key and must still load as valid sessions.
+	var legacy domain.ForumSession
+	legacyJSON := []byte(`{"id":"sess-old"}`)
+	if err := json.Unmarshal(legacyJSON, &legacy); err != nil || legacy.Engine.Hosted() {
+		t.Fatalf("legacy session without engine must decode as a demo session: %v", err)
+	}
 	if roundSession.VenueTheme != domain.VenueCyberNeon {
 		t.Fatalf("expected venue_theme %q after round-trip, got %q", domain.VenueCyberNeon, roundSession.VenueTheme)
-	}
-
-	bridge := domain.McpAgentBridge{
-		SchemaVersion: domain.SchemaVersion,
-		Tool:          domain.McpToolSubmitSpeech,
-		SessionID:     "sess-1",
-		ParticipantID: "p1",
-		RequestID:     "req-1",
-		Payload:       map[string]any{"body": "hello"},
-		Timestamp:     now,
-	}
-	if err := roundTrip(t, "McpAgentBridge", bridge).Validate(); err != nil {
-		t.Fatalf("McpAgentBridge invalid after round-trip: %v", err)
 	}
 
 	snap := domain.SessionSnapshot{
@@ -438,7 +455,7 @@ func TestData001ValidationRejections(t *testing.T) {
 		}
 	})
 
-	t.Run("qa, intervention, mcp rejections", func(t *testing.T) {
+	t.Run("qa and intervention rejections", func(t *testing.T) {
 		badQa := domain.QaBoardItem{
 			ID:      "qa-1",
 			Kind:    domain.QuestionDeeper,
@@ -465,16 +482,5 @@ func TestData001ValidationRejections(t *testing.T) {
 			t.Error("expected invalid InterventionKind rejection")
 		}
 
-		badMcp := domain.McpAgentBridge{
-			SchemaVersion: domain.SchemaVersion,
-			Tool:          "invalid_tool",
-			SessionID:     "sess-1",
-			ParticipantID: "p1",
-			RequestID:     "req-1",
-			Timestamp:     now,
-		}
-		if err := badMcp.Validate(); err == nil {
-			t.Error("expected invalid McpToolName rejection")
-		}
 	})
 }

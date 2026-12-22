@@ -141,23 +141,25 @@ func Test_forum_002_answer_button_without_body_makes_a_speaker_answer(t *testing
 	orch := app.NewOrchestrator(store, mock.NewDriver(), nil, nil)
 	t.Cleanup(orch.StopAutoLoops)
 	preset := mock.Presets()[0]
-	if _, err := orch.CreateSession(t.Context(), app.CreateSessionInput{
+	snap, err := orch.CreateSession(t.Context(), app.CreateSessionInput{
 		ID: "s", Topic: preset.Topic, Participants: preset.Participants,
-		SeedQaItems: []domain.QaBoardItem{{ID: "q", Kind: domain.QuestionDeeper, Prompt: "왜?"}},
-	}); err != nil {
+		SeedQaItems: []domain.QaBoardItem{{Kind: domain.QuestionDeeper, Prompt: "왜?"}},
+	})
+	if err != nil {
 		t.Fatal(err)
 	}
+	q := snap.QaItems[0].ID
 	svc := app.NewServiceWithStore(store)
 	svc.SetOrchestrator(orch)
 	h := NewHandler(svc, fstest.MapFS{"index.html": {Data: []byte("ok")}})
 	for i, want := range []int{http.StatusOK, http.StatusConflict} {
 		rec := httptest.NewRecorder()
-		h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/sessions/s/qa/q/answer", strings.NewReader("{}")))
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/sessions/s/qa/"+q+"/answer", strings.NewReader("{}")))
 		if rec.Code != want {
 			t.Fatalf("request %d: got %d (%s), want %d", i+1, rec.Code, rec.Body, want)
 		}
 	}
-	if item, err := store.GetQaItem(t.Context(), "s", "q"); err != nil || item.Answer == nil {
+	if item, err := store.GetQaItem(t.Context(), "s", q); err != nil || item.Answer == nil {
 		t.Fatalf("answer not stored: %+v, %v", item, err)
 	}
 }

@@ -4,6 +4,7 @@ import (
 	"ai-forum/internal/domain"
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -88,6 +89,13 @@ func (o *Orchestrator) stepPresentation(ctx context.Context, snap domain.Session
 		return domain.SessionSnapshot{}, errors.New("no presenters available for presentation phase")
 	}
 
+	// 일부만 실패했다면 이미 발표한 연사는 다시 시키지 않는다.
+	presenters = slices.DeleteFunc(presenters, func(p domain.Participant) bool {
+		return slices.ContainsFunc(snap.StageEvents, func(ev domain.StageEvent) bool {
+			return ev.PhaseID == phase.ID && ev.SpeakerID == p.ID && ev.SpeechAct == domain.ActPresent
+		})
+	})
+
 	type presResult struct {
 		speaker domain.Participant
 		turn    domain.SpeechTurn
@@ -95,42 +103,25 @@ func (o *Orchestrator) stepPresentation(ctx context.Context, snap domain.Session
 	}
 	results := make([]presResult, len(presenters))
 	var wg sync.WaitGroup
-	for i, sp := range presenters {
-		wg.Add(1)
-		go func(idx int, p domain.Participant) {
-			defer wg.Done()
+	for idx, p := range presenters {
+		wg.Go(func() {
 			// Blind parallel: RecentTurns is guaranteed nil by BuildTurnContextWithBudget.
 			req := BuildTurnContextWithBudget(o.budget, session, phase, p, o.getOrCreateTurnState(session.ID, p.ID), snap.Frame, nil, nil, nil)
 			turn, err := o.generateTurnWithRetry(ctx, req)
-			if err == nil && (len(turn.Evidence) == 0 || len(turn.NewIssues) == 0) {
-				hint := &domain.Intervention{
-					ID:            o.nextID("repair"),
-					SessionID:     session.ID,
-					SchemaVersion: domain.SchemaVersion,
-					Kind:          domain.InterventionInjectIssue,
-					TargetID:      p.ID,
-					Content:       "Please include concrete evidence and at least one raised issue.",
-					Timestamp:     time.Now().UTC(),
-				}
-				req.Intervention = hint
-				if retryTurn, retryErr := o.generateTurnWithRetry(ctx, req); retryErr == nil {
-					turn = retryTurn
-				}
-			}
 			results[idx] = presResult{speaker: p, turn: turn, err: err}
-		}(i, sp)
+		})
 	}
 	wg.Wait()
 
 	now := time.Now().UTC()
+	var failed error
 	for _, res := range results {
 		if res.err != nil {
-			return domain.SessionSnapshot{}, res.err
+			failed = errors.Join(failed, res.err)
+			continue
 		}
 		turn := res.turn
-		if turn.Act == "" {
-			turn.Act = domain.ActPresent
-		}
+		turn.Act = domain.ActPresent
 		if len(turn.Evidence) == 0 {
 			turn.Evidence = []domain.Evidence{{
 				ID:      o.nextID("evd"),
@@ -163,6 +154,10 @@ func (o *Orchestrator) stepPresentation(ctx context.Context, snap domain.Session
 			return domain.SessionSnapshot{}, err
 		}
 		o.updateTurnState(session.ID, res.speaker.ID, turn.Summary, turn.Summary)
+	}
+
+	if failed != nil {
+		return domain.SessionSnapshot{}, failed
 	}
 
 	rt := o.runtimeFor(session.ID)

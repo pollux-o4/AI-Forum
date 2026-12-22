@@ -1,0 +1,165 @@
+package httpadapter
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"net/url"
+	"strings"
+
+	"ai-forum/internal/domain"
+)
+
+const (
+	accountCookie    = "aiforum_key"
+	accountCookieAge = 365 * 24 * 60 * 60
+	accountPath      = "/api/account"
+	billingEventPath = "/api/billing/events"
+)
+
+type accountCtxKey struct{}
+
+func withAccount(ctx context.Context, account domain.Account) context.Context {
+	return context.WithValue(ctx, accountCtxKey{}, account)
+}
+
+func accountFrom(ctx context.Context) (domain.Account, bool) {
+	account, ok := ctx.Value(accountCtxKey{}).(domain.Account)
+	return account, ok
+}
+
+// signedInAccount returns the request's account or answers 401.
+func signedInAccount(w http.ResponseWriter, r *http.Request) (domain.Account, bool) {
+	account, ok := accountFrom(r.Context())
+	if !ok {
+		writeCoded(w, http.StatusUnauthorized, "no_account", "다시 열어 주세요.")
+	}
+	return account, ok
+}
+
+// anonymousAPI lists the routes that work without an account: health and the public catalog, the
+// payment webhook (signed instead), restoring an account from its key, and reading a forum by its link.
+func anonymousAPI(r *http.Request) bool {
+	if r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/api/sessions/") {
+		return !strings.HasSuffix(r.URL.Path, "/guests")
+	}
+	switch r.URL.Path {
+	case "/api/health", "/api/presets", billingEventPath, "/api/account/restore":
+		return true
+	}
+	return false
+}
+
+// gate runs the CSRF origin check and the account check for /api/ routes.
+func (h *apiHandler) gate(next http.Handler) http.Handler {
+	api := compressed(h.accountGate(next))
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !strings.HasPrefix(r.URL.Path, "/api/") {
+			next.ServeHTTP(w, r)
+			return
+		}
+		api.ServeHTTP(w, r)
+	})
+}
+
+func (h *apiHandler) accountGate(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if changesState(r.Method) && r.URL.Path != billingEventPath && crossOrigin(r) {
+			writeCoded(w, http.StatusForbidden, "cross_origin", "다른 사이트에서 온 요청은 받지 않습니다.")
+			return
+		}
+		if h.opts.Accounts == nil || anonymousAPI(r) {
+			next.ServeHTTP(w, r)
+			return
+		}
+
+		ctx := r.Context()
+		account, err := h.opts.Accounts.Find(ctx, accountKey(r))
+		switch {
+		case err == nil:
+		case errors.Is(err, domain.ErrNotFound) && r.Method == http.MethodGet && r.URL.Path == accountPath:
+			// Only this request opens an account. The browser's other first requests are refused below,
+			// so a burst of parallel requests does not open several accounts.
+			opened, key, openErr := h.opts.Accounts.Open(ctx)
+			if openErr != nil {
+				writeStatusError(w, openErr)
+				return
+			}
+			if h.opts.NewSessionFor != nil {
+				h.opts.NewSessionFor(ctx, opened)
+			}
+			setAccountCookie(w, r, key)
+			account = opened
+		case errors.Is(err, domain.ErrNotFound):
+			writeCoded(w, http.StatusUnauthorized, "no_account", "다시 열어 주세요.")
+			return
+		default:
+			writeStatusError(w, err)
+			return
+		}
+		next.ServeHTTP(w, r.WithContext(withAccount(ctx, account)))
+	})
+}
+
+// owned lets only the account that opened a forum change it. Reads stay open to anyone with the link.
+func (h *apiHandler) owned(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if h.opts.Accounts == nil {
+			next(w, r)
+			return
+		}
+		account, ok := signedInAccount(w, r)
+		if !ok {
+			return
+		}
+		o := h.orch(w)
+		if o == nil {
+			return
+		}
+		owner, err := o.OwnerOf(r.Context(), r.PathValue("id"))
+		if err != nil {
+			writeStatusError(w, err)
+			return
+		}
+		if owner != account.ID {
+			writeCoded(w, http.StatusForbidden, "not_owner", "이 포럼을 연 사람만 바꿀 수 있습니다.")
+			return
+		}
+		next(w, r)
+	}
+}
+
+func changesState(method string) bool {
+	return method != http.MethodGet && method != http.MethodHead && method != http.MethodOptions
+}
+
+// crossOrigin reports a browser request from another host, the usual shape of a forged form post.
+func crossOrigin(r *http.Request) bool {
+	origin := r.Header.Get("Origin")
+	if origin == "" {
+		return false
+	}
+	u, err := url.Parse(origin)
+	return err != nil || !strings.EqualFold(u.Host, r.Host)
+}
+
+func accountKey(r *http.Request) string {
+	if c, err := r.Cookie(accountCookie); err == nil {
+		return c.Value
+	}
+	return ""
+}
+
+// setAccountCookie keeps the key in an HttpOnly cookie; scripts on the page cannot read it.
+func setAccountCookie(w http.ResponseWriter, r *http.Request, key string) {
+	secure := r.TLS != nil || strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https")
+	http.SetCookie(w, &http.Cookie{
+		Name:     accountCookie,
+		Value:    key,
+		Path:     "/",
+		MaxAge:   accountCookieAge,
+		HttpOnly: true,
+		SameSite: http.SameSiteLaxMode,
+		Secure:   secure,
+	})
+}

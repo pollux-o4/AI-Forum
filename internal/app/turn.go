@@ -113,6 +113,9 @@ func (o *Orchestrator) generateTurnWithRetry(ctx context.Context, req domain.Tur
 			}
 			return turn, nil
 		}
+		if errors.Is(err, ErrForumFull) {
+			return domain.SpeechTurn{}, err
+		}
 		lastErr = err
 		var rlErr *domain.RateLimitError
 		if errors.As(err, &rlErr) {

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://ai-forum.local/schemas/forum-protocol.json",
   "title": "AI-Forum Protocol",
-  "description": "DATA-001 canonical JSON Schema Draft 2020-12 definitions for AI-Forum sessions, artifacts, stage events, Q&A board items, proceedings, and MCP agent bridge envelopes.",
+  "description": "DATA-001 canonical JSON Schema Draft 2020-12 definitions for AI-Forum sessions, artifacts, stage events, Q&A board items, proceedings, and trade-off decisions (DATA-002).",
   "x-schema-version": "1.0.0",
   "$defs": {
     "SchemaVersion": {
@@ -96,16 +96,9 @@
       "type": "string",
       "enum": ["open", "answered", "merged", "deferred"]
     },
-    "McpToolName": {
+    "Engine": {
       "type": "string",
-      "enum": [
-        "join_forum",
-        "get_stage_context",
-        "submit_speech",
-        "submit_issue_summary",
-        "list_qa_board",
-        "answer_qa_item"
-      ]
+      "enum": ["demo", "light", "standard", "deep"]
     },
     "VenueTheme": {
       "type": "string",
@@ -455,6 +448,7 @@
           "type": "array",
           "items": { "$ref": "#/$defs/QaBoardItem" }
         },
+        "decision": { "$ref": "#/$defs/Decision" },
         "spinoff_seed_topics": {
           "type": "array",
           "items": { "type": "string" }
@@ -485,6 +479,7 @@
         "current_phase_index": { "type": "integer", "minimum": 0 },
         "current_stage": { "$ref": "#/$defs/Stage" },
         "control_mode": { "$ref": "#/$defs/ControlMode" },
+        "engine": { "$ref": "#/$defs/Engine" },
         "venue_theme": { "$ref": "#/$defs/VenueTheme" },
         "status": { "$ref": "#/$defs/SessionStatus" },
         "participants": {
@@ -497,27 +492,72 @@
         "updated_at": { "type": "string", "format": "date-time" }
       }
     },
-    "McpAgentBridge": {
+    "Criterion": {
       "type": "object",
-      "required": [
-        "schema_version",
-        "tool",
-        "session_id",
-        "participant_id",
-        "request_id",
-        "timestamp"
-      ],
+      "required": ["id", "name", "weight"],
       "properties": {
-        "schema_version": { "$ref": "#/$defs/SchemaVersion" },
-        "tool": { "$ref": "#/$defs/McpToolName" },
-        "session_id": { "type": "string", "minLength": 1 },
-        "participant_id": { "type": "string", "minLength": 1 },
-        "request_id": { "type": "string", "minLength": 1 },
-        "payload": {
-          "type": "object",
-          "additionalProperties": true
+        "id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1 },
+        "weight": { "type": "number", "exclusiveMinimum": 0, "maximum": 1000000 }
+      }
+    },
+    "OptionScore": {
+      "type": "object",
+      "required": ["criterion_id", "score", "reason"],
+      "properties": {
+        "criterion_id": { "type": "string", "minLength": 1 },
+        "score": { "type": "integer", "minimum": 1, "maximum": 5 },
+        "reason": { "type": "string" }
+      }
+    },
+    "Option": {
+      "type": "object",
+      "required": ["id", "title", "summary", "scores", "total"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "title": { "type": "string", "minLength": 1 },
+        "summary": { "type": "string" },
+        "scores": { "type": "array", "items": { "$ref": "#/$defs/OptionScore" } },
+        "total": { "type": "number" },
+        "dominated_by": { "type": "string", "minLength": 1 }
+      }
+    },
+    "ExpertView": {
+      "type": "object",
+      "required": ["lens", "summary"],
+      "properties": {
+        "lens": { "type": "string" },
+        "summary": { "type": "string" }
+      }
+    },
+    "Flip": {
+      "type": "object",
+      "required": ["criterion_id", "option_id", "from_share", "to_share"],
+      "properties": {
+        "criterion_id": { "type": "string", "minLength": 1 },
+        "option_id": { "type": "string", "minLength": 1 },
+        "from_share": { "type": "number" },
+        "to_share": { "type": "number" }
+      }
+    },
+    "Decision": {
+      "type": "object",
+      "required": ["topic", "criteria", "options", "recommended_id", "flips"],
+      "properties": {
+        "topic": { "type": "string", "minLength": 1 },
+        "criteria": {
+          "type": "array", "minItems": 2, "maxItems": 6,
+          "items": { "$ref": "#/$defs/Criterion" }
         },
-        "timestamp": { "type": "string", "format": "date-time" }
+        "options": {
+          "type": "array", "minItems": 2, "maxItems": 6,
+          "items": { "$ref": "#/$defs/Option" }
+        },
+        "recommended_id": { "type": "string", "minLength": 1 },
+        "tied_ids": { "type": "array", "items": { "type": "string" } },
+        "flips": { "type": "array", "items": { "$ref": "#/$defs/Flip" } },
+        "views": { "type": "array", "items": { "$ref": "#/$defs/ExpertView" } },
+        "caveats": { "type": "array", "items": { "type": "string" } }
       }
     },
     "SessionSnapshot": {

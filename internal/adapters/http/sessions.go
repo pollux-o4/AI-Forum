@@ -26,9 +26,13 @@ func (h *apiHandler) handleListSessions(w http.ResponseWriter, r *http.Request) 
 	if o == nil {
 		return
 	}
-	sessions, err := o.ListSessions(r.Context())
+	owner := ""
+	if account, ok := accountFrom(r.Context()); ok {
+		owner = account.ID
+	}
+	sessions, err := o.ListSessions(r.Context(), owner)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		writeStatusError(w, err)
 		return
 	}
 	if sessions == nil {
@@ -37,6 +41,9 @@ func (h *apiHandler) handleListSessions(w http.ResponseWriter, r *http.Request) 
 	writeJSON(w, http.StatusOK, sessions)
 }
 
+// engineHostedRequest is the only engine value a client may ask for; the plan decides the model.
+const engineHostedRequest = "hosted"
+
 type createSessionRequest struct {
 	PresetID     string                `json:"preset_id,omitempty"`
 	Topic        string                `json:"topic"`
@@ -44,10 +51,12 @@ type createSessionRequest struct {
 	VenueTheme   domain.VenueTheme     `json:"venue_theme,omitempty"`
 	Participants []domain.Participant  `json:"participants,omitempty"`
 	Blueprint    domain.ForumBlueprint `json:"blueprint,omitempty"`
+	// Engine "hosted" asks for the plan's model; anything else is the free demo script.
+	Engine string `json:"engine,omitempty"`
 }
 
 func (h *apiHandler) handleCreateSession(w http.ResponseWriter, r *http.Request) {
-	callJSON(h, w, r, http.StatusCreated, false, func(ctx context.Context, o *app.Orchestrator, _ *http.Request, req createSessionRequest) (any, error) {
+	callJSON(h, w, r, http.StatusCreated, false, func(ctx context.Context, o *app.Orchestrator, r *http.Request, req createSessionRequest) (any, error) {
 		input := app.CreateSessionInput{
 			Topic:        strings.TrimSpace(req.Topic),
 			ControlMode:  req.ControlMode,
@@ -76,6 +85,13 @@ func (h *apiHandler) handleCreateSession(w http.ResponseWriter, r *http.Request)
 		}
 		if input.Topic == "" {
 			return nil, badRequestError{"topic is required"}
+		}
+		if account, ok := accountFrom(r.Context()); ok {
+			input.OwnerID = account.ID
+			if h.opts.HostedReady && req.Engine == engineHostedRequest {
+				plan, _ := domain.PlanByID(account.Plan)
+				input.Engine = plan.Engine
+			}
 		}
 		if len(input.Participants) == 0 && h.opts.BuildLineup != nil {
 			input.Participants = h.opts.BuildLineup(input.Topic)

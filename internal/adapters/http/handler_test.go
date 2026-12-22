@@ -220,16 +220,19 @@ func TestE2EForumSessionWebSocketAndSQLite(t *testing.T) {
 		t.Fatalf("unmarshal qa item: %v", err)
 	}
 	doJSON(http.MethodPost, "/api/sessions/"+sid+"/qa/"+qaItem.ID+"/contributions", map[string]any{
-		"author_id": "viewer-1",
+		"author_id": presets[0].Participants[0].ID,
 		"kind":      domain.ContributionExperience,
 		"body":      "CI 단계에서 SAST와 SBOM 검사를 의무화하는 사례가 늘고 있습니다.",
 	}, http.StatusCreated)
 	upRaw := doJSON(http.MethodPost, "/api/sessions/"+sid+"/qa/"+qaItem.ID+"/upvote", map[string]any{
-		"voter_id": "viewer-1",
-		"delta":    1,
+		"delta": 1,
 	}, http.StatusOK)
-	if !strings.Contains(string(upRaw), `"score":1`) {
-		t.Fatalf("expected score 1, got %s", string(upRaw))
+	var voted domain.QaBoardItem
+	if err := json.Unmarshal(upRaw, &voted); err != nil || voted.Upvotes != 1 {
+		t.Fatalf("want the item with one vote, got %s (%v)", upRaw, err)
+	}
+	if len(voted.Contributions) != 1 || voted.Contributions[0].AuthorID != "audience" {
+		t.Fatalf("a viewer signed as a panelist: %+v", voted.Contributions)
 	}
 	doJSON(http.MethodPost, "/api/sessions/"+sid+"/qa/"+qaItem.ID+"/answer", map[string]any{
 		"speaker_id":         presets[0].Participants[0].ID,

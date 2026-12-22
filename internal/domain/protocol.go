@@ -12,6 +12,9 @@ const SchemaVersion = "1.0.0"
 // ErrNotFound is returned when a persisted forum entity does not exist.
 var ErrNotFound = errors.New("not found")
 
+// ErrSeatTaken means another guest already sits there.
+var ErrSeatTaken = errors.New("다른 손님이 이미 앉은 자리입니다")
+
 // SessionStatus tracks the lifecycle state of a ForumSession (DATA-001).
 type SessionStatus string
 
@@ -29,33 +32,6 @@ func (s SessionStatus) Validate() error {
 		return nil
 	default:
 		return errors.New("unsupported session status: " + string(s))
-	}
-}
-
-// McpToolName enumerates the MCP agent bridge tools defined in DATA-001.
-type McpToolName string
-
-const (
-	McpToolJoinForum          McpToolName = "join_forum"
-	McpToolGetStageContext    McpToolName = "get_stage_context"
-	McpToolSubmitSpeech       McpToolName = "submit_speech"
-	McpToolSubmitIssueSummary McpToolName = "submit_issue_summary"
-	McpToolListQaBoard        McpToolName = "list_qa_board"
-	McpToolAnswerQaItem       McpToolName = "answer_qa_item"
-)
-
-// Validate checks that t is a supported McpToolName.
-func (t McpToolName) Validate() error {
-	switch t {
-	case McpToolJoinForum,
-		McpToolGetStageContext,
-		McpToolSubmitSpeech,
-		McpToolSubmitIssueSummary,
-		McpToolListQaBoard,
-		McpToolAnswerQaItem:
-		return nil
-	default:
-		return errors.New("unsupported mcp tool name: " + string(t))
 	}
 }
 
@@ -86,6 +62,8 @@ func (v VenueTheme) Validate() error {
 // ForumSession is the root persisted record for a single forum session (DATA-001).
 type ForumSession struct {
 	ID                string            `json:"id"`
+	OwnerID           string            `json:"-"`
+	Engine            Engine            `json:"engine"`
 	SchemaVersion     string            `json:"schema_version"`
 	Topic             string            `json:"topic"`
 	Blueprint         ForumBlueprint    `json:"blueprint"`
@@ -246,34 +224,6 @@ func (e StageEvent) Validate() error {
 	return nil
 }
 
-// McpAgentBridge is the envelope for external AI agent MCP tool invocations (DATA-001, ADR-0001).
-type McpAgentBridge struct {
-	SchemaVersion string         `json:"schema_version"`
-	Tool          McpToolName    `json:"tool"`
-	SessionID     string         `json:"session_id"`
-	ParticipantID string         `json:"participant_id"`
-	RequestID     string         `json:"request_id"`
-	Payload       map[string]any `json:"payload,omitempty"`
-	Timestamp     time.Time      `json:"timestamp"`
-}
-
-// Validate checks all DATA-001 invariants for an McpAgentBridge envelope.
-func (m McpAgentBridge) Validate() error {
-	if m.SchemaVersion != SchemaVersion {
-		return errors.New("mcp bridge schema_version must be " + SchemaVersion)
-	}
-	if err := m.Tool.Validate(); err != nil {
-		return err
-	}
-	if strings.TrimSpace(m.SessionID) == "" || strings.TrimSpace(m.ParticipantID) == "" || strings.TrimSpace(m.RequestID) == "" {
-		return errors.New("mcp bridge requires session_id, participant_id, and request_id")
-	}
-	if m.Timestamp.IsZero() {
-		return errors.New("mcp bridge requires non-zero timestamp")
-	}
-	return nil
-}
-
 // QaUpvoteRecord tracks a single upvote/downvote event for auditability and persistence.
 type QaUpvoteRecord struct {
 	ID        string    `json:"id"`
@@ -284,7 +234,7 @@ type QaUpvoteRecord struct {
 	CreatedAt time.Time `json:"created_at"`
 }
 
-// RateLimitError signals upstream AI subscription rate limiting for graceful backoff (ADR-0001, COST-001).
+// RateLimitError signals that a caller or a model provider must slow down (COST-001).
 type RateLimitError struct {
 	RetryAfter time.Duration
 	Message    string

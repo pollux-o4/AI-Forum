@@ -3,214 +3,184 @@ package mcp
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"strings"
+	"unicode/utf8"
 
 	"ai-forum/internal/domain"
 )
 
-const (
-	resourceURIPrefix = "forum://sessions/"
-	resourceURISuffix = "/snapshot"
-)
-
-type invalidParamsErr struct {
-	msg  string
-	data any
+// callOutput is what a tool returns on success: text for the model and structured data for clients that read it.
+type callOutput struct {
+	text       string
+	structured any
 }
 
-func (e invalidParamsErr) Error() string { return e.msg }
+type toolFunc func(ctx context.Context, rooms Rooms, raw json.RawMessage) (callOutput, error)
 
 type toolSpec struct {
-	def toolDef
-	run func(ctx context.Context, facade ForumFacade, raw json.RawMessage) (any, error)
+	def       toolDef
+	run       toolFunc
+	needsRoom bool
 }
 
-func objSchema(required []string, props map[string]string) map[string]any {
-	p := make(map[string]any, len(props))
-	for k, t := range props {
-		p[k] = map[string]any{"type": t}
+const (
+	expertsDefault  = 4
+	expertsMin      = domain.MinOptions
+	expertsMax      = 6
+	topicMaxRunes   = 500
+	expertStepsText = "전문가 답은 서로 보이지 않게 각각 따로 만든다. 하위 에이전트를 쓸 수 있으면 전문가마다 따로 호출하고, 없으면 한 전문가의 답을 끝낸 뒤에만 다음 전문가를 다룬다."
+)
+
+// availableTools lists the tools this server offers. Guest tools exist only when rooms are configured.
+func availableTools(withRooms bool) []toolSpec {
+	all := append(expertTools(), roomTools()...)
+	out := all[:0:0]
+	for _, t := range all {
+		if withRooms || !t.needsRoom {
+			out = append(out, t)
+		}
 	}
-	return map[string]any{
-		"type":       "object",
-		"required":   required,
-		"properties": p,
+	return out
+}
+
+func expertTools() []toolSpec {
+	return []toolSpec{
+		{
+			def: toolDef{
+				Name: "convene_experts",
+				Description: "사용자가 무엇을 고르거나 비교해 달라고 하면 가장 먼저 호출한다. 주제를 관점이 다른 전문가 " +
+					"2~6명으로 나누고 진행 절차(steps)를 준다. steps를 순서대로 따르고, 최종 추천은 직접 고르지 말고 " +
+					"compare_options에 넘긴다. 숫자나 출처를 지어내지 않는다.",
+				InputSchema: schemaObject([]string{"topic"}, map[string]any{
+					"topic": map[string]any{"type": "string", "minLength": 1, "maxLength": topicMaxRunes, "description": "결정할 주제 한 문장"},
+					"experts": map[string]any{
+						"type": "integer", "minimum": expertsMin, "maximum": expertsMax, "default": expertsDefault,
+						"description": "관점 수. 생략하면 4",
+					},
+				}),
+			},
+			run: convene,
+		},
+		{
+			def: toolDef{
+				Name: "compare_options",
+				Description: "convene_experts 절차를 마친 뒤 한 번 호출한다. 대안, 기준(weight는 양수 상대 중요도), 점수(1~5, 모든 기준에서 " +
+					"높을수록 좋음)를 주면 서버가 가중 점수로 추천안과 뒤집히는 조건을 계산한다. text는 마크다운 표이니 그대로 사용자에게 보여 준다. " +
+					"입력이 잘못되면 isError로 고칠 점을 알려 준다. 고쳐서 다시 호출한다.",
+				InputSchema: schemaObject([]string{"topic", "criteria", "options"}, map[string]any{
+					"topic": map[string]any{"type": "string", "minLength": 1, "maxLength": topicMaxRunes},
+					"criteria": map[string]any{
+						"type": "array", "minItems": domain.MinCriteria, "maxItems": domain.MaxCriteria,
+						"items": schemaObject([]string{"id", "name", "weight"}, map[string]any{
+							"id":     map[string]any{"type": "string", "description": "짧은 영문 또는 숫자 id"},
+							"name":   map[string]any{"type": "string"},
+							"weight": map[string]any{"type": "number", "exclusiveMinimum": 0, "description": "상대 중요도. 합으로 나눠 비율을 쓴다"},
+						}),
+					},
+					"options": map[string]any{
+						"type": "array", "minItems": domain.MinOptions, "maxItems": domain.MaxOptions,
+						"items": schemaObject([]string{"id", "title", "scores"}, map[string]any{
+							"id":      map[string]any{"type": "string"},
+							"title":   map[string]any{"type": "string"},
+							"summary": map[string]any{"type": "string"},
+							"scores": map[string]any{
+								"type": "array", "description": "모든 기준에 정확히 한 번씩",
+								"items": schemaObject([]string{"criterion_id", "score"}, map[string]any{
+									"criterion_id": map[string]any{"type": "string"},
+									"score":        map[string]any{"type": "integer", "minimum": domain.MinScore, "maximum": domain.MaxScore},
+									"reason":       map[string]any{"type": "string", "description": "점수의 근거 한 줄"},
+								}),
+							},
+						}),
+					},
+					"views": map[string]any{
+						"type": "array", "description": "전문가별 핵심 주장",
+						"items": schemaObject([]string{"lens", "summary"}, map[string]any{
+							"lens":    map[string]any{"type": "string"},
+							"summary": map[string]any{"type": "string"},
+						}),
+					},
+					"caveats": map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "확인이 필요한 점"},
+				}),
+			},
+			run: compare,
+		},
 	}
 }
 
-func decodeArgs[A any](name string, raw json.RawMessage) (A, error) {
+func convene(_ context.Context, _ Rooms, raw json.RawMessage) (callOutput, error) {
+	args, err := decodeArgs[struct {
+		Topic   string `json:"topic"`
+		Experts *int   `json:"experts"`
+	}](raw)
+	if err != nil {
+		return callOutput{}, err
+	}
+	topic := strings.TrimSpace(args.Topic)
+	if topic == "" || utf8.RuneCountInString(topic) > topicMaxRunes {
+		return callOutput{}, fmt.Errorf("topic은 1자 이상 %d자 이하여야 합니다", topicMaxRunes)
+	}
+	n := expertsDefault
+	if args.Experts != nil {
+		n = *args.Experts
+	}
+	if n < expertsMin || n > expertsMax {
+		return callOutput{}, fmt.Errorf("experts는 %d~%d 사이여야 합니다", expertsMin, expertsMax)
+	}
+	experts := domain.Experts(n)
+	steps := []string{
+		"1. 각 전문가 관점으로 대안 2~6개를 떠올린다. " + expertStepsText,
+		"2. 모든 답을 모아 대안(id, title, summary) 2~6개로 정리한다.",
+		"3. 판단 기준 3~5개(id, name, weight)를 정한다. weight는 양수 상대 중요도다.",
+		"4. 기준마다 대안에 1~5점을 준다. 모든 기준에서 5가 더 좋다는 뜻이다. 비용과 위험은 적을수록 높은 점수를 준다.",
+		"5. 점수마다 한 줄 이유를 적는다. 근거 없는 숫자나 출처는 만들지 않는다.",
+		"6. compare_options를 호출해 topic, criteria, options, views(전문가 주장 요약), caveats(확인할 점)를 넘긴다. 추천안을 직접 고르지 않는다.",
+	}
+	return jsonOutput(struct {
+		Topic   string          `json:"topic"`
+		Experts []domain.Expert `json:"experts"`
+		Steps   []string        `json:"steps"`
+	}{topic, experts, steps})
+}
+
+func compare(_ context.Context, _ Rooms, raw json.RawMessage) (callOutput, error) {
+	args, err := decodeArgs[struct {
+		Topic string `json:"topic"`
+		domain.DecisionDraft
+	}](raw)
+	if err != nil {
+		return callOutput{}, err
+	}
+	decision, err := domain.Decide(args.Topic, args.DecisionDraft)
+	if err != nil {
+		return callOutput{}, err
+	}
+	return callOutput{text: decision.ToMarkdown(), structured: decision}, nil
+}
+
+func decodeArgs[A any](raw json.RawMessage) (A, error) {
 	var args A
 	if err := json.Unmarshal(raw, &args); err != nil {
-		return args, invalidParamsErr{msg: "invalid " + name + " arguments", data: err.Error()}
+		return args, fmt.Errorf("인자를 읽지 못했습니다: %w", err)
 	}
 	return args, nil
 }
 
-func requireNonEmpty(msg string, vals ...string) error {
-	for _, v := range vals {
-		if strings.TrimSpace(v) == "" {
-			return invalidParamsErr{msg: msg}
-		}
-	}
-	return nil
-}
-
-// toolRegistry is the single source of truth for MCP tool definitions and handlers.
-func toolRegistry() []toolSpec {
-	return []toolSpec{
-		{
-			def: toolDef{
-				Name:        string(domain.McpToolJoinForum),
-				Description: "Register a participant agent in a forum session and return the updated snapshot.",
-				InputSchema: objSchema([]string{"session_id", "participant"}, map[string]string{"session_id": "string", "participant": "object"}),
-			},
-			run: func(ctx context.Context, f ForumFacade, raw json.RawMessage) (any, error) {
-				args, err := decodeArgs[struct {
-					SessionID   string             `json:"session_id"`
-					Participant domain.Participant `json:"participant"`
-				}]("join_forum", raw)
-				if err != nil {
-					return nil, err
-				}
-				if err := requireNonEmpty("join_forum requires session_id", args.SessionID); err != nil {
-					return nil, err
-				}
-				return f.JoinForum(ctx, args.SessionID, args.Participant)
-			},
-		},
-		{
-			def: toolDef{
-				Name:        string(domain.McpToolGetStageContext),
-				Description: "Retrieve the current stage context and snapshot for a participant.",
-				InputSchema: objSchema([]string{"session_id", "participant_id"}, map[string]string{"session_id": "string", "participant_id": "string"}),
-			},
-			run: func(ctx context.Context, f ForumFacade, raw json.RawMessage) (any, error) {
-				args, err := decodeArgs[struct {
-					SessionID     string `json:"session_id"`
-					ParticipantID string `json:"participant_id"`
-				}]("get_stage_context", raw)
-				if err != nil {
-					return nil, err
-				}
-				if err := requireNonEmpty("get_stage_context requires session_id and participant_id", args.SessionID, args.ParticipantID); err != nil {
-					return nil, err
-				}
-				return f.GetStageContext(ctx, args.SessionID, args.ParticipantID)
-			},
-		},
-		{
-			def: toolDef{
-				Name:        string(domain.McpToolSubmitSpeech),
-				Description: "Append a StageEvent speech turn to a forum session.",
-				InputSchema: objSchema([]string{"session_id", "event"}, map[string]string{"session_id": "string", "event": "object"}),
-			},
-			run: func(ctx context.Context, f ForumFacade, raw json.RawMessage) (any, error) {
-				args, err := decodeArgs[struct {
-					SessionID string            `json:"session_id"`
-					Event     domain.StageEvent `json:"event"`
-				}]("submit_speech", raw)
-				if err != nil {
-					return nil, err
-				}
-				if err := requireNonEmpty("submit_speech requires session_id", args.SessionID); err != nil {
-					return nil, err
-				}
-				return f.SubmitSpeech(ctx, args.SessionID, args.Event)
-			},
-		},
-		{
-			def: toolDef{
-				Name:        string(domain.McpToolSubmitIssueSummary),
-				Description: "Submit a compressed IssueSummary handoff for a presentation.",
-				InputSchema: objSchema([]string{"summary"}, map[string]string{"summary": "object"}),
-			},
-			run: func(ctx context.Context, f ForumFacade, raw json.RawMessage) (any, error) {
-				args, err := decodeArgs[struct {
-					Summary domain.IssueSummary `json:"summary"`
-				}]("submit_issue_summary", raw)
-				if err != nil {
-					return nil, err
-				}
-				if err := f.SubmitIssueSummary(ctx, args.Summary); err != nil {
-					return nil, err
-				}
-				return map[string]any{"status": "accepted", "id": args.Summary.ID}, nil
-			},
-		},
-		{
-			def: toolDef{
-				Name:        string(domain.McpToolListQaBoard),
-				Description: "List prioritized Q&A board items for a forum session.",
-				InputSchema: objSchema([]string{"session_id"}, map[string]string{"session_id": "string"}),
-			},
-			run: func(ctx context.Context, f ForumFacade, raw json.RawMessage) (any, error) {
-				args, err := decodeArgs[struct {
-					SessionID string `json:"session_id"`
-				}]("list_qa_board", raw)
-				if err != nil {
-					return nil, err
-				}
-				if err := requireNonEmpty("list_qa_board requires session_id", args.SessionID); err != nil {
-					return nil, err
-				}
-				return f.ListQaBoard(ctx, args.SessionID)
-			},
-		},
-		{
-			def: toolDef{
-				Name:        string(domain.McpToolAnswerQaItem),
-				Description: "Attach a HigherOrderAnswer to a Q&A board item.",
-				InputSchema: objSchema([]string{"session_id", "qa_item_id", "answer"}, map[string]string{"session_id": "string", "qa_item_id": "string", "answer": "object"}),
-			},
-			run: func(ctx context.Context, f ForumFacade, raw json.RawMessage) (any, error) {
-				args, err := decodeArgs[struct {
-					SessionID string                   `json:"session_id"`
-					QaItemID  string                   `json:"qa_item_id"`
-					Answer    domain.HigherOrderAnswer `json:"answer"`
-				}]("answer_qa_item", raw)
-				if err != nil {
-					return nil, err
-				}
-				if err := requireNonEmpty("answer_qa_item requires session_id and qa_item_id", args.SessionID, args.QaItemID); err != nil {
-					return nil, err
-				}
-				return f.AnswerQaItem(ctx, args.SessionID, args.QaItemID, args.Answer)
-			},
-		},
-	}
-}
-
-func (s *Server) handleResourceRead(ctx context.Context, id json.RawMessage, rawParams json.RawMessage) rpcResponse {
-	if s.facade == nil {
-		return errorResponse(id, ErrCodeInternalError, "forum facade is not configured", nil)
-	}
-	var params resourceReadParams
-	if err := json.Unmarshal(rawParams, &params); err != nil {
-		return errorResponse(id, ErrCodeInvalidParams, "invalid resources/read params", err.Error())
-	}
-	sessionID, ok := parseSnapshotURI(params.URI)
-	if !ok {
-		return errorResponse(id, ErrCodeInvalidParams, "unsupported resource URI: "+params.URI, nil)
-	}
-	snap, err := s.facade.GetStageContext(ctx, sessionID, "resource-reader")
+func jsonOutput(v any) (callOutput, error) {
+	encoded, err := json.Marshal(v)
 	if err != nil {
-		return mapDomainError(id, err)
+		return callOutput{}, errors.New("결과를 만들지 못했습니다")
 	}
-	encoded, err := json.Marshal(snap)
-	if err != nil {
-		return errorResponse(id, ErrCodeInternalError, "failed to marshal snapshot resource", err.Error())
-	}
-	return okResponse(id, map[string]any{
-		"contents": []resourceContent{{URI: params.URI, MimeType: "application/json", Text: string(encoded)}},
-	})
+	return callOutput{text: string(encoded), structured: v}, nil
 }
 
-func parseSnapshotURI(uri string) (string, bool) {
-	if !strings.HasPrefix(uri, resourceURIPrefix) || !strings.HasSuffix(uri, resourceURISuffix) {
-		return "", false
+func schemaObject(required []string, props map[string]any) map[string]any {
+	return map[string]any{
+		"type":                 "object",
+		"properties":           props,
+		"required":             required,
+		"additionalProperties": false,
 	}
-	sid := strings.TrimSpace(strings.TrimSuffix(strings.TrimPrefix(uri, resourceURIPrefix), resourceURISuffix))
-	if sid == "" || strings.Contains(sid, "/") {
-		return "", false
-	}
-	return sid, true
 }
