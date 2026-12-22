@@ -45,3 +45,44 @@
 - 필수 산출물 없이 다음 단계로 강제 전이하려 하면 검증 오류로 차단된다(사용자 명시적 건너뛰기 제외).
 - 발표/토의 중 폴링 요청 없이 이벤트 기반으로 발언권이 이양된다.
 - 실행 중 `manual_intervention` ↔ `auto_mode` 전환과 `Intervention` 명령이 세션 중단 없이 반영된다.
+
+## 핵심 시나리오
+
+```gherkin
+Feature: 발언을 만드는 동안에도 지켜지는 사용자의 개입
+
+  Scenario: 일시정지는 만들던 발언이 끝나도 유지된다
+    Given 진행 중인 포럼이 있다
+    When 발언을 만드는 동안 일시정지한다
+    Then 포럼은 "paused" 상태다
+
+  Scenario: 논조 변경이 사라지지 않는다
+    Given 진행 중인 포럼이 있다
+    When 발언을 만드는 동안 논조를 15 올린다
+    Then 패널의 도발 수준이 15 올라 있다
+
+  Scenario: 끼워 넣은 단계가 사라지지 않는다
+    Given 진행 중인 포럼이 있다
+    When 발언을 만드는 동안 단계 "extra"를 끼워 넣는다
+    Then 단계 "extra"가 있다
+
+  Scenario: 초청한 패널이 사라지지 않는다
+    Given 진행 중인 포럼이 있다
+    When 발언을 만드는 동안 패널 "guest"를 초청한다
+    Then 참여자 "guest"가 있다
+
+  Scenario: 단계를 넘겨도 두 번 넘어가지 않는다
+    Given 진행 중인 포럼이 있다
+    When 발언을 만드는 동안 다음 단계로 넘긴다
+    Then 지금은 "presentation" 단계다
+
+  Scenario: 마지막 답변 중 일시정지하면 재개할 때까지 끝나지 않는다
+    Given 질문 "Q"만 남은 질의응답 중이다
+    When 발언을 만드는 동안 일시정지한다
+    Then 포럼은 "paused" 상태다
+
+  Scenario: 끝난 포럼은 일시정지해도 다시 열리지 않는다
+    Given 끝난 포럼이 있다
+    When 일시정지한다
+    Then 포럼은 "completed" 상태다
+```

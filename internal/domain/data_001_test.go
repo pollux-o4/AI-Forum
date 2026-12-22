@@ -205,6 +205,11 @@ func TestData001CoreModelRoundTrip(t *testing.T) {
 	if err := roundTrip(t, "StageEvent", event).Validate(); err != nil {
 		t.Fatalf("StageEvent invalid after round-trip: %v", err)
 	}
+	event.SchemaVersion = "0.0.0"
+	if event.Validate() == nil {
+		t.Error("StageEvent with an unknown schema_version must be rejected")
+	}
+	event.SchemaVersion = domain.SchemaVersion
 
 	iv := domain.Intervention{
 		ID:            "iv-1",

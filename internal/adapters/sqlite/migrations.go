@@ -163,6 +163,26 @@ CREATE INDEX IF NOT EXISTS idx_qa_upvotes_item ON qa_upvotes(qa_item_id, created
 ALTER TABLE sessions ADD COLUMN venue_theme TEXT NOT NULL DEFAULT 'hd2d_hall';
 `,
 	},
+	{
+		// Earlier versions left contributions on the merged-away question, hiding them from the
+		// representative one. Move each to the live question that lists its owner in merged_from.
+		version: 3,
+		name:    "move_merged_qa_comments",
+		sql: `
+UPDATE qa_comments SET qa_item_id = (
+	SELECT target.id FROM qa_items target, json_each(target.merged_from_json) merged
+	WHERE merged.value = qa_comments.qa_item_id
+		AND target.session_id = qa_comments.session_id AND target.status <> 'merged'
+	LIMIT 1
+)
+WHERE EXISTS (
+	SELECT 1 FROM qa_items target, json_each(target.merged_from_json) merged
+	WHERE merged.value = qa_comments.qa_item_id
+		AND target.session_id = qa_comments.session_id AND target.status <> 'merged'
+);
+CREATE INDEX IF NOT EXISTS idx_qa_comments_session ON qa_comments(session_id, created_at, id);
+`,
+	},
 }
 
 // Migrate applies all pending versioned schema migrations idempotently.

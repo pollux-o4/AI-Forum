@@ -203,6 +203,19 @@ func (item *QaBoardItem) MergeFrom(other QaBoardItem) error {
 	return nil
 }
 
+// Absorb merges source into item and retires it. Contributions move rather than copy, so each one
+// always belongs to exactly one question.
+func (item *QaBoardItem) Absorb(source *QaBoardItem, now string) error {
+	if err := item.MergeFrom(*source); err != nil {
+		return err
+	}
+	item.UpdatedAt = now
+	source.Contributions = nil
+	source.Status = QaStatusMerged
+	source.UpdatedAt = now
+	return nil
+}
+
 // PrioritizeQaBoard returns a sorted copy ordered by upvotes desc, then contribution richness desc, then ID asc.
 func PrioritizeQaBoard(items []QaBoardItem) []QaBoardItem {
 	ranked := slices.Clone(items)

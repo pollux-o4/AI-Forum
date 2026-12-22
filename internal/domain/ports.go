@@ -56,7 +56,8 @@ type ForumStore interface {
 	SaveIssueSummary(ctx context.Context, summary IssueSummary) error
 	AppendStageEvent(ctx context.Context, event StageEvent) error
 	ListStageEvents(ctx context.Context, sessionID string, afterSeq int64) ([]StageEvent, error)
-	SaveQaItem(ctx context.Context, item QaBoardItem) error
+	SaveQaItems(ctx context.Context, items ...QaBoardItem) error
+	GetQaItem(ctx context.Context, sessionID, qaItemID string) (QaBoardItem, error)
 	AddQaContribution(ctx context.Context, sessionID, qaItemID string, contrib AudienceContribution) error
 	RecordQaUpvote(ctx context.Context, rec QaUpvoteRecord) (int, error)
 	SaveProceedings(ctx context.Context, proceedings ForumProceedings) error

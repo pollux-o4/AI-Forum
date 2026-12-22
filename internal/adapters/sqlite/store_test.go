@@ -218,8 +218,8 @@ func TestData001SQLiteFilePersistenceAndSnapshotRestore(t *testing.T) {
 		CreatedAt: formatTime(now.Add(4 * time.Second)),
 		UpdatedAt: formatTime(now.Add(9 * time.Second)),
 	}
-	if err := store.SaveQaItem(ctx, qaItem); err != nil {
-		t.Fatalf("SaveQaItem: %v", err)
+	if err := store.SaveQaItems(ctx, qaItem); err != nil {
+		t.Fatalf("SaveQaItems: %v", err)
 	}
 
 	newVotes, err := store.RecordQaUpvote(ctx, domain.QaUpvoteRecord{
@@ -383,8 +383,8 @@ func TestData001SQLiteTimelineReplayAndValidationGuards(t *testing.T) {
 		CreatedAt:     formatTime(now),
 		UpdatedAt:     formatTime(now),
 	}
-	if err := store.SaveQaItem(ctx, qa); err != nil {
-		t.Fatalf("SaveQaItem: %v", err)
+	if err := store.SaveQaItems(ctx, qa); err != nil {
+		t.Fatalf("SaveQaItems: %v", err)
 	}
 	if _, err := store.RecordQaUpvote(ctx, domain.QaUpvoteRecord{
 		ID:        "uv-neg",

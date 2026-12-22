@@ -1,9 +1,11 @@
 package internal_test
 
 import (
+	"bytes"
 	"go/parser"
 	"go/token"
 	"io/fs"
+	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -134,5 +136,37 @@ func TestHexagonalRuleSelfCheck(t *testing.T) {
 		if !tc.wantErr && got != "" {
 			t.Errorf("expected %s -> %s to be allowed, got: %s", tc.src, tc.imp, got)
 		}
+	}
+}
+
+const maxProductionGoLines = 400
+
+// TestProductionGoFileMaxLines enforces that non-test Go source files stay at or below 400 lines.
+func TestProductionGoFileMaxLines(t *testing.T) {
+	err := filepath.WalkDir(".", func(path string, d fs.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			return walkErr
+		}
+		if d.IsDir() {
+			if d.Name() == "dist" || d.Name() == "testdata" {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+			return nil
+		}
+		data, readErr := os.ReadFile(path)
+		if readErr != nil {
+			t.Fatalf("read %s: %v", path, readErr)
+		}
+		lines := bytes.Count(data, []byte("\n"))
+		if lines > maxProductionGoLines {
+			t.Errorf("%s has %d lines (max %d)", path, lines, maxProductionGoLines)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("walk internal/: %v", err)
 	}
 }
