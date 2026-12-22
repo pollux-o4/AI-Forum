@@ -169,6 +169,7 @@ export function App() {
       ) : null}
 
       <main className="mx-auto max-w-[1440px] p-3 sm:p-4">
+        {active ? <h1 className="sr-only">{active.topic}</h1> : null}
         {!forum.loading && !forum.activeSessionId ? (
           <section className="panel mb-3 flex flex-col items-center gap-3 py-8 text-center">
             <h1 className="text-lg font-semibold text-white">첫 포럼을 열어 보세요</h1>

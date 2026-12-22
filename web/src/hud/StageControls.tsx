@@ -32,7 +32,8 @@ export function StageControls(props: StageControlsProps) {
 
   return (
     <section aria-label="발언과 진행" className="panel flex flex-col gap-3">
-      <div className="h-24 overflow-y-auto" aria-live="polite">
+      {/* biome-ignore lint/a11y/noNoninteractiveTabindex: 긴 발언을 키보드로도 내려 읽을 수 있어야 한다. */}
+      <div className="h-24 overflow-y-auto" aria-live="polite" tabIndex={0}>
         {event ? (
           <>
             <p className="flex flex-wrap items-center gap-1.5 text-sm font-semibold text-white">
