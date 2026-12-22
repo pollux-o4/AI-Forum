@@ -10,6 +10,8 @@
 - **주요 동작 배치**: 핵심 동작은 무대 바로 아래에 둔다.
 - **글자 크기**: 기본 글자는 `12px` 이상을 유지한다 (무대 안 픽셀 글자 예외).
 - **터치 영역**: 모바일 터치 대상은 `44px` 이상을 확보한다.
+- **언제든 멈출 수 있다**: 발언을 만드는 동안에도 일시정지는 눌린다. 기다림은 "발언 준비 중"으로 알린다.
+- **되돌릴 수 없으면 먼저 알린다**: 질문 합치기처럼 취소할 수 없는 동작은 누르기 전에 밝힌다.
 - **개발자 수치 비노출**: 일반 화면에 프레임 시간·품질 티어 등 개발자 수치를 노출하지 않는다.
 - **애니메이션 속성**: 위치·크기 애니메이션은 `transform` / `opacity`만 사용한다.
 
@@ -23,12 +25,14 @@
 ## 3. 현재 모듈 구조
 - 무대 어댑터 (`web/src/stage/`):
   - `raster/`: 그림판(`Plate`: 재질·방향·깊이)과 빛 계산(`lightPlate`), 재질·식물 화가.
-  - `cast/`, `venues/`, `render/`: 연사, 장소, 합성. 장소는 `Venue` 전략 객체(`venues/venue.ts`)이고 `VenueScene`이 그리는 순서를 정한다.
+  - `cast/`: 배역·자세·옷차림과 자리 규칙(`Troupe`).
+  - `venues/`: 장소. 장소마다 폴더 하나(`index`·`palette`·`backdrop`·`furniture`·`live`)가 `Venue` 전략을 채우고, 공통 부품은 `kit.ts`, 굽기와 보관은 `sceneStore.ts`, 그리는 순서는 `VenueScene`이 맡는다.
+  - `render/`: 합성, 프레임 고리(`FrameLoop`), 열기와 효과(`StageMood`), 품질 판정.
   - `overlay.ts`: DOM 입력·글자 오버레이.
   - `pixelStage.ts`: 무대 공개 창구.
   - `preview.ts`: 장소 미리보기 생성.
 - 상태 및 연결:
-  - 세션 상태: `web/src/useForumSession.ts`
+  - 세션 상태: `web/src/useForumSession.ts`, 서버 동작: `web/src/sessionActions.ts`
   - 무대 연결: `web/src/useStage.ts`
   - 스냅샷 병합 규칙: `web/src/sync/snapshot.ts`
 - 품질 판정: `web/src/stage/render/perfMonitor.ts` (`FramePerfMonitor`, 화면 주사율 대비 비율 판정)
