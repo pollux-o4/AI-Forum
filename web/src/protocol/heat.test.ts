@@ -22,8 +22,8 @@ function makeEvent(seq: number, heatDelta: number): StageEvent {
 }
 
 describe("computeForumHeat", () => {
-  it("always returns a value in 0..100", () => {
-    fc.assert(
+  it("always returns a value in 0..100", async () => {
+    await fc.assert(
       fc.property(fc.array(fc.integer({ min: -500, max: 500 }), { maxLength: 30 }), (deltas) => {
         const heat = computeForumHeat(deltas.map((d, i) => makeEvent(i + 1, d)));
         expect(heat).toBeGreaterThanOrEqual(0);
