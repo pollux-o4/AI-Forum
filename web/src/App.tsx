@@ -66,10 +66,12 @@ export function App() {
   const [venueChoice, setVenueChoice] = useState<{ sessionId: string; venue: VenueTheme }>();
   const [hintSeen, setHintSeen] = useState(() => readLocal(HINT_KEY) !== null);
 
+  // 목록에 이미 장소가 있으므로 스냅샷을 기다리지 않고, 모를 때는 다른 장소를 잠깐 비추지 않는다.
+  const active = session ?? forum.sessions.find((item) => item.id === forum.activeSessionId);
   const venue =
-    venueChoice && venueChoice.sessionId === session?.id
+    venueChoice && venueChoice.sessionId === active?.id
       ? venueChoice.venue
-      : (session?.venue_theme ?? "hd2d_hall");
+      : (active?.venue_theme ?? "hd2d_hall");
   const replayEvent = events.find((event) => event.id === replayId) ?? null;
   const shownEvent = replayEvent ?? events.at(-1) ?? null;
   const proceedings = snapshot?.proceedings ?? session?.proceedings ?? null;
@@ -89,7 +91,7 @@ export function App() {
   const host = useRef<HTMLDivElement>(null);
   const stage = useStage(host, {
     snapshot,
-    venue,
+    venue: forum.loading ? null : venue,
     replayEvent,
     onCommand: (command) => {
       dismissHint();
@@ -230,6 +232,7 @@ export function App() {
                   status={session.status}
                   mode={session.control_mode}
                   busy={forum.busy}
+                  speaking={forum.speaking}
                   onStart={forum.start}
                   onNextTurn={forum.nextTurn}
                   onPauseToggle={forum.togglePause}

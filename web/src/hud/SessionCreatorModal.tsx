@@ -1,15 +1,13 @@
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useState } from "react";
 import {
   type ForumPreset,
-  PARTICIPANT_ROLES,
   type Participant,
-  type ParticipantRole,
-  VENUE_CATALOG,
   type VenueTheme,
   validateLineupDiversity,
 } from "../protocol/forum";
-import { ROLE_LABELS } from "../protocol/labels";
 import { Dialog } from "./Dialog";
+import { DEFAULT_PARTICIPANTS, LineupEditor } from "./LineupEditor";
+import { VenuePicker } from "./VenuePicker";
 
 interface SessionCreatorModalProps {
   presets: readonly ForumPreset[];
@@ -23,154 +21,6 @@ interface SessionCreatorModalProps {
     venueTheme: VenueTheme;
     participants: Participant[];
   }) => Promise<boolean>;
-}
-
-const makePanelist = (id: string, name: string, domain: string, lens: string): Participant => ({
-  id,
-  name,
-  role: "guest_panelist",
-  perspective: { domain, lens, provocation_level: 60 },
-});
-
-const DEFAULT_PARTICIPANTS: Participant[] = [
-  makePanelist("speaker-a", "박도윤", "경제 · 정책", "효율성과 비용 최적화"),
-  makePanelist("speaker-b", "김서연", "윤리 · 사회", "장기적 신뢰와 형평성"),
-];
-
-const nextGuestId = (participants: readonly Participant[]): string => {
-  let n = participants.length + 1;
-  while (participants.some((p) => p.id === `guest-${n}`)) n += 1;
-  return `guest-${n}`;
-};
-
-function VenuePicker({
-  value,
-  renderPreview,
-  onChange,
-}: {
-  value: VenueTheme;
-  renderPreview: SessionCreatorModalProps["renderPreview"];
-  onChange: (venue: VenueTheme) => void;
-}) {
-  const [previews, setPreviews] = useState<Partial<Record<VenueTheme, string>>>({});
-  useEffect(() => {
-    let cancelled = false;
-    for (const { id } of VENUE_CATALOG) {
-      void renderPreview(id).then((url) => {
-        if (!cancelled) setPreviews((prev) => ({ ...prev, [id]: url }));
-      });
-    }
-    return () => {
-      cancelled = true;
-    };
-  }, [renderPreview]);
-
-  return (
-    <fieldset>
-      <legend className="panel-title">무대 고르기</legend>
-      <div className="mt-2 grid gap-2 sm:grid-cols-3">
-        {VENUE_CATALOG.map((venue) => (
-          <label
-            key={venue.id}
-            className="cursor-pointer overflow-hidden rounded-xl border border-slate-700 bg-slate-900 has-checked:border-amber-400 has-checked:ring-2 has-checked:ring-amber-400/60 has-focus-visible:outline-2"
-          >
-            <input
-              type="radio"
-              name="venue"
-              value={venue.id}
-              checked={value === venue.id}
-              onChange={() => onChange(venue.id)}
-              className="sr-only"
-            />
-            <span className="block aspect-video bg-slate-800">
-              {previews[venue.id] ? (
-                <img src={previews[venue.id]} alt="" className="h-full w-full" />
-              ) : null}
-            </span>
-            <span className="block px-3 py-2">
-              <span className="block text-sm font-semibold text-white">{venue.name}</span>
-              <span className="hint block">{venue.subtitle}</span>
-            </span>
-          </label>
-        ))}
-      </div>
-    </fieldset>
-  );
-}
-
-function LineupEditor({
-  participants,
-  onChange,
-}: {
-  participants: readonly Participant[];
-  onChange: (participants: Participant[]) => void;
-}) {
-  const patch = (id: string, change: (p: Participant) => Participant) =>
-    onChange(participants.map((p) => (p.id === id ? change(p) : p)));
-  return (
-    <div className="mt-3 flex flex-col gap-2">
-      {participants.map((participant) => (
-        <div key={participant.id} className="grid gap-2 sm:grid-cols-[1fr_8rem_1.4fr_auto]">
-          <input
-            value={participant.name}
-            onChange={(event) => patch(participant.id, (p) => ({ ...p, name: event.target.value }))}
-            aria-label="이름"
-            className="field"
-          />
-          <select
-            value={participant.role}
-            onChange={(event) =>
-              patch(participant.id, (p) => ({ ...p, role: event.target.value as ParticipantRole }))
-            }
-            aria-label="역할"
-            className="field"
-          >
-            {PARTICIPANT_ROLES.map((role) => (
-              <option key={role} value={role}>
-                {ROLE_LABELS[role]}
-              </option>
-            ))}
-          </select>
-          <input
-            value={participant.perspective.lens}
-            onChange={(event) =>
-              patch(participant.id, (p) => ({
-                ...p,
-                perspective: { ...p.perspective, lens: event.target.value },
-              }))
-            }
-            placeholder="어떤 관점으로 말하나요?"
-            aria-label="관점"
-            className="field"
-          />
-          <button
-            type="button"
-            onClick={() => onChange(participants.filter((p) => p.id !== participant.id))}
-            className="btn"
-          >
-            빼기
-          </button>
-        </div>
-      ))}
-      <button
-        type="button"
-        onClick={() =>
-          onChange([
-            ...participants,
-            makePanelist(
-              nextGuestId(participants),
-              `초청 패널 ${participants.length + 1}`,
-              "융합",
-              "",
-            ),
-          ])
-        }
-        className="btn"
-      >
-        참여자 추가
-      </button>
-    </div>
-  );
 }
 
 export function SessionCreatorModal(props: SessionCreatorModalProps) {
@@ -241,8 +91,14 @@ export function SessionCreatorModal(props: SessionCreatorModalProps) {
               setPreset(undefined);
             }}
             placeholder="예: AI가 코드 리뷰를 대신하면 개발자는 무엇을 할까?"
+            aria-describedby="topic-help"
             className="field"
           />
+          {topic.trim() ? null : (
+            <span id="topic-help" className="text-xs text-rose-300">
+              주제를 적으면 포럼을 만들 수 있습니다.
+            </span>
+          )}
         </label>
         <VenuePicker value={venueTheme} renderPreview={renderPreview} onChange={setVenueTheme} />
         <details className="panel" open={lineupError ? true : undefined}>

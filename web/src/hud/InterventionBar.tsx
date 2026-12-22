@@ -1,10 +1,11 @@
-import { type FormEvent, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   type ForumStage,
   type InterventionKind,
   VENUE_CATALOG,
   type VenueTheme,
 } from "../protocol/forum";
+import { useDraft } from "../useDraft";
 
 interface InterventionBarProps {
   venue: VenueTheme;
@@ -24,25 +25,18 @@ interface PromptProps {
 }
 
 function Prompt({ label, placeholder, disabled, onSubmit }: PromptProps) {
-  const [draft, setDraft] = useState("");
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    const content = draft.trim();
-    if (!content) return;
-    onSubmit(content);
-    setDraft("");
-  };
+  const draft = useDraft(onSubmit);
   return (
-    <form onSubmit={submit} className="flex gap-2">
+    <form onSubmit={draft.submit} className="flex gap-2">
       <input
-        value={draft}
-        onChange={(event) => setDraft(event.target.value)}
+        value={draft.value}
+        onChange={(event) => draft.setValue(event.target.value)}
         placeholder={placeholder}
         aria-label={placeholder}
         disabled={disabled}
         className="field flex-1"
       />
-      <button type="submit" disabled={disabled || !draft.trim()} className="btn btn-accent w-24">
+      <button type="submit" disabled={disabled || !draft.trimmed} className="btn btn-accent w-24">
         {label}
       </button>
     </form>

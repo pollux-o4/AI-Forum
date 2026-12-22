@@ -1,7 +1,7 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { type QaBoardItem, QUESTION_KINDS } from "../protocol/forum";
-import { buildQaBoardRanking } from "./QaBoard";
+import { buildQaBoardRanking } from "./ranking";
 
 const itemArb = (id: string): fc.Arbitrary<QaBoardItem> =>
   fc.record({
@@ -22,8 +22,8 @@ const itemArb = (id: string): fc.Arbitrary<QaBoardItem> =>
   });
 
 describe("forum_002 qaBoard ranking", () => {
-  it("is permutation-independent, keeps deferred last, and preserves all items", () => {
-    fc.assert(
+  it("is permutation-independent, puts deferred then merged last, and preserves all items", async () => {
+    await fc.assert(
       fc.property(
         fc
           .integer({ min: 0, max: 8 })
@@ -45,10 +45,10 @@ describe("forum_002 qaBoard ranking", () => {
           expect(rotRank.map((i) => i.id)).toEqual(baseIds);
           expect(new Set(baseIds)).toEqual(new Set(items.map((i) => i.id)));
 
-          const firstDeferred = baseRank.findIndex((i) => i.status === "deferred");
-          if (firstDeferred !== -1) {
-            expect(baseRank.slice(firstDeferred).every((i) => i.status === "deferred")).toBe(true);
-          }
+          const order = baseRank.map(({ status }) =>
+            status === "merged" ? "3-merged" : status === "deferred" ? "2-deferred" : "1-live",
+          );
+          expect(order).toEqual([...order].sort());
         },
       ),
     );

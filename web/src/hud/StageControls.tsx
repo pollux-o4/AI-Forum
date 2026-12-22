@@ -8,6 +8,8 @@ interface StageControlsProps {
   status: SessionStatus;
   mode: ControlMode;
   busy: boolean;
+  /** 연사가 다음 발언을 만드는 중인지. */
+  speaking: boolean;
   onStart: () => void;
   onNextTurn: () => void;
   onPauseToggle: () => void;
@@ -65,15 +67,11 @@ export function StageControls(props: StageControlsProps) {
               onClick={props.onNextTurn}
               className="btn btn-primary flex-1"
             >
-              {ended ? "포럼 종료됨" : "다음 발언"}
+              {ended ? "포럼 종료됨" : props.speaking ? "발언 준비 중…" : "다음 발언"}
             </button>
             {ended ? null : (
-              <button
-                type="button"
-                disabled={busy}
-                onClick={props.onPauseToggle}
-                className="btn w-20"
-              >
+              // 긴 발언을 기다리는 동안에도 언제든 멈출 수 있어야 한다.
+              <button type="button" onClick={props.onPauseToggle} className="btn w-20">
                 {status === "paused" ? "재개" : "일시정지"}
               </button>
             )}

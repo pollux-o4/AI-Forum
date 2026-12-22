@@ -83,6 +83,15 @@
   .field {
     font-size: 1rem;
   }
+  /* 보이는 크기는 그대로 두고 누르는 자리만 44px로 넓힌다. */
+  .switch::before {
+    position: absolute;
+    inset: -0.625rem 0;
+    content: "";
+  }
+  input[type="range"] {
+    height: 2.75rem;
+  }
 }
 
 html,

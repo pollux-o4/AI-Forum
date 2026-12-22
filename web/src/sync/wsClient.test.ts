@@ -7,7 +7,7 @@ import {
   type StageEvent,
   type WsMessage,
 } from "../protocol/forum";
-import { formatKoreanError, toIntervention } from "../useForumSession";
+import { formatKoreanError, toIntervention } from "../sessionErrors";
 import { createForumClient } from "./forumClient";
 import { mergeSnapshot, mergeStageEventLists } from "./snapshot";
 import { SessionSyncClient, type SyncConnectionState, type WebSocketLike } from "./wsClient";
@@ -120,12 +120,12 @@ describe("sync and mapping contracts", () => {
     expect(sockets).toHaveLength(2);
   });
 
-  it("data_001: merge is idempotent, order-independent, and stale snapshots never shrink events", () => {
+  it("data_001: merge is idempotent, order-independent, and stale snapshots never shrink events", async () => {
     const eventArb = fc
       .integer({ min: 1, max: 50 })
       .map((seq) => makeStageEvent(`evt-${seq}`, seq));
 
-    fc.assert(
+    await fc.assert(
       fc.property(
         fc.uniqueArray(eventArb, { maxLength: 20, selector: (e) => e.seq }),
         fc.uniqueArray(eventArb, { maxLength: 20, selector: (e) => e.seq }),
