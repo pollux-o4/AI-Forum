@@ -1,6 +1,6 @@
-# DATA-001 · 포럼 의정 · 블루프린트 · 보드 · 무대 · MCP 메시지 계약
+# DATA-001 · 포럼 의정 · 블루프린트 · 보드 · 무대 · 회의록 계약
 
-관련 결정: `ADR-0001`, `ADR-0003`, `ADR-0008`, `ADR-0009`
+관련 결정: `ADR-0015`, `ADR-0003`, `ADR-0008`, `ADR-0009`
 
 > 변경 근거 (`ADR-0009`): 확장형 `ForumBlueprint`, `Perspective`, 단계 산출물(`DiscussionFrame`, `Evidence`, `Issue`), 의미 행위(`SpeechAct`), `Intervention`, `StageChoreography`, `ForumProceedings` 계약 추가.
 
@@ -11,7 +11,7 @@
 - 모든 포럼 이벤트, 산출물, 보드 항목은 고유 ID, 스키마 버전(`schema_version`), 타임스탬프를 가진다.
 
 ## 입력
-- 블루프린트·참여자 구성, 단계별 산출물, 에이전트 발언(`SpeechAct`), 사용자 `Intervention`, Q&A 보드 항목·경험/대안·upvote, MCP 도구 호출 페이로드.
+- 블루프린트·참여자 구성, 단계별 산출물, 에이전트 발언(`SpeechAct`), 사용자 `Intervention`, Q&A 보드 항목·경험/대안·upvote.
 
 ## 기대 동작
 - **의미**
@@ -25,7 +25,7 @@
   - `Intervention`: 사용자 간섭 명령(종류: `pause` | `resume` | `select_speaker` | `inject_issue` | `summon_guest` | `direct_rebuttal` | `adjust_tone` | `insert_phase` | `advance_phase` | `user_speech`, 대상 ID, 페이로드).
   - `QaBoardItem` & `HigherOrderAnswer`: 질문 본문, 질문 유형(`counter_opinion` | `deeper_question` | `follow_up`), 덧붙인 청중 기여 목록(`kind`: `experience` | `alternative` | `social_convention` | `belief` | `heuristic`), `upvote` 수, 우선순위 점수, 병합 이력, 답변 상태 및 연사의 고차원적 답변(`convention_audit`, `tradeoff_analysis`, `elevated_synthesis`).
   - `ForumProceedings`: 세션 종료 산출물(기조연설 프레임, 발표별 근거·쟁점, 패널 합의·대립 지도, 상위 Q&A 및 청중 대안, 후속 포럼 씨앗 쟁점 ID).
-  - `McpAgentBridge`: 사용자 보유 AI 구독과 연결하기 위한 MCP 도구/리소스 입출력 스키마.
+  - `decision`(`ForumProceedings`, 선택)과 `engine`(`ForumSession`, 선택): 트레이드오프 분석은 `DATA-002`를 따른다. `engine`은 발언을 쓰는 쪽이며 `demo`는 예시 대본, `light`·`standard`·`deep`은 서비스가 부르는 모델 등급이다. 값이 없는 기록은 `demo`로 본다.
 - **검증**
   - 필수 식별자 누락, 허용되지 않은 단계 전이(필수 산출물 누락 포함), 단일 관점 패널 구성, 음수 `upvote` 값은 거부한다.
   - 발표 산출물은 토큰 절감을 위해 원문 외에 구조화된 핵심 근거·쟁점 요약 필드를 반드시 포함한다.

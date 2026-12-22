@@ -88,12 +88,14 @@ flowchart TD
 | 계층 | 경로 | 책임 |
 | :--- | :--- | :--- |
 | **Go 도메인** | `internal/domain/` | `ForumBlueprint`, `Perspective`, `DiscussionFrame`, `IssueSummary`, `ReusableTurnState`, `StageEvent`, `Intervention`, `QaBoardItem`(`MergeFrom`), `ForumProceedings`(`ToMarkdown`), `RateLimitError`, `WsMessage`, Port 인터페이스 |
-| **Go 유스케이스** | `internal/app/` | 무폴링 `Orchestrator`(4단계 + 병렬 발산 + 동적 단계 + 간섭 + Spin-off), `ContextBudget` 토큰 최소화 빌더, `DefaultChoreographyTranslator` |
-| **Go SQLite** | `internal/adapters/sqlite/` | `modernc.org/sqlite` 기반 9 테이블 마이그레이션, 스냅샷 복원, 타임라인 리플레이, 원자적 upvote |
+| **Go 유스케이스** | `internal/app/` | 무폴링 `Orchestrator`(4단계 + 병렬 발산 + 동적 단계 + 간섭 + Spin-off), `ContextBudget` 토큰 최소화 빌더, `DefaultChoreographyTranslator`, `Analyst`(빠른 분석), `GuestDesk`(손님 자리), `Accounts`(이용량), 말의 출처를 고르는 `EngineDriver` |
+| **Go SQLite** | `internal/adapters/sqlite/` | `modernc.org/sqlite` 기반 마이그레이션, 스냅샷 복원, 타임라인 리플레이, 원자적 upvote |
 | **Go Mock** | `internal/adapters/mock/` | 한국어 포럼 프리셋 3종, 관점 다양성 라인업 생성기, 대립·반론 `AgentDriver` 시뮬레이터 |
-| **Go MCP** | `internal/adapters/mcp/` | JSON-RPC 2.0 Streamable HTTP + stdio 서버, `DATA-001` 도구 6종, `RateLimiter` 백오프 (`OPS-002`) |
+| **Go MCP** | `internal/adapters/mcp/` | JSON-RPC 2.0 Streamable HTTP + stdio 서버, 전문가 도구와 손님 자리 도구 (`OPS-002`) |
+| **Go LLM** | `internal/adapters/llm/` | 모델 제공자 3곳의 `Completer`, 실패하면 다음 제공자로 넘김 |
+| **Go 결제** | `internal/adapters/billing/` | Paddle 결제창·관리 화면 주소, 서명된 알림 해석 |
 | **Go HTTP/WS** | `internal/adapters/http/` | REST API, `coder/websocket` 스냅샷 즉시 푸시 허브, `/mcp` 마운트, SPA fallback |
-| **Go 조립/번들** | `cmd/aiforum/`, `internal/webui/` | 단일 바이너리 조립(`-addr`, `-db`, `-pace`, `-mcp-stdio`), 초기 데모 세션 시딩, `go:embed` PWA 서빙 |
+| **Go 조립/번들** | `cmd/aiforum/`, `internal/webui/` | 단일 바이너리 조립(`-addr`, `-db`, `-pace`, `-free-pool`, `-mcp-stdio`), 새 계정의 예시 포럼, `go:embed` PWA 서빙 |
 | **Web 프로토콜** | `web/src/protocol/` | `schemas/forum-protocol.json` 동기화 타입·순수 검증기·패리티 테스트·WS/성능/Q&A 헬퍼 |
 | **Web 무대** | `web/src/stage/` | Canvas2D 합성기(`raster`, `cast`, `venues`, `render`) + DOM 오버레이(`overlay.ts`), 공개 창구(`pixelStage.ts`), 미리보기(`preview.ts`), `FramePerfMonitor` 3단계 폴백 |
 | **Web 동기화** | `web/src/sync/` | `SessionSyncClient`(지수 백오프 재연결·스냅샷 복원), REST API 클라이언트, `vite:preloadError` 가드 |

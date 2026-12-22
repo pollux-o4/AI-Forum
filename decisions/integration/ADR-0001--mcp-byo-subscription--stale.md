@@ -1,6 +1,6 @@
 # ADR-0001 · MCP 지원으로 사용자 보유 AI 구독 무료 활용
 
-- 상태: `current`
+- 상태: `stale` (대체한 결정은 `ADR-0001`로 검색)
 - 관심사: `integration`
 - 관련 계약: `DATA-001`, `COST-001`
 
