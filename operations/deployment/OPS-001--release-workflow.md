@@ -1,6 +1,6 @@
 # OPS-001 · 커밋·출시·브랜치 동기화 운영 절차
 
-관련 결정: `ADR-0005`, `ADR-0006`
+관련 결정: `ADR-0005`, `ADR-0006`, `ADR-0013`
 
 ## 선행 조건
 - 로컬에서 `mise run setup`을 실행해 `lefthook`(`commit-msg`, `pre-commit`, `pre-push`)이 활성화되어 있다.
@@ -10,7 +10,7 @@
 1. **일상 개발 및 커밋 (`dev`)**
    - 제목: `type(scope): 명사형 한국어 설명` (서술어 종결 금지)
    - `feat`·`fix`·`perf` 커밋은 본문 끝에 `Closes: #N`, `Refs: #N`, `Issue: none` 중 하나를 기재한다.
-   - 푸시 전 `mise run verify`로 커밋 규칙·정적 분석·단위 테스트를 검증한다.
+   - 푸시 전 `mise run verify`로 커밋 규칙·정적 분석·단위 테스트·웹 용량·브라우저 테스트를 검증한다.
 2. **출시 준비 (`dev → main` PR)**
    - `dev`에서 루트 `VERSION`을 새 버전으로 올리고 커밋·푸시한다.
    - `dev → main` PR을 생성한다 (`release-pr.yml`이 `dev` 전체 검사를 실행, CI가 `출시 버전 확인`을 수행).
@@ -33,4 +33,6 @@
 ## 실패 대응
 - **일시 장애·플레이키 실패**: 새 병합 없이 `gh run rerun --failed`로 실패 작업만 재실행한다.
 - **코드 수정 필요**: 같은 버전을 재병합하지 않고 `dev`에서 `VERSION`의 패치 버전을 올려 새 출시 PR로 진행한다.
+- **브라우저 테스트 실패**: `web/test-results`(CI는 `e2e-report` 산출물)의 trace를 `pnpm --dir web exec playwright show-trace <trace.zip>`으로 연다. 재시도로 덮지 않고 원인을 고친다.
+- **보안 점검 실패(`Security`)**: `mise run check:security`로 재현하고, Go 표준 라이브러리는 `mise.toml`·`go.mod`의 Go 버전을, 나머지는 해당 의존성을 올린다.
 - **계보 불일치**: `main` 재생성 등으로 조상이 다르면 `git merge -s ours --allow-unrelated-histories origin/main`으로 코드 변경 없이 연결한다.

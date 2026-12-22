@@ -30,6 +30,8 @@ mise run dev
 # 품질 검사 · 테스트
 mise run check
 mise run test
+mise run test:e2e        # 실제 브라우저로 핵심 흐름 확인
+mise run check:security  # 의존성 취약점 (네트워크 필요)
 ```
 
 ## 빠른 탐색
