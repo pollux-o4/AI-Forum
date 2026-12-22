@@ -1,6 +1,6 @@
 # C2 · 실행 및 저장 단위 (Containers)
 
-관련 결정: `ADR-0004`, `ADR-0007`, `ADR-0008`
+관련 결정: `ADR-0007`, `ADR-0008`, `ADR-0010`
 
 AI-Forum은 **단일 Go 바이너리 모듈러 모놀리스**(`ADR-0007`)로 실행되며, 로컬 PC 실행과 경량 원격 릴레이 배포를 동일한 바이너리로 지원한다.
 
@@ -10,7 +10,7 @@ flowchart LR
   MCPClient["사용자 AI 구독 (MCP 클라이언트)"]
 
   subgraph Binary["aiforum 단일 Go 바이너리 (Modular Monolith)"]
-    WebUI["Embedded Web SPA (Vite · React · PixiJS v8)"]
+    WebUI["Embedded Web SPA (Vite · React · Canvas2D)"]
     HTTP["HTTP / WS Adapter (/api, /ws, SPA)"]
     MCP["MCP Adapter (/mcp, stdio)"]
     App["App Core (무폴링 4단계 오케스트레이터 · Q&A · 토큰 요약)"]
@@ -36,8 +36,8 @@ flowchart LR
    - 관련 결정: `ADR-0001`, `ADR-0007`, `ADR-0008`
 
 3. **2D Pixel Digital Twin Client (`web/`, `internal/webui`)**
-   - 책임: 모바일·데스크톱 환경에서 PixiJS v8 기반 2D Pixel 무대를 120 FPS로 렌더링(`PERF-001`)하고, React + Motion + Base UI 오버레이로 의정 HUD·캐릭터 반응·Q&A 보드를 제공(`TWIN-001`, `FORUM-002`). `go:embed`로 단일 바이너리에 내장.
-   - 관련 결정: `ADR-0002`, `ADR-0004`
+   - 책임: 모바일·데스크톱 환경에서 Canvas2D + DOM 오버레이 기반 2D Pixel 무대를 렌더링(`PERF-001`)하고, React + CSS 전환 + 브라우저 기본 `dialog`로 의정 HUD·캐릭터 반응·Q&A 보드를 제공(`TWIN-001`, `FORUM-002`). `go:embed`로 단일 바이너리에 내장.
+   - 관련 결정: `ADR-0002`, `ADR-0010`
 
 4. **Session & Board SQLite Store (로컬 파일 DB)**
    - 책임: 포럼 의정 이벤트, `IssueSummary`, 청중 Q&A 보드 및 upvote 상태를 영속화하고 새로고침·재연결 스냅샷 복원을 지원(`DATA-001`).

@@ -2,11 +2,11 @@
 
 - 상태: `current`
 - 관심사: `platform`
-- 관련 결정: `ADR-0004`, `ADR-0007`
+- 관련 결정: `ADR-0007`, `ADR-0010`
 - 관련 계약: `DATA-001`, `PERF-001`, `TWIN-001`
 
 ## 맥락
-모듈러 모놀리스(`ADR-0007`)가 시간이 지나도 부패하지 않고 복리로 유지보수성을 높이려면, 도메인 코어를 외부 기술(HTTP, WebSocket, MCP, SQLite, PixiJS, React)로부터 격리하고 그 경계를 사람이 아닌 자동화 테스트로 강제해야 한다.
+모듈러 모놀리스(`ADR-0007`)가 시간이 지나도 부패하지 않고 복리로 유지보수성을 높이려면, 도메인 코어를 외부 기술(HTTP, WebSocket, MCP, SQLite, Canvas2D, React)로부터 격리하고 그 경계를 사람이 아닌 자동화 테스트로 강제해야 한다.
 
 ## 대안
 1. 3계층 Layered (`handler → service → repository`) — 다중 입출력 채널(HTTP/WS/MCP/Mock/SQLite) 교체에 취약
@@ -26,15 +26,15 @@
 - `cmd/aiforum/`: 조립 루트(Composition Root) 전용 — 어댑터를 생성해 `app`에 주입한다.
 
 ### Web 내부 구조 (`web/src/`)
-- `protocol/`: 순수 계약 타입·도메인 규칙 리프 (`stage`/`sync`/`hud`/`qa` 및 React/PixiJS 의존 금지).
-- `sync/`: WebSocket·스냅샷·프리로드 어댑터 (`stage`/`hud`/`qa`/React/PixiJS 의존 금지).
-- `stage/`: PixiJS v8 2D Pixel 렌더링 어댑터 (`react`/`react-dom`/`motion`/`@base-ui`/`hud`/`qa`/`sync` 의존 금지 → 120 FPS 틱 완전 격리).
-- `hud/`, `qa/`: React + Motion + Base UI 화면 어댑터 (서로 및 `stage`/`sync`/PixiJS 직접 의존 금지).
+- `protocol/`: 순수 계약 타입·도메인 규칙 리프 (`stage`/`sync`/`hud`/`qa` 및 React 의존 금지).
+- `sync/`: WebSocket·스냅샷·프리로드 어댑터 (`stage`/`hud`/`qa`/React 의존 금지).
+- `stage/`: Canvas2D + DOM 오버레이 2D Pixel 렌더링 어댑터 (`react`/`react-dom`/`hud`/`qa`/`sync` 의존 금지 → 렌더 루프 완전 격리).
+- `hud/`, `qa/`: React 화면 어댑터 (서로 및 `stage`/`sync` 직접 의존 금지).
 - `App.tsx`, `main.tsx`: 조립 루트(Composition Root).
 
 ### 자동 강제 (복리 유지보수 가드레일 — `mise run verify` 포함)
 1. **Go 적합성 테스트 (`internal/arch_test.go`)**: `go/parser`로 전체 Go 소스의 import 그래프를 검사해 `domain` 순수성, `app` DIP, `adapters` 상호 격리, `webui` 리프 규칙 위반 시 즉시 실패.
-2. **Web 의존성 검사 (`web/.dependency-cruiser.cjs`) + 데드코드 (`web/knip.json`)**: 순환·고아·어댑터 간 교차 참조·PixiJS↔React 오염 차단.
+2. **Web 의존성 검사 (`web/.dependency-cruiser.cjs`) + 데드코드 (`web/knip.json`)**: 순환·고아·어댑터 간 교차 참조·`stage`↔React 오염 차단.
 3. **저장소 구조 검사 (`scripts/check-structure.mjs`)**: ADR/Spec 파일명·ID 유일성, 관심사 묶음 수(3~5개), 허용된 아키텍처 최상위 폴더 외 무단 추가 차단 (`RULE-CORE`, `RULE-ADR`, `RULE-SPEC`).
 
 ## 이유

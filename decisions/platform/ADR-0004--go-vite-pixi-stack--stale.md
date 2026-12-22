@@ -1,6 +1,6 @@
 # ADR-0004 · Go + Vite(React/PixiJS/Motion) + SQLite 스택 및 개발 인프라
 
-- 상태: `current`
+- 상태: `stale`
 - 관심사: `platform`
 - 관련 결정: `ADR-0001`, `ADR-0002`, `ADR-0003`
 - 관련 계약: `FORUM-001`, `TWIN-001`, `DATA-001`, `PERF-001`

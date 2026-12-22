@@ -44,10 +44,10 @@ flowchart TD
 ```mermaid
 flowchart TD
   Root["App.tsx / main.tsx (Composition Root)"]
-  Stage["stage/ (PixiJS v8 · 120 FPS)"]
+  Stage["stage/ (Canvas2D + DOM · 120 FPS)"]
   Sync["sync/ (WS · Snapshot · Preload)"]
   Hud["hud/ (Timeline · Mode · Popover)"]
-  Qa["qa/ (Q&A Board · Upvote Spring)"]
+  Qa["qa/ (Q&A Board · Upvote)"]
   Proto["protocol/ (Pure Types · Rules Leaf)"]
 
   Root --> Stage
@@ -62,10 +62,10 @@ flowchart TD
 ```
 
 ### Web 불변 경계 규칙 (검증: `web/.dependency-cruiser.cjs`, `web/knip.json`)
-- `protocol/`은 다른 `src/*` 모듈 및 React·PixiJS·UI 라이브러리를 import하지 않는다.
-- `stage/`는 `react`, `react-dom`, `motion`, `@base-ui`, `hud/`, `qa/`, `sync/`를 import하지 않는다.
-- `sync/`는 `react`, `pixi.js`, `stage/`, `hud/`, `qa/`를 import하지 않는다.
-- `hud/`와 `qa/`는 서로 및 `stage/`, `sync/`, `pixi.js`를 직접 import하지 않는다.
+- `protocol/`은 다른 `src/*` 모듈 및 React·UI 라이브러리를 import하지 않는다.
+- `stage/`는 `react`, `react-dom`, `hud/`, `qa/`, `sync/`를 import하지 않는다.
+- `sync/`는 `react`, `stage/`, `hud/`, `qa/`를 import하지 않는다.
+- `hud/`와 `qa/`는 서로 및 `stage/`, `sync/`를 직접 import하지 않는다.
 
 ---
 
@@ -90,7 +90,7 @@ flowchart TD
 | **Go HTTP/WS** | `internal/adapters/http/` | REST API, `coder/websocket` 스냅샷 즉시 푸시 허브, `/mcp` 마운트, SPA fallback |
 | **Go 조립/번들** | `cmd/aiforum/`, `internal/webui/` | 단일 바이너리 조립(`-addr`, `-db`, `-pace`, `-mcp-stdio`), 초기 데모 세션 시딩, `go:embed` PWA 서빙 |
 | **Web 프로토콜** | `web/src/protocol/` | `schemas/forum-protocol.json` 동기화 타입·순수 검증기·패리티 테스트·WS/성능/Q&A 헬퍼 |
-| **Web 무대** | `web/src/stage/` | PixiJS v8 2D Pixel 강당, 프로시저럴 캐릭터/표정 상태 머신, 클릭 반응, `FramePerfMonitor` 3단계 폴백 |
+| **Web 무대** | `web/src/stage/` | Canvas2D 합성기(`raster`, `cast`, `venues`, `render`) + DOM 오버레이(`overlay.ts`), 공개 창구(`pixelStage.ts`), 미리보기(`preview.ts`), `FramePerfMonitor` 3단계 폴백 |
 | **Web 동기화** | `web/src/sync/` | `SessionSyncClient`(지수 백오프 재연결·스냅샷 복원), REST API 클라이언트, `vite:preloadError` 가드 |
-| **Web Q&A/HUD** | `web/src/qa/`, `web/src/hud/` | 복리 Q&A 보드(5종 기여·스프링 Upvote), 타임라인·열기 게이지·리플레이·간섭바·팝오버·회의록·모바일 드로어 |
-| **Web 셸/PWA** | `web/src/App.tsx`, `web/vite.config.ts` | 데스크톱/모바일 반응형 조립, `/session/:id` URL 동기화, `vite-plugin-pwa`, 벤더 청크 분리 |
+| **Web Q&A/HUD** | `web/src/qa/`, `web/src/hud/` | 복리 Q&A 보드(5종 기여·순위 이동 표시), 타임라인·열기 게이지·발언 기록·사회자 도구·연사 정보 창·회의록 |
+| **Web 셸/PWA** | `web/src/App.tsx`, `web/vite.config.ts` | 데스크톱/모바일 반응형 조립, `/session/:id` URL 동기화, `vite-plugin-pwa`, 창(dialog) 지연 로딩 |
