@@ -189,14 +189,22 @@ func (o *Orchestrator) mutateSession(ctx context.Context, sessionID string, muta
 	if err != nil {
 		return domain.ForumSession{}, err
 	}
+	before, err := fieldsOf(session)
+	if err != nil {
+		return domain.ForumSession{}, err
+	}
 	if err := mutate(&session); err != nil {
 		return domain.ForumSession{}, err
 	}
 	session.UpdatedAt = nextVersion(session.UpdatedAt)
+	after, err := fieldsOf(session)
+	if err != nil {
+		return domain.ForumSession{}, err
+	}
 	if err := o.store.SaveSession(ctx, session); err != nil {
 		return domain.ForumSession{}, err
 	}
-	o.publish(session.ID, domain.WsSessionUpdate, 0, session)
+	o.publish(session.ID, domain.WsSessionUpdate, 0, after.changedSince(before))
 	return session, nil
 }
 

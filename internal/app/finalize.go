@@ -80,7 +80,6 @@ func (o *Orchestrator) finalizeSession(ctx context.Context, snap domain.SessionS
 		return domain.SessionSnapshot{}, err
 	}
 
-	o.publish(session.ID, domain.WsProceedings, 0, proc)
 	if _, err := o.mutateSession(ctx, session.ID, func(s *domain.ForumSession) error {
 		s.Proceedings = &proc
 		s.Status = domain.StatusCompleted

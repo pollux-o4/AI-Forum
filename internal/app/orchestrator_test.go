@@ -78,6 +78,11 @@ func TestForum001LifecycleModeSwitchAndRecovery(t *testing.T) {
 		t.Fatalf("expected presentation, got %s", snap.Session.CurrentStage)
 	}
 
+	// From here every turn fails. Auto mode speaks at once, so this must be in place before switching.
+	driver.fn = func(req domain.TurnContext) (domain.SpeechTurn, error) {
+		return domain.SpeechTurn{}, errors.New("upstream down")
+	}
+
 	// Switch control mode mid-session without losing state
 	snap, err = orch.SetControlMode(ctx, "s-1", domain.ModeAuto)
 	if err != nil {
@@ -86,15 +91,11 @@ func TestForum001LifecycleModeSwitchAndRecovery(t *testing.T) {
 	if snap.Session.ControlMode != domain.ModeAuto {
 		t.Fatalf("expected auto_mode, got %s", snap.Session.ControlMode)
 	}
-	// Immediately switch back to manual for deterministic stepping
 	if _, err := orch.SetControlMode(ctx, "s-1", domain.ModeManualIntervention); err != nil {
 		t.Fatalf("SetControlMode manual: %v", err)
 	}
 
 	// Persistent failure preserves prior state
-	driver.fn = func(req domain.TurnContext) (domain.SpeechTurn, error) {
-		return domain.SpeechTurn{}, errors.New("upstream down")
-	}
 	if _, err := orch.StepNext(ctx, "s-1"); err == nil {
 		t.Fatalf("expected error on persistent failure")
 	}

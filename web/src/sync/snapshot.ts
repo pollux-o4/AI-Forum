@@ -1,7 +1,6 @@
 // 스냅샷 병합 규칙(DATA-001). REST와 WebSocket이 어떤 순서로 도착해도 같은 상태가 된다.
 // 모든 함수는 바뀐 것이 없으면 받은 참조를 그대로 돌려준다.
 import type {
-  ForumProceedings,
   ForumSession,
   QaBoardItem,
   SessionSnapshot,
@@ -92,7 +91,7 @@ export function applyWsMessage(
       return merged === events ? prev : { ...prev, stage_events: merged };
     }
     case "session_update": {
-      const session = { ...prev.session, ...(msg.payload as ForumSession) };
+      const session = { ...prev.session, ...(msg.payload as Partial<ForumSession>) };
       if (isOlder(session, prev.session)) return prev;
       return keep(prev, {
         ...prev,
@@ -107,10 +106,6 @@ export function applyWsMessage(
         ? keep(items, msg.payload as QaBoardItem[])
         : mergeQaItem(items, msg.payload as QaBoardItem);
       return merged === items ? prev : { ...prev, qa_items: merged };
-    }
-    case "proceedings": {
-      const proceedings = msg.payload as ForumProceedings;
-      return keep(prev, { ...prev, proceedings, session: { ...prev.session, proceedings } });
     }
     default:
       return prev;

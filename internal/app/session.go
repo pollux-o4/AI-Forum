@@ -11,7 +11,7 @@ import (
 )
 
 // CreateSession validates participant diversity, initializes the blueprint and initial records,
-// persists them, and broadcasts WsSessionUpdate and WsSnapshot.
+// persists them, and broadcasts WsSnapshot.
 func (o *Orchestrator) CreateSession(ctx context.Context, input CreateSessionInput) (domain.SessionSnapshot, error) {
 	if err := o.ensureStore(); err != nil {
 		return domain.SessionSnapshot{}, err
@@ -126,7 +126,6 @@ func (o *Orchestrator) CreateSession(ctx context.Context, input CreateSessionInp
 	if err != nil {
 		return domain.SessionSnapshot{}, err
 	}
-	o.publish(sessionID, domain.WsSessionUpdate, 0, snap.Session)
 	o.publish(sessionID, domain.WsSnapshot, 0, snap)
 	return snap, nil
 }

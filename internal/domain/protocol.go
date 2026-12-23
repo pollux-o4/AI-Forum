@@ -255,7 +255,6 @@ const (
 	WsStageEvent    WsMessageType = "stage_event"
 	WsSessionUpdate WsMessageType = "session_update"
 	WsQaUpdate      WsMessageType = "qa_update"
-	WsProceedings   WsMessageType = "proceedings"
 	WsError         WsMessageType = "error"
 )
 
