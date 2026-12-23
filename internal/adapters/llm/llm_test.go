@@ -51,7 +51,6 @@ func TestProviderRequestsAndResponses(t *testing.T) {
 		wantHeader string
 		wantValue  string
 		wantBody   []string
-		forbidBody []string
 	}{
 		{
 			name: "anthropic",
@@ -80,8 +79,7 @@ func TestProviderRequestsAndResponses(t *testing.T) {
 			wantPath:   "/v1beta/models/gemini-3.1-flash-lite:generateContent",
 			wantHeader: "x-goog-api-key",
 			wantValue:  testKey,
-			wantBody:   []string{`"responseMimeType":"application/json"`, `"responseJsonSchema":`},
-			forbidBody: []string{`additionalProperties`},
+			wantBody:   []string{`"responseMimeType":"application/json"`, `"responseJsonSchema":`, `"additionalProperties":false`},
 		},
 	}
 	for _, tt := range tests {
@@ -115,11 +113,6 @@ func TestProviderRequestsAndResponses(t *testing.T) {
 			for _, want := range tt.wantBody {
 				if !strings.Contains(gotBody, want) {
 					t.Errorf("body lacks %s", want)
-				}
-			}
-			for _, bad := range tt.forbidBody {
-				if strings.Contains(gotBody, bad) {
-					t.Errorf("body contains unsupported keyword %s", bad)
 				}
 			}
 		})

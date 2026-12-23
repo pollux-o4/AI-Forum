@@ -13,9 +13,7 @@ import (
 
 const geminiBaseURL = "https://generativelanguage.googleapis.com"
 
-// gemini-3.1-flash-lite and gemini-3.8-flash are marked stable on https://aistudio.google.com/docs/models.
-// gemini-4-carbon is described there as the strongest reasoning model but its stability is not stated:
-// shortcut: deep tier uses a model whose stable status is unconfirmed, confirm before production, or switch to a stable Pro id.
+// All three are marked stable on their pages under https://aistudio.google.com/docs/models.
 var geminiModels = [3]string{"gemini-3.1-flash-lite", "gemini-3.8-flash", "gemini-4-carbon"}
 
 type geminiProvider struct {
@@ -74,10 +72,6 @@ func (g *geminiProvider) build(ctx context.Context, p domain.Prompt) (*http.Requ
 	if err != nil {
 		return nil, err
 	}
-	schema, err := geminiSchema(p.Schema)
-	if err != nil {
-		return nil, err
-	}
 	var body geminiRequest
 	if p.System != "" {
 		body.SystemInstruction = &geminiContent{Parts: []geminiPart{{Text: p.System}}}
@@ -85,7 +79,7 @@ func (g *geminiProvider) build(ctx context.Context, p domain.Prompt) (*http.Requ
 	body.Contents = []geminiUserContent{{Role: "user", Parts: []geminiPart{{Text: p.User}}}}
 	body.GenerationConfig = geminiGenerationConfig{
 		ResponseMIMEType:   "application/json",
-		ResponseJSONSchema: schema,
+		ResponseJSONSchema: p.Schema,
 		MaxOutputTokens:    maxTokens(p),
 	}
 	url := g.baseURL + "/v1beta/models/" + model + ":generateContent"
@@ -119,31 +113,4 @@ func (g *geminiProvider) parse(body []byte) (domain.Completion, error) {
 	}
 	u := r.UsageMetadata
 	return finish(text.String(), u.PromptTokenCount+u.CandidatesTokenCount+u.ThoughtsTokenCount)
-}
-
-// geminiSchema drops JSON Schema keywords that the generateContent schema dialect may reject.
-// shortcut: additionalProperties support for responseJsonSchema is not confirmed on the official page; stripped for safety, revisit if Gemini starts enforcing it.
-func geminiSchema(raw json.RawMessage) (json.RawMessage, error) {
-	var v any
-	if err := json.Unmarshal(raw, &v); err != nil {
-		return nil, fmt.Errorf("schema: %w", err)
-	}
-	stripKeys(v, "additionalProperties", "$schema")
-	return json.Marshal(v)
-}
-
-func stripKeys(v any, keys ...string) {
-	switch t := v.(type) {
-	case map[string]any:
-		for _, k := range keys {
-			delete(t, k)
-		}
-		for _, child := range t {
-			stripKeys(child, keys...)
-		}
-	case []any:
-		for _, child := range t {
-			stripKeys(child, keys...)
-		}
-	}
 }
