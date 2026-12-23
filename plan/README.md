@@ -10,6 +10,7 @@
 - `goal4-delivery/`: 모바일 120 FPS 성능 검증(`PERF-001`), PWA 및 단일 바이너리 패키징
 - `goal5-decision/`: 트레이드오프 분석과 추천안(`DATA-002`), 빠른 분석(`FORUM-004`), 손님 자리(`FORUM-005`)
 - `goal6-subscription/`: 서비스 모델, 무료 한도와 구독(`DATA-003`, `FORUM-006`)
+- `goal7-agent-room/`: 개인 AI들이 모여 토의·결정·수행·보고하는 방(`ADR-0017`)
 
 ## 탐색 방법
 ```bash
