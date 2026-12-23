@@ -9,9 +9,10 @@ import { test as base, expect, type Page } from "@playwright/test";
 
 const BINARY = path.resolve(import.meta.dirname, "../../bin/aiforum");
 
-async function launch(db: string) {
+export async function launch(db: string, env?: NodeJS.ProcessEnv) {
   const app = spawn(BINARY, ["--addr", "127.0.0.1:0", "--pace", "1ms", "--db", db], {
     stdio: ["ignore", "ignore", "pipe"],
+    env: env ? { ...process.env, ...env } : process.env,
   });
   const exited = once(app, "exit");
   const log: string[] = [];

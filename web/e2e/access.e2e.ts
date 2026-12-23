@@ -36,3 +36,22 @@ test("twin_001 움직임 줄이기에서는 무대가 멈춰 있다", async ({ f
   });
   expect(later === first).toBe(true);
 });
+
+test("twin_001 방의 고르기 단계 화면에 접근성 위반과 가로 넘침이 없다", async ({
+  page,
+  appUrl,
+}) => {
+  await page.goto(`${appUrl}/room`);
+  await page.getByRole("button", { name: "예시로 먼저 보기" }).click();
+  await page.getByLabel("부탁할 일").fill("점심 메뉴를 골라 줘");
+  await page.getByRole("button", { name: "묻기" }).click();
+  await expect(page.getByRole("button", { name: "이대로 진행" })).toBeVisible();
+  const { violations } = await new AxeBuilder({ page }).analyze();
+  expect(
+    violations.map(({ id, nodes }) => `${id}: ${nodes.map((n) => n.target).join(", ")}`),
+  ).toEqual([]);
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+  );
+  expect(overflow).toBe(false);
+});
