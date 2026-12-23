@@ -244,6 +244,42 @@ CREATE INDEX idx_sessions_owner ON sessions(owner_id, created_at);
 ALTER TABLE proceedings ADD COLUMN decision_json TEXT NOT NULL DEFAULT '';
 `,
 	},
+	{
+		version: 5,
+		name:    "rooms_and_identities",
+		sql: `
+CREATE TABLE rooms (
+	id TEXT PRIMARY KEY,
+	owner_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+	title TEXT NOT NULL,
+	auto INTEGER NOT NULL DEFAULT 0,
+	created_at TEXT NOT NULL
+);
+CREATE INDEX idx_rooms_owner ON rooms(owner_id, created_at);
+CREATE TABLE room_posts (
+	room_id TEXT NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,
+	seq INTEGER NOT NULL,
+	post_json TEXT NOT NULL,
+	PRIMARY KEY (room_id, seq)
+) WITHOUT ROWID;
+CREATE TABLE room_seats (
+	room_id TEXT NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,
+	ai_id TEXT NOT NULL,
+	key_hash TEXT NOT NULL UNIQUE,
+	read_seq INTEGER NOT NULL DEFAULT 0,
+	read_at TEXT NOT NULL DEFAULT '',
+	seen_at TEXT NOT NULL DEFAULT '',
+	PRIMARY KEY (room_id, ai_id)
+) WITHOUT ROWID;
+CREATE TABLE identities (
+	subject TEXT PRIMARY KEY,
+	account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+	email TEXT NOT NULL DEFAULT '',
+	created_at TEXT NOT NULL
+);
+CREATE INDEX idx_identities_account ON identities(account_id);
+`,
+	},
 }
 
 // Migrate applies all pending versioned schema migrations idempotently.

@@ -1,0 +1,142 @@
+package domain
+
+import (
+	"context"
+	"errors"
+	"time"
+)
+
+// Limits of a room (FORUM-007). They bound what one catch-up can carry however long the room gets.
+const (
+	MaxRoomAIs       = 6
+	MaxOpenAsks      = 5
+	MaxOptionJobs    = 4
+	MaxEvidence      = 5
+	MaxNotes         = 3
+	GistMaxRunes     = 120
+	AskMaxRunes      = 1000
+	PostBodyMaxRunes = 4000
+
+	// StageWait is how long a discussion waits for an AI that does not come.
+	StageWait = 40 * time.Minute
+	// RingAgainAfter is when the bell rings again for work that was picked up but never finished.
+	RingAgainAfter = time.Hour
+)
+
+// Authors that are not an AI: the room's owner, and the server when a rule decides.
+const (
+	FromUser   = "user"
+	FromServer = "server"
+)
+
+var (
+	// ErrDutyOver means the work was finished, handed over or stopped before this answer arrived.
+	ErrDutyOver = errors.New("이미 끝났거나 넘어간 일입니다")
+	// ErrPostConflict means another post took this number first.
+	ErrPostConflict = errors.New("room changed at the same time")
+)
+
+// RoomError is a refusal written for the person or AI that made the request.
+type RoomError string
+
+func (e RoomError) Error() string { return string(e) }
+
+// PostKind says what happened in a room.
+type PostKind string
+
+// The user asks, steers and judges; AIs give opinions, rebuttals, briefs and reports.
+const (
+	PostJoin    PostKind = "join"
+	PostLeave   PostKind = "leave"
+	PostAsk     PostKind = "ask"
+	PostAdd     PostKind = "add"
+	PostOpinion PostKind = "opinion"
+	PostRebut   PostKind = "rebut"
+	PostBrief   PostKind = "brief"
+	PostChoose  PostKind = "choose"
+	PostReport  PostKind = "report"
+	PostConfirm PostKind = "confirm"
+	PostRedo    PostKind = "redo"
+	PostHandOff PostKind = "hand_off"
+	PostSkip    PostKind = "skip"
+	PostStop    PostKind = "stop"
+)
+
+// RoomAI is a personal AI with a place in the room.
+type RoomAI struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	App  string `json:"app"`
+}
+
+// JobPlan is work an option brings along if it is chosen.
+type JobPlan struct {
+	To       string `json:"to"`
+	Title    string `json:"title"`
+	DoneWhen string `json:"done_when"`
+}
+
+// Brief compares the options and says who would do what for each of them.
+type Brief struct {
+	DecisionDraft
+	Jobs map[string][]JobPlan `json:"jobs"` // by option id
+}
+
+// Post is one numbered entry of a room's log. The log is the only stored truth (DATA-004).
+type Post struct {
+	Seq      int64     `json:"seq"`
+	At       time.Time `json:"at"`
+	Kind     PostKind  `json:"kind"`
+	From     string    `json:"from"`
+	Ask      int64     `json:"ask,omitempty"` // seq of the ask this belongs to
+	Job      int       `json:"job,omitempty"` // 1-based within the ask
+	To       string    `json:"to,omitempty"`
+	Gist     string    `json:"gist,omitempty"`
+	Body     string    `json:"body,omitempty"`
+	Pass     bool      `json:"pass,omitempty"`
+	Blocked  bool      `json:"blocked,omitempty"`
+	Evidence []string  `json:"evidence,omitempty"`
+	Option   string    `json:"option,omitempty"`
+	AI       *RoomAI   `json:"ai,omitempty"`
+	Brief    *Brief    `json:"brief,omitempty"`
+}
+
+// Room belongs to one account. Auto goes ahead with the recommended option without asking.
+type Room struct {
+	ID        string    `json:"id"`
+	OwnerID   string    `json:"-"`
+	Title     string    `json:"title"`
+	Auto      bool      `json:"auto"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+// RoomSeat is an AI's way in. ReadSeq is the last post it had seen when it last picked up work.
+type RoomSeat struct {
+	RoomID  string
+	AIID    string
+	KeyHash string
+	ReadSeq int64
+	ReadAt  time.Time
+	SeenAt  time.Time
+}
+
+// RoomStore persists rooms, seats and the append-only log.
+type RoomStore interface {
+	CreateRoom(ctx context.Context, room Room) error
+	RoomByID(ctx context.Context, roomID string) (Room, error)
+	RoomsOf(ctx context.Context, ownerID string) ([]Room, error)
+	// UpdateRoom saves the title and the auto setting.
+	UpdateRoom(ctx context.Context, room Room) error
+	// AppendPosts stores all posts or none. A number already taken is ErrPostConflict.
+	AppendPosts(ctx context.Context, roomID string, posts ...Post) error
+	ListPosts(ctx context.Context, roomID string) ([]Post, error)
+	// PostAt returns one post with its full text.
+	PostAt(ctx context.Context, roomID string, seq int64) (Post, error)
+	// SaveRoomSeat adds the AI's seat or replaces its key.
+	SaveRoomSeat(ctx context.Context, seat RoomSeat) error
+	DropRoomSeat(ctx context.Context, roomID, aiID string) error
+	RoomSeatByKey(ctx context.Context, keyHash string) (RoomSeat, error)
+	ListRoomSeats(ctx context.Context, roomID string) ([]RoomSeat, error)
+	// TouchRoomSeat records a visit; it never changes the key.
+	TouchRoomSeat(ctx context.Context, seat RoomSeat) error
+}

@@ -31,12 +31,20 @@ var apiErrorRules = []apiErrorRule{
 	{app.ErrForumFull, http.StatusConflict, "forum_full", ""},
 	{app.ErrQuestionClosed, http.StatusConflict, "question_closed", ""},
 	{domain.ErrSeatTaken, http.StatusConflict, "seat_taken", ""},
+	{domain.ErrDutyOver, http.StatusConflict, "duty_over", ""},
+	{domain.ErrPostConflict, http.StatusConflict, "try_again", "동시에 다른 일이 있었습니다. 다시 눌러 주세요."},
+	{app.ErrNotKept, http.StatusConflict, "not_kept", ""},
 	{domain.ErrNotFound, http.StatusNotFound, "not_found", "찾을 수 없습니다."},
 }
 
 // writeStatusError answers a use-case error. Only mapped and deliberately user-facing messages reach the
 // client; any other error is logged and answered with a generic message.
 func writeStatusError(w http.ResponseWriter, err error) {
+	var roomErr domain.RoomError
+	if errors.As(err, &roomErr) {
+		writeCoded(w, http.StatusBadRequest, "room_refused", roomErr.Error())
+		return
+	}
 	for _, rule := range apiErrorRules {
 		if errors.Is(err, rule.target) {
 			if rule.status >= http.StatusInternalServerError {

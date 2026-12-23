@@ -23,7 +23,6 @@ const (
 	testKey    = "pdl_test_key_only"
 	priceLite  = "pri_lite"
 	pricePro   = "pri_pro"
-	priceMax   = "pri_max"
 	updatedEvt = "subscription.updated"
 )
 
@@ -34,7 +33,7 @@ func newGateway(t *testing.T, baseURL string) *Paddle {
 	p, err := New(Config{
 		APIKey:        testKey,
 		WebhookSecret: testSecret,
-		Prices:        map[domain.PlanID]string{domain.PlanLite: priceLite, domain.PlanPro: pricePro, domain.PlanMax: priceMax},
+		Prices:        map[domain.PlanID]string{domain.PlanLite: priceLite, domain.PlanPro: pricePro},
 		BaseURL:       baseURL,
 		Now:           func() time.Time { return fixedNow },
 	})
@@ -95,7 +94,7 @@ func TestParseEvent(t *testing.T) {
 	}{
 		{"active keeps lite", signed(nowTS(0), okBody, testSecret), okBody, domain.PlanLite, true, false},
 		{"trialing keeps pro", signed(nowTS(0), eventBody(updatedEvt, "trialing", pricePro, "acc_1"), testSecret), eventBody(updatedEvt, "trialing", pricePro, "acc_1"), domain.PlanPro, true, false},
-		{"past_due keeps max", signed(nowTS(0), eventBody(updatedEvt, "past_due", priceMax, "acc_1"), testSecret), eventBody(updatedEvt, "past_due", priceMax, "acc_1"), domain.PlanMax, true, false},
+		{"past_due keeps pro", signed(nowTS(0), eventBody(updatedEvt, "past_due", pricePro, "acc_1"), testSecret), eventBody(updatedEvt, "past_due", pricePro, "acc_1"), domain.PlanPro, true, false},
 		{"canceled drops to free", signed(nowTS(0), eventBody(updatedEvt, "canceled", priceLite, "acc_1"), testSecret), eventBody(updatedEvt, "canceled", priceLite, "acc_1"), domain.PlanFree, true, false},
 		{"paused drops to free", signed(nowTS(0), eventBody(updatedEvt, "paused", pricePro, "acc_1"), testSecret), eventBody(updatedEvt, "paused", pricePro, "acc_1"), domain.PlanFree, true, false},
 		{"unknown status is an error", signed(nowTS(0), eventBody(updatedEvt, "weird", priceLite, "acc_1"), testSecret), eventBody(updatedEvt, "weird", priceLite, "acc_1"), "", false, true},
@@ -103,7 +102,7 @@ func TestParseEvent(t *testing.T) {
 		{"wrong secret rejected", signed(nowTS(0), okBody, "whsec_other"), okBody, "", false, true},
 		{"stale timestamp rejected", signed(nowTS(-6*time.Second), okBody, testSecret), okBody, "", false, true},
 		{"future timestamp rejected", signed(nowTS(6*time.Second), okBody, testSecret), okBody, "", false, true},
-		{"tampered body rejected", signed(nowTS(0), okBody, testSecret), eventBody(updatedEvt, "active", priceMax, "acc_1"), "", false, true},
+		{"tampered body rejected", signed(nowTS(0), okBody, testSecret), eventBody(updatedEvt, "active", pricePro, "acc_1"), "", false, true},
 		{"missing header rejected", http.Header{}, okBody, "", false, true},
 		{"missing h1 rejected", http.Header{signatureHeader: []string{"ts=" + nowTS(0)}}, okBody, "", false, true},
 		{"unknown price is an error", signed(nowTS(0), eventBody(updatedEvt, "active", "pri_other", "acc_1"), testSecret), eventBody(updatedEvt, "active", "pri_other", "acc_1"), "", false, true},
@@ -158,10 +157,10 @@ func TestCheckoutAndPortal(t *testing.T) {
 			},
 		},
 		{
-			name: "checkout reuses customer", account: withCustomer, plan: domain.PlanMax,
+			name: "checkout reuses customer", account: withCustomer, plan: domain.PlanPro,
 			status: http.StatusCreated, wantURL: "https://pay.example/txn_2", wantPath: "/transactions",
 			wantBody: map[string]any{
-				"items":       []any{map[string]any{"price_id": priceMax, "quantity": 1.0}},
+				"items":       []any{map[string]any{"price_id": pricePro, "quantity": 1.0}},
 				"custom_data": map[string]any{"account_id": "acc_1"},
 				"customer_id": "ctm_1",
 			},
@@ -232,7 +231,7 @@ func TestFromEnv(t *testing.T) {
 	t.Parallel()
 	full := map[string]string{
 		envAPIKey: testKey, envWebhookSecret: testSecret,
-		envPriceLite: priceLite, envPricePro: pricePro, envPriceMax: priceMax,
+		envPriceLite: priceLite, envPricePro: pricePro,
 	}
 	with := func(overrides map[string]string) map[string]string {
 		m := map[string]string{}
@@ -254,7 +253,7 @@ func TestFromEnv(t *testing.T) {
 		{"no api key disables billing", map[string]string{}, true, nil, ""},
 		{"live by default", full, false, nil, liveBaseURL},
 		{"sandbox selected", with(map[string]string{envEnvironment: "sandbox"}), false, nil, sandboxBaseURL},
-		{"missing secret and max price named", with(map[string]string{envWebhookSecret: "", envPriceMax: ""}), false, []string{envWebhookSecret, envPriceMax}, ""},
+		{"missing secret and pro price named", with(map[string]string{envWebhookSecret: "", envPricePro: ""}), false, []string{envWebhookSecret, envPricePro}, ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -27,15 +27,13 @@ var (
 	errRefused   = errors.New("model refused to answer")
 )
 
-// modelFor picks the model for an engine from a provider's [light, standard, deep] list.
-func modelFor(models [3]string, e domain.Engine) (string, error) {
+// modelFor picks the model for an engine from a provider's [light, standard] list.
+func modelFor(models [2]string, e domain.Engine) (string, error) {
 	switch e {
 	case domain.EngineLight:
 		return models[0], nil
 	case domain.EngineStandard:
 		return models[1], nil
-	case domain.EngineDeep:
-		return models[2], nil
 	}
 	return "", fmt.Errorf("no model for engine %q", e)
 }

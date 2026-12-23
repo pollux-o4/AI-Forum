@@ -223,15 +223,15 @@ func TestFromEnv(t *testing.T) {
 	env := map[string]string{
 		"GEMINI_API_KEY":           testKey,
 		"ANTHROPIC_API_KEY":        testKey,
-		"AIFORUM_ANTHROPIC_MODELS": "a-light, a-std ,a-deep",
-		"AIFORUM_GEMINI_MODELS":    "only,two",
+		"AIFORUM_ANTHROPIC_MODELS": "a-light, a-std ",
+		"AIFORUM_GEMINI_MODELS":    "only",
 	}
 	pool := FromEnv(func(k string) string { return env[k] })
 	if got := strings.Join(pool.Names(), ","); got != "anthropic,gemini" {
 		t.Fatalf("Names = %s, want anthropic,gemini", got)
 	}
 	a := pool.providers[0].(*anthropicProvider)
-	if a.models != [3]string{"a-light", "a-std", "a-deep"} {
+	if a.models != [2]string{"a-light", "a-std"} {
 		t.Fatalf("anthropic models = %v", a.models)
 	}
 	if g := pool.providers[1].(*geminiProvider); g.models != geminiModels {

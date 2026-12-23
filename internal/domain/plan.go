@@ -12,7 +12,6 @@ const (
 	PlanFree PlanID = "free"
 	PlanLite PlanID = "lite"
 	PlanPro  PlanID = "pro"
-	PlanMax  PlanID = "max"
 )
 
 // Engine says who writes the speeches of a forum. Demo speeches are scripted and cost nothing;
@@ -23,7 +22,6 @@ const (
 	EngineDemo     Engine = "demo"
 	EngineLight    Engine = "light"
 	EngineStandard Engine = "standard"
-	EngineDeep     Engine = "deep"
 )
 
 // Hosted reports whether the service pays for the speeches.
@@ -47,13 +45,12 @@ type Plan struct {
 
 // Plans returns every tier from cheapest to most capable. It is the only place that defines them.
 //
-// shortcut: 금액·한도는 실제 토큰 단가를 모르는 상태의 잠정값, 결제를 열기 전 원가 측정으로 확정.
+// shortcut: 금액·한도는 공식 단가로 어림한 원가 기준, 결제를 열기 전 실제 청구액으로 확정.
 func Plans() []Plan {
 	return []Plan{
 		{ID: PlanFree, Name: "무료", Credits: 10, Engine: EngineLight, Experts: 3},
 		{ID: PlanLite, Name: "Lite", Credits: 60, Engine: EngineLight, Experts: 4, PriceKRW: 9900},
 		{ID: PlanPro, Name: "Pro", Credits: 200, Engine: EngineStandard, Experts: 5, PriceKRW: 29000},
-		{ID: PlanMax, Name: "Max", Credits: 500, Engine: EngineDeep, Experts: 6, PriceKRW: 99000},
 	}
 }
 
@@ -74,6 +71,8 @@ type Account struct {
 	Anchor     time.Time // the monthly allowance renews on this day and time
 	BillingRef string    // the payment provider's customer id
 	CreatedAt  time.Time
+	Email      string // set once the account is kept by signing in
+	Kept       bool   // an identity can bring this account back
 }
 
 // Allowance is the state of an account's monthly credits.

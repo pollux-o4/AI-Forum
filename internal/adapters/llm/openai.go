@@ -14,12 +14,12 @@ import (
 const openaiBaseURL = "https://api.openai.com"
 
 // Taken from https://developers.openai.com/api/docs/models; no id outside that page is used.
-var openaiModels = [3]string{"gpt-6-luna", "gpt-6.2-sol", "gpt-6.3-astra"}
+var openaiModels = [2]string{"gpt-6-luna", "gpt-6.2-sol"}
 
 type openaiProvider struct {
 	key     string
 	baseURL string
-	models  [3]string
+	models  [2]string
 }
 
 type openaiFormat struct {

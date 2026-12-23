@@ -18,7 +18,7 @@ var gzipWriters = sync.Pool{New: func() any {
 func compressed(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Add("Vary", "Accept-Encoding")
-		if !acceptsGzip(r) {
+		if !acceptsGzip(r) || r.Header.Get("Upgrade") != "" {
 			next.ServeHTTP(w, r)
 			return
 		}
@@ -35,6 +35,8 @@ type gzipResponse struct {
 	started bool
 	zw      *gzip.Writer
 }
+
+func (g *gzipResponse) Unwrap() http.ResponseWriter { return g.ResponseWriter }
 
 func (g *gzipResponse) WriteHeader(status int) {
 	if !g.started {

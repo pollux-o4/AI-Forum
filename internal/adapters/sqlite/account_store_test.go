@@ -123,14 +123,14 @@ func TestData003OldPlanEventIsIgnored(t *testing.T) {
 		return got.Plan
 	}
 
-	apply(domain.PlanPro, accountBase)
-	apply(domain.PlanMax, accountBase.Add(500*time.Millisecond))
-	if got := planOf(); got != domain.PlanMax {
+	apply(domain.PlanLite, accountBase)
+	apply(domain.PlanPro, accountBase.Add(500*time.Millisecond))
+	if got := planOf(); got != domain.PlanPro {
 		t.Fatalf("newer event must apply, got %s", got)
 	}
-	apply(domain.PlanLite, accountBase.Add(100*time.Millisecond))
-	apply(domain.PlanPro, accountBase.Add(500*time.Millisecond))
-	if got := planOf(); got != domain.PlanMax {
+	apply(domain.PlanFree, accountBase.Add(100*time.Millisecond))
+	apply(domain.PlanLite, accountBase.Add(500*time.Millisecond))
+	if got := planOf(); got != domain.PlanPro {
 		t.Fatalf("older or equal event must be ignored, got %s", got)
 	}
 	if err := s.ChangePlan(ctx, domain.PlanChange{AccountID: "missing", Plan: domain.PlanLite, At: accountBase}); !errors.Is(err, domain.ErrNotFound) {

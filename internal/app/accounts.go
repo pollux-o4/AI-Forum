@@ -3,8 +3,6 @@ package app
 import (
 	"context"
 	"crypto/rand"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"net/http"
@@ -71,7 +69,6 @@ func NewAccounts(store domain.AccountStore, billing domain.BillingGateway, opts 
 }
 
 // Open creates a free account. The returned key is shown once; only its hash is stored.
-// shortcut: 쿠키와 열쇠를 모두 잃으면 계정을 되찾을 수 없음, 유료 결제를 열기 전 이메일 확인 추가(goal6-subscription).
 func (a *Accounts) Open(ctx context.Context) (domain.Account, string, error) {
 	now := a.now().UTC()
 	account := domain.Account{
@@ -81,7 +78,7 @@ func (a *Accounts) Open(ctx context.Context) (domain.Account, string, error) {
 		CreatedAt: now,
 	}
 	key := newAccessKey()
-	if err := a.store.CreateAccount(ctx, account, keyHash(key)); err != nil {
+	if err := a.store.CreateAccount(ctx, account, hashKey(key)); err != nil {
 		return domain.Account{}, "", fmt.Errorf("create account: %w", err)
 	}
 	return account, key, nil
@@ -92,7 +89,7 @@ func (a *Accounts) Find(ctx context.Context, key string) (domain.Account, error)
 	if key == "" {
 		return domain.Account{}, domain.ErrNotFound
 	}
-	return a.store.AccountByKey(ctx, keyHash(key))
+	return a.store.AccountByKey(ctx, hashKey(key))
 }
 
 // NewKey issues another key for the account, so it can be restored on another device.
@@ -101,7 +98,7 @@ func (a *Accounts) NewKey(ctx context.Context, accountID string) (string, error)
 		return "", err
 	}
 	key := newAccessKey()
-	if err := a.store.AddKey(ctx, accountID, keyHash(key), a.now().UTC()); err != nil {
+	if err := a.store.AddKey(ctx, accountID, hashKey(key), a.now().UTC()); err != nil {
 		return "", fmt.Errorf("add key: %w", err)
 	}
 	return key, nil
@@ -206,8 +203,3 @@ func (a *Accounts) ApplyEvent(ctx context.Context, header http.Header, body []by
 
 // newAccessKey returns about 260 random bits, far beyond guessing.
 func newAccessKey() string { return rand.Text() + rand.Text() }
-
-func keyHash(key string) string {
-	sum := sha256.Sum256([]byte(key))
-	return hex.EncodeToString(sum[:])
-}

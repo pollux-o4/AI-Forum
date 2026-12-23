@@ -25,7 +25,6 @@ const (
 	envWebhookSecret = "PADDLE_WEBHOOK_SECRET"
 	envPriceLite     = "PADDLE_PRICE_LITE"
 	envPricePro      = "PADDLE_PRICE_PRO"
-	envPriceMax      = "PADDLE_PRICE_MAX"
 
 	// accountKey is the custom_data key that ties a Paddle transaction or subscription to an account.
 	accountKey = "account_id"
@@ -107,7 +106,6 @@ func FromEnv(getenv func(string) string) (*Paddle, error) {
 	}{
 		{domain.PlanLite, envPriceLite},
 		{domain.PlanPro, envPricePro},
-		{domain.PlanMax, envPriceMax},
 	}
 	var missing []string
 	if getenv(envWebhookSecret) == "" {

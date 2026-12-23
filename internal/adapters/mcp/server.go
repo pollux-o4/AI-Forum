@@ -37,20 +37,30 @@ func WithRateLimiter(rl *RateLimiter) Option {
 	return func(s *Server) { s.limiter = rl }
 }
 
-// Server exposes the forum's expert tools and, when rooms is set, the guest tools over MCP.
+// Server exposes MCP tools over HTTP and stdio.
 type Server struct {
-	rooms   Rooms
-	limiter *RateLimiter
-	name    string
-	version string
-	tools   []toolSpec
+	rooms        Rooms
+	limiter      *RateLimiter
+	name         string
+	version      string
+	instructions string
+	tools        []toolSpec
 }
 
 type callerKey struct{}
 
+type seatKeyCtx struct{}
+
+const defaultInstructions = "포럼 주인이 준 초대 코드로 손님이 되려면 join_room을 쓰세요. 전문가 도구는 자리 없이 쓸 수 있습니다."
+
 // NewServer builds an MCP server. A nil rooms lists only the expert tools, which need no seat.
 func NewServer(rooms Rooms, opts ...Option) *Server {
-	s := &Server{rooms: rooms, name: DefaultServerName, version: DefaultServerVersion}
+	s := &Server{
+		rooms:        rooms,
+		name:         DefaultServerName,
+		version:      DefaultServerVersion,
+		instructions: defaultInstructions,
+	}
 	for _, opt := range opts {
 		if opt != nil {
 			opt(s)
@@ -222,7 +232,7 @@ func (s *Server) initialize(req rpcRequest) rpcResponse {
 		"protocolVersion": version,
 		"capabilities":    map[string]any{"tools": map[string]any{"listChanged": false}},
 		"serverInfo":      map[string]any{"name": s.name, "version": s.version},
-		"instructions":    "포럼 주인이 준 초대 코드로 손님이 되려면 join_room을 쓰세요. 전문가 도구는 자리 없이 쓸 수 있습니다.",
+		"instructions":    s.instructions,
 	})
 }
 
@@ -264,6 +274,10 @@ func (s *Server) findTool(name string) (toolSpec, bool) {
 
 // callerOf names the caller for rate limiting: the seat key when the call carries one, else the remote host.
 func callerOf(ctx context.Context, args json.RawMessage) string {
+	if key, ok := ctx.Value(seatKeyCtx{}).(string); ok && key != "" {
+		sum := sha256.Sum256([]byte(key))
+		return "seat:" + hex.EncodeToString(sum[:]) // hashed so the bucket map never holds a credential
+	}
 	var seat struct {
 		SeatKey string `json:"seat_key"`
 	}

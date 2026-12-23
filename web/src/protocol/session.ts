@@ -30,7 +30,7 @@ export const ARTIFACT_KEYS = [
 type ArtifactKey = (typeof ARTIFACT_KEYS)[number];
 
 /** 발언을 쓰는 쪽. demo는 예시 대본, 나머지는 서비스가 부르는 모델 등급이다 (ADR-0015). */
-export const ENGINES = ["demo", "light", "standard", "deep"] as const;
+export const ENGINES = ["demo", "light", "standard"] as const;
 export type Engine = (typeof ENGINES)[number];
 
 export const CONTROL_MODES = ["auto_mode", "manual_intervention"] as const;

@@ -9,16 +9,25 @@ import (
 
 	"github.com/coder/websocket"
 
+	"ai-forum/internal/app"
 	"ai-forum/internal/domain"
 )
 
-const wsClientQueueCap = 64
+const (
+	wsClientQueueCap = 64
+	wsWriteTimeout   = 5 * time.Second
+	// wsPingEvery keeps quiet screens connected: hosts close connections that say nothing for a minute.
+	// It also finds phones that vanished without saying goodbye.
+	wsPingEvery = 25 * time.Second
+)
 
 // Hub manages per-session WebSocket subscribers and implements domain.EventBroadcaster
 // without blocking the orchestrator (FORUM-001, COST-001).
 type Hub struct {
 	mu      sync.RWMutex
 	clients map[string]map[*wsClient]struct{}
+
+	pingEvery time.Duration
 }
 
 type wsClient struct {
@@ -29,7 +38,8 @@ type wsClient struct {
 // NewHub constructs an empty WebSocket Hub.
 func NewHub() *Hub {
 	return &Hub{
-		clients: make(map[string]map[*wsClient]struct{}),
+		clients:   make(map[string]map[*wsClient]struct{}),
+		pingEvery: wsPingEvery,
 	}
 }
 
@@ -62,48 +72,49 @@ func (h *Hub) unsubscribe(sessionID string, c *wsClient) {
 // Publish serializes payload as JSON and fans it out to all subscribers of sessionID.
 // Slow clients never block the caller; the oldest queued frame is dropped or the message is skipped.
 func (h *Hub) Publish(sessionID string, payload any) {
-	var msg domain.WsMessage
+	var raw []byte
+	var err error
 	switch v := payload.(type) {
+	case app.RoomView:
+		raw, err = json.Marshal(v)
+	case *app.RoomView:
+		if v == nil {
+			return
+		}
+		raw, err = json.Marshal(v)
 	case domain.WsMessage:
-		msg = v
-		if msg.SessionID == "" {
-			msg.SessionID = sessionID
-		}
-		if msg.SchemaVersion == "" {
-			msg.SchemaVersion = domain.SchemaVersion
-		}
-		if msg.Timestamp.IsZero() {
-			msg.Timestamp = time.Now().UTC()
-		}
+		raw, err = json.Marshal(normalizeWsMessage(sessionID, v))
 	case *domain.WsMessage:
 		if v == nil {
 			return
 		}
-		msg = *v
-		if msg.SessionID == "" {
-			msg.SessionID = sessionID
-		}
-		if msg.SchemaVersion == "" {
-			msg.SchemaVersion = domain.SchemaVersion
-		}
-		if msg.Timestamp.IsZero() {
-			msg.Timestamp = time.Now().UTC()
-		}
+		raw, err = json.Marshal(normalizeWsMessage(sessionID, *v))
 	default:
-		msg = domain.WsMessage{
-			Type:          domain.WsStageEvent,
-			SessionID:     sessionID,
-			SchemaVersion: domain.SchemaVersion,
-			Payload:       payload,
-			Timestamp:     time.Now().UTC(),
-		}
+		raw, err = json.Marshal(normalizeWsMessage(sessionID, domain.WsMessage{
+			Type:    domain.WsStageEvent,
+			Payload: payload,
+		}))
 	}
-
-	raw, err := json.Marshal(msg)
 	if err != nil {
 		return
 	}
+	h.fanout(sessionID, raw)
+}
 
+func normalizeWsMessage(sessionID string, msg domain.WsMessage) domain.WsMessage {
+	if msg.SessionID == "" {
+		msg.SessionID = sessionID
+	}
+	if msg.SchemaVersion == "" {
+		msg.SchemaVersion = domain.SchemaVersion
+	}
+	if msg.Timestamp.IsZero() {
+		msg.Timestamp = time.Now().UTC()
+	}
+	return msg
+}
+
+func (h *Hub) fanout(sessionID string, raw []byte) {
 	h.mu.RLock()
 	set := h.clients[sessionID]
 	if len(set) == 0 {
@@ -144,6 +155,43 @@ func (h *Hub) ServeWS(
 	sessionID string,
 	loadSnapshot func(ctx context.Context) (domain.SessionSnapshot, error),
 ) {
+	h.serveStream(w, r, sessionID, func(ctx context.Context) ([]byte, error) {
+		if loadSnapshot == nil {
+			return nil, nil
+		}
+		snap, err := loadSnapshot(ctx)
+		if err != nil {
+			return nil, err
+		}
+		return json.Marshal(normalizeWsMessage(sessionID, domain.WsMessage{
+			Type:    domain.WsSnapshot,
+			Payload: snap,
+		}))
+	})
+}
+
+// ServeRoomWS upgrades the HTTP connection to a WebSocket and streams raw RoomView JSON frames.
+func (h *Hub) ServeRoomWS(
+	w http.ResponseWriter,
+	r *http.Request,
+	roomID string,
+	loadView func(ctx context.Context) (app.RoomView, error),
+) {
+	h.serveStream(w, r, roomID, func(ctx context.Context) ([]byte, error) {
+		view, err := loadView(ctx)
+		if err != nil {
+			return nil, err
+		}
+		return json.Marshal(view)
+	})
+}
+
+func (h *Hub) serveStream(
+	w http.ResponseWriter,
+	r *http.Request,
+	key string,
+	loadInitial func(ctx context.Context) ([]byte, error),
+) {
 	conn, err := websocket.Accept(w, r, &websocket.AcceptOptions{CompressionMode: websocket.CompressionNoContextTakeover})
 	if err != nil {
 		return
@@ -153,37 +201,24 @@ func (h *Hub) ServeWS(
 	ctx, cancel := context.WithCancel(r.Context())
 	defer cancel()
 
-	// Subscribe before loading snapshot so events emitted concurrently are not missed.
-	client := h.subscribe(sessionID)
-	defer h.unsubscribe(sessionID, client)
+	// Subscribe before loading initial state so events emitted concurrently are not missed.
+	client := h.subscribe(key)
+	defer h.unsubscribe(key, client)
 
-	if loadSnapshot != nil {
-		snap, err := loadSnapshot(ctx)
+	if loadInitial != nil {
+		raw, err := loadInitial(ctx)
 		if err != nil {
 			_ = conn.Close(websocket.StatusInternalError, "snapshot unavailable")
 			return
 		}
-		initMsg := domain.WsMessage{
-			Type:          domain.WsSnapshot,
-			SessionID:     sessionID,
-			SchemaVersion: domain.SchemaVersion,
-			Payload:       snap,
-			Timestamp:     time.Now().UTC(),
-		}
-		raw, err := json.Marshal(initMsg)
-		if err != nil {
-			_ = conn.Close(websocket.StatusInternalError, "marshal snapshot failed")
-			return
-		}
-		writeCtx, writeCancel := context.WithTimeout(ctx, 5*time.Second)
-		err = conn.Write(writeCtx, websocket.MessageText, raw)
-		writeCancel()
-		if err != nil {
-			return
+		if len(raw) > 0 {
+			if err := writeText(ctx, conn, raw); err != nil {
+				return
+			}
 		}
 	}
 
-	// Drain inbound frames so client pings/close frames are processed promptly.
+	// Drain inbound frames so pongs and close frames are processed promptly.
 	go func() {
 		defer cancel()
 		for {
@@ -193,19 +228,34 @@ func (h *Hub) ServeWS(
 		}
 	}()
 
+	alive := time.NewTicker(h.pingEvery)
+	defer alive.Stop()
 	for {
+		var err error
 		select {
 		case <-ctx.Done():
 			return
 		case <-client.done:
 			return
 		case data := <-client.send:
-			writeCtx, writeCancel := context.WithTimeout(ctx, 5*time.Second)
-			err := conn.Write(writeCtx, websocket.MessageText, data)
-			writeCancel()
-			if err != nil {
-				return
-			}
+			err = writeText(ctx, conn, data)
+		case <-alive.C:
+			err = ping(ctx, conn)
+		}
+		if err != nil {
+			return
 		}
 	}
+}
+
+func writeText(ctx context.Context, conn *websocket.Conn, data []byte) error {
+	ctx, cancel := context.WithTimeout(ctx, wsWriteTimeout)
+	defer cancel()
+	return conn.Write(ctx, websocket.MessageText, data)
+}
+
+func ping(ctx context.Context, conn *websocket.Conn) error {
+	ctx, cancel := context.WithTimeout(ctx, wsWriteTimeout)
+	defer cancel()
+	return conn.Ping(ctx)
 }

@@ -98,7 +98,7 @@
     },
     "Engine": {
       "type": "string",
-      "enum": ["demo", "light", "standard", "deep"]
+      "enum": ["demo", "light", "standard"]
     },
     "VenueTheme": {
       "type": "string",

@@ -1,0 +1,79 @@
+package domain
+
+import (
+	"slices"
+	"time"
+)
+
+// AskStage is how far one ask has come.
+type AskStage string
+
+const (
+	AskOpinion AskStage = "opinion"
+	AskRebut   AskStage = "rebut"
+	AskBrief   AskStage = "brief"
+	AskChoose  AskStage = "choose"
+	AskWork    AskStage = "work"
+	AskClosed  AskStage = "closed"
+)
+
+// JobStatus is the state of one piece of work.
+type JobStatus string
+
+const (
+	JobAssigned JobStatus = "assigned"
+	JobBlocked  JobStatus = "blocked"
+	JobReported JobStatus = "reported"
+	JobDone     JobStatus = "done"
+)
+
+// Voice is what one AI said in a stage, by its summary; Seq finds the full text.
+type Voice struct {
+	AI   string `json:"ai"`
+	Seq  int64  `json:"seq"`
+	Gist string `json:"gist"`
+	Pass bool   `json:"pass,omitempty"`
+	More bool   `json:"more,omitempty"` // there is a longer text behind the summary
+}
+
+// Job is work owned by one AI. Round grows each time it goes back to an owner.
+type Job struct {
+	JobPlan
+	Status   JobStatus `json:"status"`
+	Round    int       `json:"round"`
+	Since    int64     `json:"since"` // the post that put it in the owner's hands
+	Redo     string    `json:"redo,omitempty"`
+	Gist     string    `json:"gist,omitempty"`
+	Report   int64     `json:"report,omitempty"`
+	More     bool      `json:"more,omitempty"`
+	Evidence []string  `json:"evidence,omitempty"`
+}
+
+// Ask is one request of the user and everything that came of it.
+type Ask struct {
+	Seq       int64     `json:"seq"`
+	At        time.Time `json:"at"`
+	Text      string    `json:"text"`
+	Notes     []string  `json:"notes,omitempty"`
+	Stage     AskStage  `json:"stage"`
+	StageAt   time.Time `json:"stage_at"`
+	Since     int64     `json:"-"` // the post that opened the stage, or the user's latest note
+	Crew      []string  `json:"crew,omitempty"`
+	Opinions  []Voice   `json:"opinions,omitempty"`
+	Rebuts    []Voice   `json:"rebuts,omitempty"`
+	Organizer string    `json:"organizer,omitempty"`
+	Decision  *Decision `json:"decision,omitempty"`
+	Chosen    string    `json:"chosen,omitempty"`
+	Jobs      []Job     `json:"jobs,omitempty"`
+	Stopped   bool      `json:"stopped,omitempty"`
+	// Plans says who would do what for each option. It is there only while the user is choosing.
+	Plans map[string][]JobPlan `json:"plans,omitempty"`
+}
+
+// Clone copies the ask so that a reader never sees a later change. Decisions and voices are never
+// changed in place, only the jobs are.
+func (a *Ask) Clone() *Ask {
+	c := *a
+	c.Jobs = slices.Clone(a.Jobs)
+	return &c
+}

@@ -24,6 +24,9 @@ type accountView struct {
 	CanBuy    bool             `json:"can_buy"`
 	Hosted    bool             `json:"hosted"`
 	Costs     accountCosts     `json:"costs"`
+	Kept      bool             `json:"kept"`
+	Email     string           `json:"email"`
+	SignIn    []string         `json:"sign_in"`
 }
 
 func (h *apiHandler) registerAccountRoutes(mux *http.ServeMux) {
@@ -40,12 +43,19 @@ func (h *apiHandler) accountView(ctx context.Context, account domain.Account) (a
 	if err != nil {
 		return accountView{}, err
 	}
+	signIn := []string{}
+	if h.opts.Identity != nil {
+		signIn = h.opts.Identity.Methods()
+	}
 	return accountView{
 		Allowance: allowance,
 		Plans:     domain.Plans(),
 		CanBuy:    h.opts.Accounts.CanBuy(),
 		Hosted:    h.opts.HostedReady,
 		Costs:     accountCosts{Quick: domain.QuickAnalysisCredits, Forum: domain.ForumCredits},
+		Kept:      account.Kept,
+		Email:     account.Email,
+		SignIn:    signIn,
 	}, nil
 }
 

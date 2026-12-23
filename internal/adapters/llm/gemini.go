@@ -13,13 +13,13 @@ import (
 
 const geminiBaseURL = "https://generativelanguage.googleapis.com"
 
-// All three are marked stable on their pages under https://aistudio.google.com/docs/models.
-var geminiModels = [3]string{"gemini-3.1-flash-lite", "gemini-3.8-flash", "gemini-4-carbon"}
+// Both are marked stable on their pages under https://aistudio.google.com/docs/models.
+var geminiModels = [2]string{"gemini-3.1-flash-lite", "gemini-3.8-flash"}
 
 type geminiProvider struct {
 	key     string
 	baseURL string
-	models  [3]string
+	models  [2]string
 }
 
 type geminiPart struct {

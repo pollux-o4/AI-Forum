@@ -18,12 +18,12 @@ const (
 )
 
 // Verified against https://platform.claude.com/docs/en/build-with-claude/structured-outputs (supportedModels).
-var anthropicModels = [3]string{"claude-haiku-5-5", "claude-sonnet-5-6", "claude-opus-5-6"}
+var anthropicModels = [2]string{"claude-haiku-5-5", "claude-sonnet-5-6"}
 
 type anthropicProvider struct {
 	key     string
 	baseURL string
-	models  [3]string
+	models  [2]string
 }
 
 type anthropicOutputFormat struct {

@@ -120,6 +120,10 @@ type AccountStore interface {
 	Reserve(ctx context.Context, r Reservation) error
 	Refund(ctx context.Context, accountID, ref string) error
 	CreditsUsed(ctx context.Context, accountID string, since time.Time) (int, error)
+	// AdoptIdentity ties the identity to the current account, or finds the account that already has it.
+	// In the second case the forums, rooms and analyses of a free account without any identity move
+	// there, so nothing made before signing in is lost. All of it happens or none of it.
+	AdoptIdentity(ctx context.Context, currentID string, id Identity, at time.Time) (Account, error)
 	SaveAnalysis(ctx context.Context, analysis Analysis) error
 	ListAnalyses(ctx context.Context, ownerID string) ([]Analysis, error)
 }
@@ -139,6 +143,21 @@ type BillingGateway interface {
 	PortalURL(ctx context.Context, account Account) (string, error)
 	// ParseEvent verifies the signature. ok is false for genuine events that do not change a plan.
 	ParseEvent(header http.Header, body []byte) (change PlanChange, ok bool, err error)
+}
+
+// Identity is a person confirmed by a sign-in provider (ADR-0018).
+type Identity struct {
+	Subject string // the provider's permanent id
+	Email   string // for display only; may be empty
+}
+
+// IdentityProvider confirms who someone is. The flow is OAuth with PKCE: the verifier never leaves
+// the server and the browser's HttpOnly cookie.
+type IdentityProvider interface {
+	// Methods lists the enabled sign-in buttons, such as "kakao" and "google".
+	Methods() []string
+	StartURL(method, returnURL, challenge string) (string, error)
+	Exchange(ctx context.Context, code, verifier string) (Identity, error)
 }
 
 // Seat is a speaker's place taken by a guest who brings their own AI (FORUM-005).

@@ -8,6 +8,7 @@ import (
 	"sync"
 	"testing"
 	"testing/fstest"
+	"time"
 
 	"github.com/coder/websocket"
 
@@ -161,5 +162,36 @@ func Test_forum_002_answer_button_without_body_makes_a_speaker_answer(t *testing
 	}
 	if item, err := store.GetQaItem(t.Context(), "s", q); err != nil || item.Answer == nil {
 		t.Fatalf("answer not stored: %+v, %v", item, err)
+	}
+}
+
+func TestForum007QuietScreenHearsFromTheServer(t *testing.T) {
+	hub := NewHub()
+	hub.pingEvery = time.Millisecond
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hub.serveStream(w, r, "room", nil)
+	}))
+	defer server.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	pinged := make(chan struct{}, 1)
+	conn, _, err := websocket.Dial(ctx, server.URL, &websocket.DialOptions{
+		OnPingReceived: func(context.Context, []byte) bool {
+			select {
+			case pinged <- struct{}{}:
+			default:
+			}
+			return true
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.CloseNow() }()
+	conn.CloseRead(ctx)
+	select {
+	case <-pinged:
+	case <-ctx.Done():
+		t.Fatal("조용한 화면에 아무 신호도 오지 않았다")
 	}
 }

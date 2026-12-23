@@ -60,14 +60,16 @@ func (s *Store) AddKey(ctx context.Context, accountID, keyHash string, at time.T
 	return nil
 }
 
-const accountSelectCols = `a.id, a.plan, a.anchor, a.billing_ref, a.created_at`
+const accountSelectCols = `a.id, a.plan, a.anchor, a.billing_ref, a.created_at,
+	EXISTS (SELECT 1 FROM identities i WHERE i.account_id = a.id),
+	COALESCE((SELECT i.email FROM identities i WHERE i.account_id = a.id ORDER BY i.created_at, i.subject LIMIT 1), '')`
 
 func scanAccount(scan func(...any) error) (domain.Account, error) {
 	var (
 		acc              domain.Account
 		plan, anchor, at string
 	)
-	if err := scan(&acc.ID, &plan, &anchor, &acc.BillingRef, &at); err != nil {
+	if err := scan(&acc.ID, &plan, &anchor, &acc.BillingRef, &at, &acc.Kept, &acc.Email); err != nil {
 		return domain.Account{}, err
 	}
 	var err error

@@ -1,0 +1,244 @@
+package app
+
+import (
+	"ai-forum/internal/domain"
+	"context"
+	"fmt"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+	"unicode/utf8"
+)
+
+const (
+	maxRoomsPerAccount = 20
+	roomTitleMaxRunes  = 40
+	aiNameMaxRunes     = 20
+	liveRoomLimit      = 500
+	seatTouchEvery     = time.Minute // a visit with nothing to do is written at most this often
+)
+
+// RoomPlayer plays the example AIs, so a visitor without an AI can see how a room works.
+type RoomPlayer interface {
+	Play(ctx context.Context, b domain.Briefing) (Submission, error)
+}
+
+// ExampleApp marks an AI played by the RoomPlayer.
+const ExampleApp = "example"
+
+// Rooms is the use case behind every way into a room: screen, MCP, seat page and bell (ADR-0017).
+type Rooms struct {
+	store  domain.RoomStore
+	events domain.EventBroadcaster
+	player RoomPlayer
+	pace   time.Duration
+	now    func() time.Time
+
+	mu   sync.Mutex
+	live map[string]*liveRoom
+	work sync.WaitGroup
+}
+
+// RoomsOption configures Rooms.
+type RoomsOption func(*Rooms)
+
+// WithRoomClock injects the clock used for waiting limits.
+func WithRoomClock(now func() time.Time) RoomsOption { return func(r *Rooms) { r.now = now } }
+
+// WithRoomPlayer lets example AIs answer, pausing for pace before each answer.
+func WithRoomPlayer(player RoomPlayer, pace time.Duration) RoomsOption {
+	return func(r *Rooms) { r.player, r.pace = player, pace }
+}
+
+// NewRooms constructs Rooms. A nil events sends nothing to open screens.
+func NewRooms(store domain.RoomStore, events domain.EventBroadcaster, opts ...RoomsOption) *Rooms {
+	r := &Rooms{store: store, events: events, now: time.Now, live: make(map[string]*liveRoom)}
+	for _, opt := range opts {
+		opt(r)
+	}
+	return r
+}
+
+func roomTitle(raw string) (string, error) {
+	title := strings.TrimSpace(raw)
+	if n := utf8.RuneCountInString(title); n < 1 || n > roomTitleMaxRunes {
+		return "", domain.RoomError("방 이름은 1자 이상 40자 이하로 적어 주세요")
+	}
+	return title, nil
+}
+
+// Create opens an empty room.
+func (r *Rooms) Create(ctx context.Context, ownerID, rawTitle string) (domain.Room, error) {
+	title, err := roomTitle(rawTitle)
+	if err != nil {
+		return domain.Room{}, err
+	}
+	owned, err := r.store.RoomsOf(ctx, ownerID)
+	if err != nil {
+		return domain.Room{}, err
+	}
+	if len(owned) >= maxRoomsPerAccount {
+		return domain.Room{}, domain.RoomError("방은 20개까지 만들 수 있습니다")
+	}
+	room := domain.Room{ID: randomID("room"), OwnerID: ownerID, Title: title, CreatedAt: r.now().UTC()}
+	return room, r.store.CreateRoom(ctx, room)
+}
+
+// List returns the account's rooms, newest first.
+func (r *Rooms) List(ctx context.Context, ownerID string) ([]domain.Room, error) {
+	return r.store.RoomsOf(ctx, ownerID)
+}
+
+// View returns what the owner's screen shows.
+func (r *Rooms) View(ctx context.Context, ownerID, roomID string) (RoomView, error) {
+	var view RoomView
+	err := r.withRoom(ctx, ownerID, roomID, func(l *liveRoom) error {
+		view = l.view()
+		return nil
+	})
+	return view, err
+}
+
+// Configure saves the room's name and whether it goes ahead with the recommendation by itself.
+// Turning that on also settles the choices that are waiting.
+func (r *Rooms) Configure(ctx context.Context, ownerID, roomID, rawTitle string, auto bool) (RoomView, error) {
+	title, err := roomTitle(rawTitle)
+	if err != nil {
+		return RoomView{}, err
+	}
+	return r.change(ctx, ownerID, roomID, func(l *liveRoom) error {
+		next := l.room
+		next.Title, next.Auto = title, auto
+		if err := r.store.UpdateRoom(ctx, next); err != nil {
+			return err
+		}
+		l.room = next
+		return r.commit(ctx, l)
+	})
+}
+
+// AddAI makes a place for an AI. The returned key is its address; only the hash is stored.
+// Example AIs leave when the first real one comes, so invented opinions never mix with real work.
+func (r *Rooms) AddAI(ctx context.Context, ownerID, roomID, name, appName string) (AISeat, error) {
+	name = strings.TrimSpace(name)
+	if n := utf8.RuneCountInString(name); n < 1 || n > aiNameMaxRunes {
+		return AISeat{}, domain.RoomError("AI 이름은 1자 이상 20자 이하로 적어 주세요")
+	}
+	seat := AISeat{AI: domain.RoomAI{Name: name, App: truncateChars(appName, aiNameMaxRunes)}, Key: newAccessKey()}
+	view, err := r.change(ctx, ownerID, roomID, func(l *liveRoom) error {
+		// AIs read ids at every organizing turn, so an id is the short number of its join post.
+		seat.AI.ID = fmt.Sprintf("a%d", l.state.Seq+1)
+		if err := r.commitWithSeat(ctx, l, domain.RoomSeat{RoomID: roomID, AIID: seat.AI.ID, KeyHash: hashKey(seat.Key)},
+			domain.Post{Kind: domain.PostJoin, From: domain.FromUser, AI: &seat.AI}); err != nil {
+			return err
+		}
+		if appName == ExampleApp {
+			return nil
+		}
+		return r.dropAIs(ctx, l, func(ai domain.RoomAI) bool { return ai.App == ExampleApp })
+	})
+	seat.Room = view
+	return seat, err
+}
+
+// RenewKey replaces a lost or leaked key. The old address stops working at once.
+func (r *Rooms) RenewKey(ctx context.Context, ownerID, roomID, aiID string) (AISeat, error) {
+	seat := AISeat{Key: newAccessKey()}
+	view, err := r.change(ctx, ownerID, roomID, func(l *liveRoom) error {
+		ai, ok := l.state.AI(aiID)
+		if !ok {
+			return domain.ErrNotFound
+		}
+		seat.AI = ai
+		next := domain.RoomSeat{RoomID: roomID, AIID: aiID, KeyHash: hashKey(seat.Key)}
+		if err := r.store.SaveRoomSeat(ctx, next); err != nil {
+			return err
+		}
+		l.seats[aiID] = &next
+		return nil
+	})
+	seat.Room = view
+	return seat, err
+}
+
+// RemoveAI takes the AI out. Its key stops working and its work waits for the user.
+func (r *Rooms) RemoveAI(ctx context.Context, ownerID, roomID, aiID string) (RoomView, error) {
+	return r.change(ctx, ownerID, roomID, func(l *liveRoom) error {
+		if _, ok := l.state.AI(aiID); !ok {
+			return domain.ErrNotFound
+		}
+		return r.dropAIs(ctx, l, func(ai domain.RoomAI) bool { return ai.ID == aiID })
+	})
+}
+
+func (r *Rooms) dropAIs(ctx context.Context, l *liveRoom, leaving func(domain.RoomAI) bool) error {
+	for _, ai := range slices.Clone(l.state.AIs) {
+		if !leaving(ai) {
+			continue
+		}
+		if err := r.commit(ctx, l, domain.Post{Kind: domain.PostLeave, From: domain.FromUser, To: ai.ID}); err != nil {
+			return err
+		}
+		delete(l.seats, ai.ID)
+		if err := r.store.DropRoomSeat(ctx, l.room.ID, ai.ID); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// ownerKinds are the posts a user may make; AIs submit theirs through Submit.
+var ownerKinds = map[domain.PostKind]bool{
+	domain.PostAsk: true, domain.PostAdd: true, domain.PostChoose: true, domain.PostConfirm: true,
+	domain.PostRedo: true, domain.PostHandOff: true, domain.PostSkip: true, domain.PostStop: true,
+}
+
+// Act carries out one instruction of the owner.
+func (r *Rooms) Act(ctx context.Context, ownerID, roomID string, p domain.Post) (RoomView, error) {
+	if !ownerKinds[p.Kind] {
+		return RoomView{}, domain.RoomError("할 수 없는 지시입니다")
+	}
+	p.From = domain.FromUser
+	return r.change(ctx, ownerID, roomID, func(l *liveRoom) error { return r.commit(ctx, l, p) })
+}
+
+// Post returns one full text for the owner's screen.
+func (r *Rooms) Post(ctx context.Context, ownerID, roomID string, seq int64) (domain.Post, error) {
+	var post domain.Post
+	err := r.withRoom(ctx, ownerID, roomID, func(l *liveRoom) (err error) {
+		post, err = r.store.PostAt(ctx, l.room.ID, seq)
+		return err
+	})
+	return post, err
+}
+
+// change runs fn on the owner's room and returns the new view.
+func (r *Rooms) change(ctx context.Context, ownerID, roomID string, fn func(*liveRoom) error) (RoomView, error) {
+	var view RoomView
+	err := r.withRoom(ctx, ownerID, roomID, func(l *liveRoom) error {
+		if err := fn(l); err != nil {
+			return err
+		}
+		view = l.view()
+		r.announce(l, view)
+		return nil
+	})
+	return view, err
+}
+
+// withRoom hides rooms of other accounts as if they did not exist.
+func (r *Rooms) withRoom(ctx context.Context, ownerID, roomID string, fn func(*liveRoom) error) error {
+	l, err := r.enter(ctx, roomID)
+	if err != nil {
+		return err
+	}
+	defer l.mu.Unlock()
+	if l.room.OwnerID != ownerID {
+		return domain.ErrNotFound
+	}
+	return fn(l)
+}
+
+// Close waits for example AIs that are still answering.
+func (r *Rooms) Close() { r.work.Wait() }

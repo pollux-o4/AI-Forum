@@ -24,6 +24,29 @@ type steps map[string]func(args []string)
 // runFeature executes the scenarios written in a spec, so the spec and the behavior cannot drift.
 func runFeature(t *testing.T, spec string, define func(t *testing.T) steps) {
 	t.Helper()
+	runFeatures(t, define, spec)
+}
+
+// runFeatures runs several specs that share their sentences; every sentence must be used somewhere.
+func runFeatures(t *testing.T, define func(t *testing.T) steps, specs ...string) {
+	t.Helper()
+	unused := map[string]bool{}
+	for sentence := range define(t) {
+		unused[sentence] = true
+	}
+	for _, spec := range specs {
+		for _, scenario := range scenariosOf(t, spec) {
+			name, body, _ := strings.Cut(scenario, "\n")
+			t.Run(name, func(t *testing.T) { runScenario(t, define(t), body, unused) })
+		}
+	}
+	for sentence := range unused {
+		t.Errorf("unused step definition: %s", sentence)
+	}
+}
+
+func scenariosOf(t *testing.T, spec string) []string {
+	t.Helper()
 	doc, err := os.ReadFile("../../specs/behavior/" + spec)
 	if err != nil {
 		t.Fatal(err)
@@ -32,42 +55,52 @@ func runFeature(t *testing.T, spec string, define func(t *testing.T) steps) {
 	if block == nil {
 		t.Fatalf("%s has no gherkin block", spec)
 	}
-	unused := map[string]bool{}
-	for sentence := range define(t) {
-		unused[sentence] = true
-	}
 	scenarios := strings.Split(string(block[1]), "Scenario: ")[1:]
 	if len(scenarios) == 0 {
 		t.Fatalf("%s has no scenario", spec)
 	}
-	for _, scenario := range scenarios {
-		name, body, _ := strings.Cut(scenario, "\n")
-		t.Run(name, func(t *testing.T) {
-			defined := define(t)
-			for line := range strings.Lines(body) {
-				step := gherkinStep.FindStringSubmatch(strings.TrimSpace(line))
-				if step == nil {
-					continue
-				}
-				matched := false
-				for sentence, run := range defined {
-					pattern := strings.ReplaceAll(regexp.QuoteMeta(sentence), `\{\}`, `"?([^" ]+?)"?`)
-					if m := regexp.MustCompile("^" + pattern + "$").FindStringSubmatch(step[1]); m != nil {
-						run(m[1:])
-						matched = true
-						delete(unused, sentence)
-						break
-					}
-				}
-				if !matched {
-					t.Fatalf("undefined step: %s", step[1])
-				}
+	return scenarios
+}
+
+func runScenario(t *testing.T, defined steps, body string, unused map[string]bool) {
+	t.Helper()
+	for line := range strings.Lines(body) {
+		step := gherkinStep.FindStringSubmatch(strings.TrimSpace(line))
+		if step == nil {
+			continue
+		}
+		matched := false
+		for sentence, run := range defined {
+			if m := sentencePattern(sentence).FindStringSubmatch(step[1]); m != nil {
+				run(captured(m[1:]))
+				matched = true
+				delete(unused, sentence)
+				break
 			}
-		})
+		}
+		if !matched {
+			t.Fatalf("undefined step: %s", step[1])
+		}
 	}
-	for sentence := range unused {
-		t.Errorf("unused step definition: %s", sentence)
+}
+
+// captured joins the quoted and the bare group of each "{}"; only one of them matched.
+func captured(groups []string) []string {
+	args := make([]string, 0, len(groups)/2)
+	for pair := range slices.Chunk(groups, 2) {
+		args = append(args, pair[0]+pair[1])
 	}
+	return args
+}
+
+// particles change with the word before them, so "{}이" also matches "{}가".
+var particles = strings.NewReplacer(
+	`\{\}이다`, `{}이다`, `\{\}이 `, `{}(?:이|가) `, `\{\}가 `, `{}(?:이|가) `, `\{\}를 `, `{}(?:을|를) `, `\{\}와 `, `{}(?:과|와) `, `\{\}`, `{}`,
+)
+
+func sentencePattern(sentence string) *regexp.Regexp {
+	pattern := particles.Replace(regexp.QuoteMeta(sentence))
+	return regexp.MustCompile("^" + strings.ReplaceAll(pattern, "{}", `(?:"([^"]+)"|(\S+?))`) + "$")
 }
 
 // forumWorld is one forum whose speaker can be held mid-turn.

@@ -130,13 +130,13 @@ func retryAfter(v string) time.Duration {
 	return 0
 }
 
-// modelList reads "light,standard,deep" from the environment; anything malformed keeps the defaults.
-func modelList(getenv func(string) string, key string, defaults [3]string) [3]string {
+// modelList reads "light,standard" from the environment; anything malformed keeps the defaults.
+func modelList(getenv func(string) string, key string, defaults [2]string) [2]string {
 	parts := strings.Split(getenv(key), ",")
-	if len(parts) != 3 {
+	if len(parts) != 2 {
 		return defaults
 	}
-	var out [3]string
+	var out [2]string
 	for i, s := range parts {
 		s = strings.TrimSpace(s)
 		if s == "" {

@@ -35,6 +35,9 @@ type HandlerOptions struct {
 	Accounts *app.Accounts
 	Analyst  *app.Analyst
 	Guests   Inviter
+	Rooms    *app.Rooms
+	RoomMCP  http.Handler            // where a room's AIs connect, at /mcp/room/{key}
+	Identity domain.IdentityProvider // nil: no sign-in buttons
 	// HostedReady says a model provider is configured, so "engine": "hosted" is honoured.
 	HostedReady bool
 	// NewSessionFor runs once after a new account opens, e.g. to seed a first forum. May be nil.
@@ -78,6 +81,16 @@ func NewHandlerWithOptions(svc *app.Service, staticFS fs.FS, opts HandlerOptions
 	}
 	if opts.Guests != nil {
 		h.registerGuestRoutes(mux)
+	}
+
+	if opts.Rooms != nil {
+		h.registerRoomRoutes(mux)
+	}
+	if opts.RoomMCP != nil {
+		mux.Handle("/mcp/room/{key}", opts.RoomMCP)
+	}
+	if opts.Accounts != nil && opts.Identity != nil {
+		h.registerSignInRoutes(mux)
 	}
 
 	mux.HandleFunc("GET /ws/sessions/{id}", h.handleWS)

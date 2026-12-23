@@ -15,6 +15,7 @@ import (
 
 	"ai-forum/internal/adapters/billing"
 	httpadapter "ai-forum/internal/adapters/http"
+	"ai-forum/internal/adapters/identity"
 	"ai-forum/internal/adapters/llm"
 	"ai-forum/internal/adapters/mcp"
 	"ai-forum/internal/adapters/mock"
@@ -78,10 +79,16 @@ func serve(ctx context.Context, addr, dbPath string, pace time.Duration, freePoo
 	orch := app.NewOrchestrator(store, guests, app.DefaultChoreographyTranslator{}, hub,
 		app.WithPace(pace), app.WithLedger(accounts), app.WithConcluder(analyst))
 	defer orch.StopAutoLoops()
+	rooms := app.NewRooms(store, hub, app.WithRoomPlayer(mock.RoomPlayer{}, 2*pace))
+	defer rooms.Close()
+	signIn, err := signInFromEnv()
+	if err != nil {
+		return err
+	}
 	svc := app.NewServiceWithStore(store)
 	svc.SetOrchestrator(orch)
 
-	return listen(ctx, addr, httpadapter.NewHandlerWithOptions(svc, webui.DistFS(), httpadapter.HandlerOptions{
+	return listen(ctx, addr, behindProxy(os.Getenv("AIFORUM_CLIENT_IP_HEADER"), httpadapter.NewHandlerWithOptions(svc, webui.DistFS(), httpadapter.HandlerOptions{
 		Hub:         hub,
 		MCPHandler:  mcp.NewServer(guests),
 		Presets:     toPresetDTOs(mock.Presets()),
@@ -89,13 +96,30 @@ func serve(ctx context.Context, addr, dbPath string, pace time.Duration, freePoo
 		Accounts:    accounts,
 		Analyst:     analyst,
 		Guests:      guests,
+		Rooms:       rooms,
+		RoomMCP:     mcp.NewRoomServer(rooms),
+		Identity:    signIn,
 		HostedReady: pool != nil,
 		NewSessionFor: func(ctx context.Context, account domain.Account) {
 			if err := openDemoForum(ctx, orch, account.ID); err != nil {
 				log.Printf("open demo forum: %v", err)
 			}
 		},
-	}))
+	})))
+}
+
+// behindProxy restores the visitor's address from the header the host's proxy sets. Without it every
+// visitor would share one request limit. The header must be one that visitors cannot set themselves.
+func behindProxy(header string, next http.Handler) http.Handler {
+	if header == "" {
+		return next
+	}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if ip := r.Header.Get(header); ip != "" {
+			r.RemoteAddr = net.JoinHostPort(ip, "0")
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 // paymentsFromEnv는 설정이 없을 때 nil 포인터가 아니라 nil 인터페이스를 돌려준다.
@@ -105,6 +129,14 @@ func paymentsFromEnv() (domain.BillingGateway, error) {
 		return nil, err
 	}
 	return paddle, nil
+}
+
+func signInFromEnv() (domain.IdentityProvider, error) {
+	supabase, err := identity.FromEnv(os.Getenv)
+	if err != nil || supabase == nil {
+		return nil, err
+	}
+	return supabase, nil
 }
 
 func listen(ctx context.Context, addr string, handler http.Handler) error {

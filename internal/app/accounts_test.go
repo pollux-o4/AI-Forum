@@ -243,3 +243,8 @@ func TestData003BillingPeriodContainsNowAndTiles(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// AdoptIdentity is covered against the real store in forum_009_test.go.
+func (*accountMemStore) AdoptIdentity(context.Context, string, domain.Identity, time.Time) (domain.Account, error) {
+	return domain.Account{}, errors.New("not used here")
+}
