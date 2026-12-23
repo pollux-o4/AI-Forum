@@ -1,6 +1,6 @@
 import { parseSessionIdFromPath, updateUrlSession } from "./sessionUrl";
 import { createForumClient } from "./sync/forumClient";
-import type { WebSocketLike } from "./sync/wsClient";
+import type { WebSocketLike } from "./sync/liveSocket";
 
 export type ForumClient = ReturnType<typeof createForumClient>;
 

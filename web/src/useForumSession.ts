@@ -3,7 +3,8 @@ import type { ForumConnection } from "./connection";
 import type { ForumPreset, ForumSession, SessionSnapshot } from "./protocol/forum";
 import { createSessionActions } from "./sessionActions";
 import { formatKoreanError } from "./sessionErrors";
-import { SessionSyncClient, type SyncConnectionState } from "./sync/wsClient";
+import type { SyncConnectionState } from "./sync/liveSocket";
+import { SessionSyncClient } from "./sync/wsClient";
 import { useAccount } from "./useAccount";
 
 const NOTICE_MS = 6000;

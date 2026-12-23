@@ -9,8 +9,9 @@ import {
 } from "../protocol/forum";
 import { formatKoreanError, toIntervention } from "../sessionErrors";
 import { createForumClient } from "./forumClient";
+import type { SyncConnectionState, WebSocketLike } from "./liveSocket";
 import { applyWsMessage, mergeSnapshot, mergeStageEventLists } from "./snapshot";
-import { SessionSyncClient, type SyncConnectionState, type WebSocketLike } from "./wsClient";
+import { SessionSyncClient } from "./wsClient";
 
 function makeSession(overrides: Partial<ForumSession> = {}): ForumSession {
   return {
