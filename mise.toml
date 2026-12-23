@@ -138,3 +138,7 @@ run = [
 [tasks.report]
 description = "Generate visual HTML infographic report for recent work"
 run = "node scripts/report-infographic.mjs --verify"
+
+[tasks."deploy:setup"]
+description = "Interactive Fly.io initial deployment helper (OPS-004)"
+run = "node scripts/setup-deploy.mjs"

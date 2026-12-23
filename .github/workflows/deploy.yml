@@ -1,0 +1,43 @@
+name: Deploy
+# release.yml이 공개 출시를 마친 뒤 부르거나 직접 실행하면 Fly.io에 배포한다(OPS-004).
+# github.token으로 공개한 릴리스는 release 이벤트를 만들지 않으므로 직접 호출받는다.
+# 저장소 변수 FLY_APP이 비어 있으면 건너뛴다.
+on:
+  workflow_call:
+    secrets:
+      FLY_API_TOKEN:
+        required: false
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: ${{ vars.FLY_APP != '' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      FLY_APP: ${{ vars.FLY_APP }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: superfly/flyctl-actions/setup-flyctl@ed8efb33836e8b2096c7fd3ba1c8afe303ebbff1 # 1.6
+      - env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: flyctl deploy --remote-only --ha=false --app "$FLY_APP"
+      - run: |
+          url="https://${FLY_APP}.fly.dev/api/health"
+          for i in $(seq 1 12); do
+            code="$(curl -s -o /dev/null -w '%{http_code}' "$url" || true)"
+            if [ "$code" = "200" ]; then
+              echo "OK: $url ($code)"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "FAILED: $url did not return 200 within 60s"
+          exit 1
