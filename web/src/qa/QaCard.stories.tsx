@@ -31,7 +31,6 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Open: Story = { name: "답변 대기" };
 export const Answered: Story = {
   name: "답변 완료",
   args: { item: { ...item, status: "answered", answer } },

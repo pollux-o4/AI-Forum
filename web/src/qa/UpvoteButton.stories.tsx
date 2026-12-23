@@ -10,7 +10,6 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Default: Story = { name: "기본" };
 export const Disabled: Story = { name: "쓸 수 없음", args: { disabled: true } };
 export const Combo: Story = {
   name: "연속 추천",

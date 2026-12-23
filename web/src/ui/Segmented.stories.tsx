@@ -35,7 +35,6 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Default: Story = { name: "기본" };
 export const Two: Story = {
   name: "두 개",
   args: {

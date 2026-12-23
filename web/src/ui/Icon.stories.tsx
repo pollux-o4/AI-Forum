@@ -26,7 +26,6 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Outline: Story = { name: "선" };
 export const Filled: Story = { name: "채움", args: { filled: true } };
 export const All: Story = {
   name: "모두",

@@ -33,48 +33,14 @@ func TestData001SchemaFileAndCoreDefs(t *testing.T) {
 	}
 
 	requiredDefs := []string{
-		// Enums
-		"SchemaVersion",
-		"Stage",
-		"ExecutionMode",
-		"ArtifactKey",
-		"ControlMode",
-		"SessionStatus",
-		"ParticipantRole",
-		"FrameAuthor",
-		"SpeechAct",
-		"InterventionKind",
-		"QuestionKind",
-		"ContributionKind",
-		"QaItemStatus",
-		"Engine",
-		"VenueTheme",
-		// Objects
-		"PhaseSpec",
-		"ForumBlueprint",
-		"Perspective",
-		"Participant",
-		"DiscussionFrame",
-		"Evidence",
-		"Issue",
-		"PresentationArtifact",
-		"IssueSummary",
-		"ReusableTurnState",
-		"StageChoreography",
-		"StageEvent",
-		"Intervention",
-		"AudienceContribution",
-		"HigherOrderAnswer",
-		"QaBoardItem",
-		"ForumProceedings",
-		"ForumSession",
-		"Criterion",
-		"OptionScore",
-		"Option",
-		"ExpertView",
-		"Flip",
-		"Decision",
-		"SessionSnapshot",
+		"SchemaVersion", "Stage", "ExecutionMode", "ArtifactKey", "ControlMode",
+		"SessionStatus", "ParticipantRole", "FrameAuthor", "SpeechAct", "InterventionKind",
+		"QuestionKind", "ContributionKind", "QaItemStatus", "Engine", "VenueTheme",
+		"PhaseSpec", "ForumBlueprint", "Perspective", "Participant", "DiscussionFrame",
+		"Evidence", "Issue", "PresentationArtifact", "IssueSummary", "ReusableTurnState",
+		"StageChoreography", "StageEvent", "Intervention", "AudienceContribution",
+		"HigherOrderAnswer", "QaBoardItem", "ForumProceedings", "ForumSession",
+		"Criterion", "OptionScore", "Option", "ExpertView", "Flip", "Decision", "SessionSnapshot",
 	}
 	for _, name := range requiredDefs {
 		if _, ok := doc.Defs[name]; !ok {
@@ -365,122 +331,70 @@ func TestData001ValidationRejections(t *testing.T) {
 	}
 
 	t.Run("session rejections", func(t *testing.T) {
-		bad := baseSession
-		bad.ID = ""
-		if err := bad.Validate(); err == nil {
-			t.Error("expected empty session id rejection")
+		cases := []struct {
+			name   string
+			mutate func(*domain.ForumSession)
+		}{
+			{"empty id", func(s *domain.ForumSession) { s.ID = "" }},
+			{"bad schema_version", func(s *domain.ForumSession) { s.SchemaVersion = "0.0.1" }},
+			{"out-of-range phase index", func(s *domain.ForumSession) { s.CurrentPhaseIndex = 99 }},
+			{"mismatched current_stage", func(s *domain.ForumSession) { s.CurrentStage = domain.StageQA }},
+			{"invalid control_mode", func(s *domain.ForumSession) { s.ControlMode = "invalid" }},
+			{"invalid status", func(s *domain.ForumSession) { s.Status = "invalid" }},
+			{"invalid venue_theme", func(s *domain.ForumSession) { s.VenueTheme = "unknown_venue" }},
+			{"single-lens echo chamber (forum_003)", func(s *domain.ForumSession) {
+				s.Participants = []domain.Participant{
+					{ID: "p1", Name: "A", Role: domain.RolePresenter, Perspective: domain.Perspective{Lens: "same"}},
+					{ID: "p2", Name: "B", Role: domain.RoleGuestPanelist, Perspective: domain.Perspective{Lens: "SAME"}},
+				}
+			}},
+			{"zero created_at", func(s *domain.ForumSession) { s.CreatedAt = time.Time{} }},
 		}
-
-		bad = baseSession
-		bad.SchemaVersion = "0.0.1"
-		if err := bad.Validate(); err == nil {
-			t.Error("expected bad schema_version rejection")
-		}
-
-		bad = baseSession
-		bad.CurrentPhaseIndex = 99
-		if err := bad.Validate(); err == nil {
-			t.Error("expected out-of-range phase index rejection")
-		}
-
-		bad = baseSession
-		bad.CurrentStage = domain.StageQA
-		if err := bad.Validate(); err == nil {
-			t.Error("expected mismatched current_stage rejection")
-		}
-
-		bad = baseSession
-		bad.ControlMode = "invalid"
-		if err := bad.Validate(); err == nil {
-			t.Error("expected invalid control_mode rejection")
-		}
-
-		bad = baseSession
-		bad.Status = "invalid"
-		if err := bad.Validate(); err == nil {
-			t.Error("expected invalid status rejection")
-		}
-
-		bad = baseSession
-		bad.VenueTheme = "unknown_venue"
-		if err := bad.Validate(); err == nil {
-			t.Error("expected invalid venue_theme rejection")
-		}
-
-		bad = baseSession
-		bad.Participants = []domain.Participant{
-			{ID: "p1", Name: "A", Role: domain.RolePresenter, Perspective: domain.Perspective{Lens: "same"}},
-			{ID: "p2", Name: "B", Role: domain.RoleGuestPanelist, Perspective: domain.Perspective{Lens: "SAME"}},
-		}
-		if err := bad.Validate(); err == nil {
-			t.Error("expected single-lens echo chamber rejection (forum_003)")
-		}
-
-		bad = baseSession
-		bad.CreatedAt = time.Time{}
-		if err := bad.Validate(); err == nil {
-			t.Error("expected zero created_at rejection")
+		for _, tc := range cases {
+			bad := baseSession
+			tc.mutate(&bad)
+			if err := bad.Validate(); err == nil {
+				t.Errorf("expected %s rejection", tc.name)
+			}
 		}
 	})
 
 	t.Run("issue summary rejections", func(t *testing.T) {
 		valid := domain.IssueSummary{
-			ID:            "s1",
-			SessionID:     "sess-1",
-			SchemaVersion: domain.SchemaVersion,
-			SpeakerID:     "p1",
-			Subtopic:      "Sub",
-			Summary:       "Summary",
-			Evidence:      []domain.Evidence{{ID: "e1", Summary: "Ev"}},
-			Issues:        []domain.Issue{{ID: "i1", Title: "Iss", RaisedBy: "p1"}},
-			CreatedAt:     now,
+			ID: "s1", SessionID: "sess-1", SchemaVersion: domain.SchemaVersion,
+			SpeakerID: "p1", Subtopic: "Sub", Summary: "Summary",
+			Evidence:  []domain.Evidence{{ID: "e1", Summary: "Ev"}},
+			Issues:    []domain.Issue{{ID: "i1", Title: "Iss", RaisedBy: "p1"}},
+			CreatedAt: now,
 		}
 		if err := valid.Validate(); err != nil {
 			t.Fatalf("expected valid summary, got %v", err)
 		}
-		bad := valid
-		bad.Summary = ""
-		if err := bad.Validate(); err == nil {
-			t.Error("expected empty summary rejection")
-		}
-		bad = valid
-		bad.Evidence = nil
-		if err := bad.Validate(); err == nil {
-			t.Error("expected missing evidence rejection")
-		}
-		bad = valid
-		bad.Issues = nil
-		if err := bad.Validate(); err == nil {
-			t.Error("expected missing issues rejection")
+		for name, mutate := range map[string]func(*domain.IssueSummary){
+			"empty summary":    func(s *domain.IssueSummary) { s.Summary = "" },
+			"missing evidence": func(s *domain.IssueSummary) { s.Evidence = nil },
+			"missing issues":   func(s *domain.IssueSummary) { s.Issues = nil },
+		} {
+			bad := valid
+			mutate(&bad)
+			if err := bad.Validate(); err == nil {
+				t.Errorf("expected %s rejection", name)
+			}
 		}
 	})
 
 	t.Run("qa and intervention rejections", func(t *testing.T) {
-		badQa := domain.QaBoardItem{
-			ID:      "qa-1",
-			Kind:    domain.QuestionDeeper,
-			Prompt:  "Prompt",
-			Upvotes: -1,
+		for name, qa := range map[string]domain.QaBoardItem{
+			"negative upvotes":     {ID: "qa-1", Kind: domain.QuestionDeeper, Prompt: "Prompt", Upvotes: -1},
+			"invalid QaItemStatus": {ID: "qa-1", Kind: domain.QuestionDeeper, Prompt: "Prompt", Upvotes: 1, Status: "unknown"},
+		} {
+			if err := qa.Validate(); err == nil {
+				t.Errorf("expected %s rejection", name)
+			}
 		}
-		if err := badQa.Validate(); err == nil {
-			t.Error("expected negative upvotes rejection")
-		}
-		badQa.Upvotes = 1
-		badQa.Status = "unknown"
-		if err := badQa.Validate(); err == nil {
-			t.Error("expected invalid QaItemStatus rejection")
-		}
-
-		badIv := domain.Intervention{
-			ID:            "iv-1",
-			SessionID:     "sess-1",
-			SchemaVersion: domain.SchemaVersion,
-			Kind:          "invalid_kind",
-			Timestamp:     now,
-		}
+		badIv := domain.Intervention{ID: "iv-1", SessionID: "sess-1", SchemaVersion: domain.SchemaVersion, Kind: "invalid_kind", Timestamp: now}
 		if err := badIv.Validate(); err == nil {
 			t.Error("expected invalid InterventionKind rejection")
 		}
-
 	})
 }

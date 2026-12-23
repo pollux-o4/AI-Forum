@@ -1,7 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn } from "storybook/test";
 import {
-  chooseAsk,
   closedAsk,
   NOW,
   opinionAsk,
@@ -42,11 +41,6 @@ export const Gathering: Story = {
     await userEvent.click(canvas.getByRole("button", { name: "기다리지 않고 진행" }));
     await expect(args.onAct).toHaveBeenCalledWith({ kind: "skip", ask: opinionAsk.seq });
   },
-};
-
-export const Choosing: Story = {
-  name: "고르기",
-  args: { ask: chooseAsk, waits: [] },
 };
 
 export const Working: Story = {

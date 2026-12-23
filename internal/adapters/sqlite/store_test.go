@@ -12,42 +12,9 @@ import (
 
 func sampleParticipants() []domain.Participant {
 	return []domain.Participant{
-		{
-			ID:       "p-mod",
-			Name:     "사회자 AI",
-			Role:     domain.RoleModerator,
-			Subtopic: "개회",
-			Perspective: domain.Perspective{
-				Domain:           "orchestration",
-				Lens:             "neutral",
-				Stance:           "balanced",
-				ProvocationLevel: 20,
-			},
-		},
-		{
-			ID:       "p-1",
-			Name:     "안전 공학자",
-			Role:     domain.RolePresenter,
-			Subtopic: "실패 모드와 가드레일",
-			Perspective: domain.Perspective{
-				Domain:           "safety",
-				Lens:             "risk-analysis",
-				Stance:           "cautious",
-				ProvocationLevel: 65,
-			},
-		},
-		{
-			ID:       "p-2",
-			Name:     "경제학자",
-			Role:     domain.RoleGuestPanelist,
-			Subtopic: "비용과 시장 채택",
-			Perspective: domain.Perspective{
-				Domain:           "economics",
-				Lens:             "incentive-design",
-				Stance:           "pragmatic",
-				ProvocationLevel: 75,
-			},
-		},
+		{ID: "p-mod", Name: "사회자 AI", Role: domain.RoleModerator, Subtopic: "개회", Perspective: domain.Perspective{Domain: "orchestration", Lens: "neutral", Stance: "balanced", ProvocationLevel: 20}},
+		{ID: "p-1", Name: "안전 공학자", Role: domain.RolePresenter, Subtopic: "실패 모드와 가드레일", Perspective: domain.Perspective{Domain: "safety", Lens: "risk-analysis", Stance: "cautious", ProvocationLevel: 65}},
+		{ID: "p-2", Name: "경제학자", Role: domain.RoleGuestPanelist, Subtopic: "비용과 시장 채택", Perspective: domain.Perspective{Domain: "economics", Lens: "incentive-design", Stance: "pragmatic", ProvocationLevel: 75}},
 	}
 }
 
@@ -90,16 +57,9 @@ func TestData001SQLiteMigrationsAndSchema(t *testing.T) {
 	}
 
 	required := []string{
-		"schema_migrations",
-		"sessions",
-		"participants",
-		"stage_events",
-		"discussion_frames",
-		"issue_summaries",
-		"qa_items",
-		"qa_comments",
-		"qa_upvotes",
-		"proceedings",
+		"schema_migrations", "sessions", "participants", "stage_events",
+		"discussion_frames", "issue_summaries", "qa_items", "qa_comments",
+		"qa_upvotes", "proceedings",
 	}
 	for _, table := range required {
 		var name string

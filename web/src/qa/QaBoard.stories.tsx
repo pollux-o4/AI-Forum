@@ -27,7 +27,3 @@ type Story = StoryObj<typeof meta>;
 
 export const Default: Story = { name: "기본" };
 export const Empty: Story = { name: "질문이 없음", args: { items: [] } };
-export const Answered: Story = {
-  name: "모두 답변됨",
-  args: { items: at("completed").qa_items as QaBoardItem[] },
-};

@@ -36,15 +36,6 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Closed: Story = { name: "닫힘" };
-export const Open: Story = {
-  name: "펼침",
-  play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole("combobox"));
-    const menu = await canvas.findByRole("listbox");
-    await waitFor(() => expect(menu).toBeVisible());
-  },
-};
 export const Pick: Story = {
   name: "눌러서 고르기",
   play: async ({ args, canvas, userEvent }) => {

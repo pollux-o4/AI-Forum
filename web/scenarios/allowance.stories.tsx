@@ -22,7 +22,7 @@ export const Quick: Story = {
     await userEvent.click(screen.getByRole("button", { name: "분석하기" }));
     const result = await screen.findByRole("dialog", { name: QUESTION });
     await expect(within(result).getByText("추천이 바뀌는 조건")).toBeInTheDocument();
-    await expect(await canvas.findByLabelText("남은 이용량 6")).toBeInTheDocument();
+    await expect(await canvas.findByRole("button", { name: "남은 이용량 6" })).toBeInTheDocument();
   },
 };
 export const Spent: Story = {

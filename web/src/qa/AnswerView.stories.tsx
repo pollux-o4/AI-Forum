@@ -11,7 +11,6 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Folded: Story = { name: "접힘" };
 export const Unfolded: Story = {
   name: "펼침",
   play: async ({ canvas, userEvent }) => {

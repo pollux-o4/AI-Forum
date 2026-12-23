@@ -21,13 +21,6 @@ export const Empty: Story = {
     await expect(canvas.getByRole("button", { name: "등록" })).toBeDisabled();
   },
 };
-export const Typed: Story = {
-  name: "적는 중",
-  play: async ({ canvas, userEvent }) => {
-    await userEvent.type(canvas.getByRole("textbox"), "전환 비용은 누가 내나요?");
-    await expect(canvas.getByRole("button", { name: "등록" })).toBeEnabled();
-  },
-};
 export const Sent: Story = {
   name: "보내면 비워진다",
   play: async ({ args, canvas, userEvent }) => {

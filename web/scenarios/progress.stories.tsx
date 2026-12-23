@@ -21,7 +21,6 @@ export const CreateFirst: Story = {
     await expect(await canvas.findByRole("button", { name: "포럼 시작" })).toBeEnabled();
   },
 };
-export const Draft: Story = { name: "시작 전", args: { moment: "draft" } };
 export const Start: Story = {
   name: "시작 전 → 포럼을 시작하면",
   args: { moment: "draft" },

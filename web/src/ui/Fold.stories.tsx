@@ -13,10 +13,6 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Closed: Story = {
-  name: "접혀 있음",
-};
-
 export const Open: Story = {
   name: "눌러서 펼치기",
   play: async ({ canvas, userEvent }) => {

@@ -9,7 +9,6 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Default: Story = { name: "기본" };
 export const Many: Story = {
   name: "여러 사람",
   render: () => (
