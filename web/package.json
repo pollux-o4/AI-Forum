@@ -21,6 +21,7 @@
     "check:size": "size-limit"
   },
   "dependencies": {
+    "preact": "11.3.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0"
   },
@@ -52,22 +53,28 @@
   },
   "size-limit": [
     {
-      "name": "첫 화면 스크립트",
-      "path": "../internal/webui/dist/assets/index-*.js",
+      "name": "포럼 첫 화면 스크립트",
+      "path": "../internal/webui/dist/assets/{index,App,liveSocket}-*.js",
       "gzip": true,
-      "limit": "120 kB"
+      "limit": "61 kB"
+    },
+    {
+      "name": "방 첫 화면 스크립트",
+      "path": "../internal/webui/dist/assets/{index,RoomApp,liveSocket,KeepAccount,Dialog}-*.js",
+      "gzip": true,
+      "limit": "26 kB"
     },
     {
       "name": "첫 화면 스타일",
       "path": "../internal/webui/dist/assets/index-*.css",
       "gzip": true,
-      "limit": "9 kB"
+      "limit": "9.2 kB"
     },
     {
       "name": "웹 전체",
       "path": "../internal/webui/dist/**/*.{js,css}",
       "gzip": true,
-      "limit": "150 kB"
+      "limit": "102 kB"
     }
   ]
 }

@@ -2,15 +2,47 @@ import fs from "node:fs";
 import path from "node:path";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 
 const outDir = path.resolve(__dirname, "../internal/webui/dist");
 
-export default defineConfig({
+// 같은 화면을 절반의 용량으로 보낸다(ADR-0019). 개발 서버와 스토리는 React로 돌고,
+// 배포물은 브라우저 시험이 Preact 그대로 확인한다.
+const light = [
+  { find: "react/jsx-runtime", replacement: "preact/jsx-runtime" },
+  { find: "react-dom/client", replacement: "preact/compat/client" },
+  { find: "react-dom", replacement: "preact/compat" },
+  { find: "react", replacement: "preact/compat" },
+];
+
+/** 화면을 둘로 나누면 파일을 차례로 받느라 왕복이 한 번 늘어난다. 열 화면의 파일을 처음부터 함께 받는다. */
+function preloadScreen(): Plugin {
+  return {
+    name: "preload-screen",
+    transformIndexHtml: {
+      order: "post",
+      handler(_html, { bundle }) {
+        const chunks = Object.values(bundle ?? {}).filter((file) => file.type === "chunk");
+        const filesOf = (screen: string) => {
+          const chunk = chunks.find((file) => file.name === screen);
+          return chunk ? [chunk.fileName, ...chunk.imports.filter((name) => !isEntry(name))] : [];
+        };
+        const isEntry = (name: string) => chunks.some((c) => c.isEntry && c.fileName === name);
+        const files = JSON.stringify([filesOf("App"), filesOf("RoomApp")]);
+        const children = `for(const f of ${files}[+location.pathname.startsWith("/room")]){const l=document.createElement("link");l.rel="modulepreload";l.href="/"+f;document.head.append(l)}`;
+        return [{ tag: "script", children, injectTo: "head-prepend" }];
+      },
+    },
+  };
+}
+
+export default defineConfig(({ command }) => ({
+  resolve: { alias: command === "build" ? light : [] },
   plugins: [
     react(),
     tailwindcss(),
+    preloadScreen(),
     VitePWA({
       registerType: "autoUpdate",
       manifest: {
@@ -22,7 +54,7 @@ export default defineConfig({
         icons: [{ src: "/icon.svg", sizes: "any", type: "image/svg+xml" }],
       },
       workbox: {
-        navigateFallbackDenylist: [/^\/api/, /^\/ws/, /^\/mcp/],
+        navigateFallbackDenylist: [/^\/api/, /^\/ws/, /^\/mcp/, /^\/seat/],
         globPatterns: ["**/*.{js,css,html,svg,png,ico}"],
       },
     }),
@@ -43,6 +75,7 @@ export default defineConfig({
         ws: true,
       },
       "/mcp": "http://localhost:8080",
+      "/seat": "http://localhost:8080",
     },
   },
   build: {
@@ -52,4 +85,4 @@ export default defineConfig({
     target: "es2022",
     modulePreload: { polyfill: false },
   },
-});
+}));
