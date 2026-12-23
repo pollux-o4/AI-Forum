@@ -1,6 +1,7 @@
 package mcp
 
 import (
+	"ai-forum/internal/app"
 	"bufio"
 	"bytes"
 	"context"
@@ -10,7 +11,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net"
 	"net/http"
 	"net/url"
 	"strings"
@@ -33,14 +33,14 @@ func WithServerInfo(name, version string) Option {
 }
 
 // WithRateLimiter limits tools/call per caller (seat key, remote address, or stdio).
-func WithRateLimiter(rl *RateLimiter) Option {
+func WithRateLimiter(rl *app.RateLimiter) Option {
 	return func(s *Server) { s.limiter = rl }
 }
 
 // Server exposes MCP tools over HTTP and stdio.
 type Server struct {
 	rooms        Rooms
-	limiter      *RateLimiter
+	limiter      *app.RateLimiter
 	name         string
 	version      string
 	instructions string
@@ -97,7 +97,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, errorResponse(nil, ErrCodeParseError, "failed to read request body", nil))
 		return
 	}
-	ctx := context.WithValue(r.Context(), callerKey{}, remoteHost(r))
+	ctx := context.WithValue(r.Context(), callerKey{}, app.VisitorKey(r.RemoteAddr))
 	resp, respond := s.handle(ctx, body)
 	if !respond {
 		w.WriteHeader(http.StatusAccepted)
@@ -118,14 +118,6 @@ func originAllowed(r *http.Request) bool {
 		return false
 	}
 	return strings.EqualFold(u.Host, r.Host)
-}
-
-func remoteHost(r *http.Request) string {
-	host, _, err := net.SplitHostPort(r.RemoteAddr)
-	if err != nil {
-		return r.RemoteAddr
-	}
-	return host
 }
 
 // ServeStdio reads newline-delimited JSON-RPC from r. Requests run concurrently so that a blocking

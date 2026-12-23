@@ -9,6 +9,8 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+
+	"ai-forum/internal/app"
 )
 
 const (
@@ -77,6 +79,10 @@ func (h *apiHandler) handleSignInCallback(w http.ResponseWriter, r *http.Request
 		return
 	}
 
+	if h.limits.writes.Allow(app.VisitorKey(r.RemoteAddr)) != nil {
+		http.Redirect(w, r, withKept(back, "0"), http.StatusSeeOther)
+		return
+	}
 	id, err := h.opts.Identity.Exchange(r.Context(), code, state.Verifier)
 	if err != nil {
 		log.Printf("sign in: %v", err)

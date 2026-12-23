@@ -212,7 +212,7 @@ func TestRoomToolFailureIsToolResult(t *testing.T) {
 
 func TestRateLimitIsPerCaller(t *testing.T) {
 	// No refill within the test: each caller gets one call.
-	ts := newHTTPServer(t, &fakeRooms{}, mcp.WithRateLimiter(mcp.NewRateLimiter(0.000001, 1)))
+	ts := newHTTPServer(t, &fakeRooms{}, mcp.WithRateLimiter(app.NewRateLimiter(0.000001, 1)))
 	leave := func(seat string) (int, rpcReply) {
 		return post(t, ts.URL, map[string]any{
 			"jsonrpc": "2.0", "id": 3, "method": "tools/call",

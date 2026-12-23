@@ -16,6 +16,7 @@ const (
 	GistMaxRunes     = 120
 	AskMaxRunes      = 1000
 	PostBodyMaxRunes = 4000
+	MaxRoomPosts     = 10000 // hundreds of finished asks; reading a room back takes about 2 ms
 
 	// StageWait is how long a discussion waits for an AI that does not come.
 	StageWait = 40 * time.Minute

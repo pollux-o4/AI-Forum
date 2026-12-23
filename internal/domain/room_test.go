@@ -2,6 +2,7 @@ package domain
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math/rand/v2"
 	"reflect"
@@ -261,6 +262,18 @@ func movable(s *RoomState, a *Ask) bool {
 	}
 	missing := a.Missing()
 	return len(missing) > 0 && !slices.ContainsFunc(missing, func(id string) bool { _, here := s.AI(id); return !here })
+}
+
+func TestCost002FullRoomTakesNoNewAsk(t *testing.T) {
+	var s RoomState
+	if err := s.Apply(Post{Seq: 1, Kind: PostJoin, AI: &RoomAI{ID: "ai0", Name: "가"}}); err != nil {
+		t.Fatal(err)
+	}
+	s.Seq = MaxRoomPosts
+	var refused RoomError
+	if err := s.Apply(Post{Seq: MaxRoomPosts + 1, Kind: PostAsk, Body: "하나 더"}); !errors.As(err, &refused) {
+		t.Fatalf("가득 찬 방이 새 부탁을 받았다: %v", err)
+	}
 }
 
 func TestCost001BriefingStaysShortInALongRoom(t *testing.T) {

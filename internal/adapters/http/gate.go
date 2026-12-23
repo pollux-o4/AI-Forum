@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"strings"
 
+	"ai-forum/internal/app"
 	"ai-forum/internal/domain"
 )
 
@@ -68,6 +69,12 @@ func (h *apiHandler) accountGate(next http.Handler) http.Handler {
 			writeCoded(w, http.StatusForbidden, "cross_origin", "다른 사이트에서 온 요청은 받지 않습니다.")
 			return
 		}
+		if changesState(r.Method) && r.URL.Path != billingEventPath {
+			if err := h.limits.writes.Allow(app.VisitorKey(r.RemoteAddr)); err != nil {
+				writeStatusError(w, err)
+				return
+			}
+		}
 		if h.opts.Accounts == nil || anonymousAPI(r) {
 			next.ServeHTTP(w, r)
 			return
@@ -80,6 +87,10 @@ func (h *apiHandler) accountGate(next http.Handler) http.Handler {
 		case errors.Is(err, domain.ErrNotFound) && r.Method == http.MethodGet && r.URL.Path == accountPath:
 			// Only this request opens an account. The browser's other first requests are refused below,
 			// so a burst of parallel requests does not open several accounts.
+			if err := h.limits.newcomers.Allow(app.VisitorKey(r.RemoteAddr)); err != nil {
+				writeStatusError(w, err)
+				return
+			}
 			opened, key, openErr := h.opts.Accounts.Open(ctx)
 			if openErr != nil {
 				writeStatusError(w, openErr)

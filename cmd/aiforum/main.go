@@ -25,6 +25,12 @@ import (
 	"ai-forum/internal/webui"
 )
 
+// One caller asking a few times a second is already a loop gone wrong.
+const (
+	mcpCallsPerSecond = 5
+	mcpCallsBurst     = 60
+)
+
 func main() {
 	addr := flag.String("addr", ":8080", "HTTP listen address")
 	dbPath := flag.String("db", "aiforum.db", "SQLite database path")
@@ -85,19 +91,20 @@ func serve(ctx context.Context, addr, dbPath string, pace time.Duration, freePoo
 	if err != nil {
 		return err
 	}
+	mcpCalls := app.NewRateLimiter(mcpCallsPerSecond, mcpCallsBurst)
 	svc := app.NewServiceWithStore(store)
 	svc.SetOrchestrator(orch)
 
 	return listen(ctx, addr, behindProxy(os.Getenv("AIFORUM_CLIENT_IP_HEADER"), httpadapter.NewHandlerWithOptions(svc, webui.DistFS(), httpadapter.HandlerOptions{
 		Hub:         hub,
-		MCPHandler:  mcp.NewServer(guests),
+		MCPHandler:  mcp.NewServer(guests, mcp.WithRateLimiter(mcpCalls)),
 		Presets:     toPresetDTOs(mock.Presets()),
 		BuildLineup: mock.BuildLineupForTopic,
 		Accounts:    accounts,
 		Analyst:     analyst,
 		Guests:      guests,
 		Rooms:       rooms,
-		RoomMCP:     mcp.NewRoomServer(rooms),
+		RoomMCP:     mcp.NewRoomServer(rooms, mcp.WithRateLimiter(mcpCalls)),
 		Identity:    signIn,
 		HostedReady: pool != nil,
 		NewSessionFor: func(ctx context.Context, account domain.Account) {

@@ -1,4 +1,4 @@
-package mcp
+package app
 
 import (
 	"errors"
@@ -41,5 +41,22 @@ func TestRateLimiterDisabledAllowsAll(t *testing.T) {
 	}
 	if err := NewRateLimiter(0, 0).Allow("x"); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestCost002VisitorKeyGroupsOneHomeTogether(t *testing.T) {
+	for _, tc := range []struct {
+		a, b string
+		same bool
+	}{
+		{"203.0.113.7:1000", "203.0.113.7:2000", true},
+		{"203.0.113.7:1000", "[::ffff:203.0.113.7]:9", true},
+		{"203.0.113.7:1000", "203.0.113.8:1000", false},
+		{"[2001:db8:1:2::1]:1", "[2001:db8:1:2:ffff::9]:1", true},
+		{"[2001:db8:1:2::1]:1", "[2001:db8:1:3::1]:1", false},
+	} {
+		if got := VisitorKey(tc.a) == VisitorKey(tc.b); got != tc.same {
+			t.Errorf("%s and %s: same visitor = %v, want %v", tc.a, tc.b, got, tc.same)
+		}
 	}
 }

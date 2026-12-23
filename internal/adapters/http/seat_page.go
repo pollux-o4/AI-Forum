@@ -85,7 +85,11 @@ func (h *apiHandler) handleSeatBell(w http.ResponseWriter, r *http.Request) {
 	setSeatHeaders(w)
 	var wait time.Duration
 	if r.URL.Query().Get("wait") == "1" {
-		wait = seatBellMaxWait
+		// AIs of one service often share an address. One too many is answered at once instead of refused.
+		if leave, ok := h.limits.waits.enter(r); ok {
+			defer leave()
+			wait = seatBellMaxWait
+		}
 	}
 	rings, err := h.opts.Rooms.Ring(r.Context(), r.PathValue("key"), wait)
 	if err != nil {

@@ -1,6 +1,8 @@
-package mcp
+package app
 
 import (
+	"net"
+	"net/netip"
 	"sync"
 	"time"
 
@@ -64,7 +66,7 @@ func (rl *RateLimiter) Allow(key string) error {
 		return nil
 	}
 	retryAfter := max(time.Millisecond, time.Duration((1-b.tokens)/rl.rate*float64(time.Second)))
-	return &domain.RateLimitError{RetryAfter: retryAfter, Message: "mcp tool call rate limit exceeded"}
+	return &domain.RateLimitError{RetryAfter: retryAfter, Message: "요청이 너무 잦습니다. 잠시 뒤에 다시 해 주세요"}
 }
 
 // sweep drops buckets that have been idle long enough to have refilled. Caller holds rl.mu.
@@ -78,4 +80,20 @@ func (rl *RateLimiter) sweep(now time.Time) {
 			delete(rl.buckets, key)
 		}
 	}
+}
+
+// VisitorKey names who a request came from. IPv6 hands every home a whole /64, so that counts as one visitor.
+func VisitorKey(remoteAddr string) string {
+	host, _, err := net.SplitHostPort(remoteAddr)
+	if err != nil {
+		host = remoteAddr
+	}
+	ip, err := netip.ParseAddr(host)
+	if err != nil {
+		return host
+	}
+	if ip = ip.Unmap(); ip.Is6() {
+		return netip.PrefixFrom(ip, 64).Masked().String()
+	}
+	return ip.String()
 }

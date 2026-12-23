@@ -159,6 +159,20 @@ func TestData003NoKeyOnlyGetAccountOpensAnAccount(t *testing.T) {
 	}
 }
 
+// Accounts need no sign-up, so opening them without end must not fill the disk.
+func TestCost002AccountsCannotBeOpenedWithoutEnd(t *testing.T) {
+	s := newAccountServer(t, nil, nil)
+	for range 300 {
+		if r := s.do(t, http.DefaultClient, http.MethodGet, "/api/account", nil, nil); r.status == http.StatusTooManyRequests {
+			if r.code(t) != "slow_down" || r.header.Get("Retry-After") == "" {
+				t.Fatalf("언제 다시 할지 알 수 없다: %s", r.body)
+			}
+			return
+		}
+	}
+	t.Fatal("계정을 끝없이 열 수 있다")
+}
+
 func TestForum006OnlyTheOpenerChangesAForum(t *testing.T) {
 	t.Parallel()
 	s := newAccountServer(t, nil, nil)

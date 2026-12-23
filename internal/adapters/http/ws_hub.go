@@ -28,11 +28,13 @@ type Hub struct {
 	clients map[string]map[*wsClient]struct{}
 
 	pingEvery time.Duration
+	streams   *openStreams
 }
 
 type wsClient struct {
 	send chan []byte
 	done chan struct{}
+	cut  context.CancelFunc
 }
 
 // NewHub constructs an empty WebSocket Hub.
@@ -40,13 +42,15 @@ func NewHub() *Hub {
 	return &Hub{
 		clients:   make(map[string]map[*wsClient]struct{}),
 		pingEvery: wsPingEvery,
+		streams:   newOpenStreams(openStreamsLimit),
 	}
 }
 
-func (h *Hub) subscribe(sessionID string) *wsClient {
+func (h *Hub) subscribe(sessionID string, cut context.CancelFunc) *wsClient {
 	c := &wsClient{
 		send: make(chan []byte, wsClientQueueCap),
 		done: make(chan struct{}),
+		cut:  cut,
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -70,7 +74,7 @@ func (h *Hub) unsubscribe(sessionID string, c *wsClient) {
 }
 
 // Publish serializes payload as JSON and fans it out to all subscribers of sessionID.
-// Slow clients never block the caller; the oldest queued frame is dropped or the message is skipped.
+// Slow clients never block the caller; one that falls too far behind is disconnected.
 func (h *Hub) Publish(sessionID string, payload any) {
 	var raw []byte
 	var err error
@@ -133,16 +137,9 @@ func (h *Hub) fanout(sessionID string, raw []byte) {
 			continue
 		case c.send <- raw:
 		default:
-			// Drop oldest frame to keep slow clients from stalling the orchestrator.
-			select {
-			case <-c.send:
-			default:
-			}
-			select {
-			case <-c.done:
-			case c.send <- raw:
-			default:
-			}
+			// Messages carry only what changed, so none may go missing. A screen this far behind is cut
+			// off without stalling the others; it reconnects and starts from a fresh snapshot.
+			c.cut()
 		}
 	}
 }
@@ -192,6 +189,12 @@ func (h *Hub) serveStream(
 	key string,
 	loadInitial func(ctx context.Context) ([]byte, error),
 ) {
+	leave, ok := h.streams.enter(r)
+	if !ok {
+		writeStatusError(w, errTooManyStreams)
+		return
+	}
+	defer leave()
 	conn, err := websocket.Accept(w, r, &websocket.AcceptOptions{CompressionMode: websocket.CompressionNoContextTakeover})
 	if err != nil {
 		return
@@ -202,7 +205,7 @@ func (h *Hub) serveStream(
 	defer cancel()
 
 	// Subscribe before loading initial state so events emitted concurrently are not missed.
-	client := h.subscribe(key)
+	client := h.subscribe(key, cancel)
 	defer h.unsubscribe(key, client)
 
 	if loadInitial != nil {

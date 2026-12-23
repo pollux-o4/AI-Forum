@@ -4,7 +4,9 @@ import (
 	"cmp"
 	"errors"
 	"log"
+	"math"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"ai-forum/internal/app"
@@ -43,6 +45,12 @@ func writeStatusError(w http.ResponseWriter, err error) {
 	var roomErr domain.RoomError
 	if errors.As(err, &roomErr) {
 		writeCoded(w, http.StatusBadRequest, "room_refused", roomErr.Error())
+		return
+	}
+	var tooFast *domain.RateLimitError
+	if errors.As(err, &tooFast) {
+		w.Header().Set("Retry-After", strconv.Itoa(max(1, int(math.Ceil(tooFast.RetryAfter.Seconds())))))
+		writeCoded(w, http.StatusTooManyRequests, "slow_down", tooFast.Message)
 		return
 	}
 	for _, rule := range apiErrorRules {

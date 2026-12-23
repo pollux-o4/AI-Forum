@@ -120,6 +120,8 @@ func (s *RoomState) ask(p Post) error {
 		return RoomError("무엇을 부탁할지 적어 주세요")
 	case utf8.RuneCountInString(text) > AskMaxRunes:
 		return RoomError("부탁은 1000자까지 적을 수 있습니다")
+	case p.Seq > MaxRoomPosts:
+		return RoomError("방이 가득 찼습니다. 새 방을 만들어 이어 가세요")
 	case len(s.AIs) == 0:
 		return RoomError("먼저 AI를 불러 주세요")
 	case len(s.open) >= MaxOpenAsks:

@@ -22,7 +22,7 @@ func TestHubPublishConcurrentUnsubscribe(t *testing.T) {
 	hub := NewHub()
 	const iterations = 200
 	for range iterations {
-		c := hub.subscribe("sess-race")
+		c := hub.subscribe("sess-race", func() {})
 		start := make(chan struct{})
 		var wg sync.WaitGroup
 		wg.Add(2)

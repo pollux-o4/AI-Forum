@@ -52,7 +52,7 @@ func NewHandler(svc *app.Service, staticFS fs.FS) http.Handler {
 // NewHandlerWithOptions wires all REST API endpoints, WebSocket hub, MCP mount, and SPA fallback.
 func NewHandlerWithOptions(svc *app.Service, staticFS fs.FS, opts HandlerOptions) http.Handler {
 	mux := http.NewServeMux()
-	h := &apiHandler{svc: svc, opts: opts}
+	h := &apiHandler{svc: svc, opts: opts, limits: newVisitorLimits()}
 
 	mux.HandleFunc("GET /api/health", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, svc.Health())
@@ -109,8 +109,9 @@ func NewHandlerWithOptions(svc *app.Service, staticFS fs.FS, opts HandlerOptions
 }
 
 type apiHandler struct {
-	svc  *app.Service
-	opts HandlerOptions
+	svc    *app.Service
+	opts   HandlerOptions
+	limits visitorLimits
 }
 
 type badRequestError struct{ msg string }
