@@ -1,13 +1,13 @@
 // 계정·이용량 계약 (DATA-003). 이용권의 값은 서버의 domain.Plans만 정한다.
 import type { Decision } from "./decision";
 
-export type PlanId = "free" | "lite" | "pro" | "max";
+export type PlanId = "free" | "lite" | "pro";
 
 export interface Plan {
   id: PlanId;
   name: string;
   credits: number;
-  engine: "light" | "standard" | "deep";
+  engine: "light" | "standard";
   experts: number;
   price_krw: number;
 }
@@ -20,7 +20,14 @@ export interface Account {
   /** 서비스가 제공하는 AI가 연결되어 있다. */
   hosted: boolean;
   costs: { quick: number; forum: number };
+  /** 로그인해 두어 다른 기기에서도 열 수 있다. */
+  kept: boolean;
+  email: string;
+  /** 쓸 수 있는 로그인 방법. 설정되지 않은 서버에서는 비어 있다. */
+  sign_in: SignInMethod[];
 }
+
+export type SignInMethod = "kakao" | "google";
 
 export interface Analysis {
   id: string;

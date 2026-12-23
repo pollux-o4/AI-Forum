@@ -41,21 +41,20 @@ export function TopBar(props: TopBarProps) {
             <span className="max-sm:sr-only">{syncNotice}</span>
           </span>
         ) : null}
+        <a href="/room" className="btn btn-plain">
+          내 AI 방
+        </a>
+        {/* 좁은 화면에서는 이용량을 실제로 쓰는 자리인 새로 시작 창에서 연다. */}
         <button
           type="button"
           onClick={props.onOpenPlans}
-          aria-label={
-            props.creditsLeft === undefined ? "이용 방법" : `남은 이용량 ${props.creditsLeft}`
-          }
-          className="btn btn-plain tabular-nums"
+          className="btn btn-plain tabular-nums max-sm:hidden"
         >
           {props.creditsLeft === undefined ? (
             "이용 방법"
           ) : (
             <>
-              <span>
-                <span className="max-sm:hidden">남은 </span>이용량
-              </span>{" "}
+              남은 이용량{" "}
               <span className={props.creditsLeft === 0 ? "text-alert" : "text-label"}>
                 {props.creditsLeft}
               </span>

@@ -2,6 +2,7 @@ import { type FormEvent, useState } from "react";
 import { type Account, describeCredits, type Plan, renewalDay } from "../protocol/account";
 import { CopyField } from "../ui/CopyField";
 import { Dialog } from "./Dialog";
+import { KeepAccount } from "./KeepAccount";
 
 interface PlanDialogProps {
   account: Account;
@@ -14,13 +15,13 @@ interface PlanDialogProps {
   onManage: () => void;
   onMakeKey: () => Promise<string | null>;
   onRestore: (key: string) => Promise<boolean>;
+  onSignOut: () => void;
 }
 
 const won = new Intl.NumberFormat("ko-KR");
 const MODELS: Record<Plan["engine"], string> = {
   light: "빠른 모델",
   standard: "균형 잡힌 모델",
-  deep: "가장 깊이 생각하는 모델",
 };
 
 function Meter({ account, blocked }: Pick<PlanDialogProps, "account" | "blocked">) {
@@ -155,6 +156,35 @@ function AccountKey({
   );
 }
 
+/** 다른 기기에서 이어 쓰는 길. 로그인을 쓸 수 있으면 그것 하나만 권하고, 없으면 열쇠를 쓴다. */
+function Keep(props: PlanDialogProps) {
+  const { account, busy, onSignOut } = props;
+  if (account.sign_in.length === 0) return <AccountKey {...props} />;
+  return (
+    <section className="flex flex-col gap-3 rounded-3xl bg-fill p-5">
+      <h3 className="title">다른 기기에서 이어 쓰기</h3>
+      {account.kept ? (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-[0.9375rem] text-muted">
+            {account.email || "로그인한 계정"}으로 보관하고 있습니다.
+          </p>
+          <button type="button" disabled={busy} onClick={onSignOut} className="btn">
+            이 기기에서 로그아웃
+          </button>
+        </div>
+      ) : (
+        <>
+          <p className="text-[0.9375rem] leading-relaxed text-muted">
+            로그인하면 지금 있는 포럼과 방이 그대로 보관됩니다. 이미 보관한 것이 있으면 함께
+            열립니다.
+          </p>
+          <KeepAccount methods={account.sign_in} back={window.location.pathname} />
+        </>
+      )}
+    </section>
+  );
+}
+
 /** 이용량과 이용권. 막혔을 때도 돈 들지 않는 길을 함께 보여 준다. */
 export function PlanDialog(props: PlanDialogProps) {
   const { account, blocked, onManage } = props;
@@ -201,7 +231,7 @@ export function PlanDialog(props: PlanDialogProps) {
             </div>
           ) : null}
         </section>
-        <AccountKey {...props} />
+        <Keep {...props} />
       </div>
     </Dialog>
   );

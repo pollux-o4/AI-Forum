@@ -65,6 +65,7 @@ export function AppDialogs({ forum, open, proceedings, onClose }: AppDialogsProp
             onManage={billing.manage}
             onMakeKey={billing.makeKey}
             onRestore={billing.restore}
+            onSignOut={billing.signOut}
           />
         ) : null}
       </Suspense>

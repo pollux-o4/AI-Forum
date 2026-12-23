@@ -1,0 +1,63 @@
+import { type AiState, EXAMPLE_APP, type RoomAi } from "../protocol/room";
+import { Avatar } from "../ui/Avatar";
+import { Icon } from "../ui/Icon";
+
+const STATES: Record<AiState, { label: string; tone: string; dot: string }> = {
+  new: { label: "연결 전", tone: "text-faint", dot: "bg-faint" },
+  resting: { label: "쉬는 중", tone: "text-faint", dot: "bg-good" },
+  called: { label: "부르는 중", tone: "text-label", dot: "bg-accent animate-breathe" },
+  working: { label: "일하는 중", tone: "text-accent", dot: "bg-accent" },
+};
+
+interface AiStripProps {
+  ais: readonly RoomAi[];
+  /** 자리가 다 찼으면 넘기지 않는다. */
+  onCall?: () => void;
+  onOpen: (ai: RoomAi) => void;
+}
+
+/** 방에 있는 AI. 여섯까지라 옆으로 밀지 않고 한눈에 보인다. */
+export function AiStrip({ ais, onCall, onOpen }: AiStripProps) {
+  return (
+    <ul aria-label="방에 있는 AI" className="grid grid-cols-4 gap-y-2 sm:grid-cols-7">
+      {ais.map((ai) => {
+        const state = STATES[ai.state];
+        return (
+          <li key={ai.id} className="min-w-0">
+            <button
+              type="button"
+              onClick={() => onOpen(ai)}
+              className="choice flex w-full flex-col items-center gap-0.5 bg-transparent px-1 py-2 text-center"
+            >
+              <span className="relative">
+                <Avatar name={ai.name} />
+                <span
+                  aria-hidden="true"
+                  className={`absolute -right-0.5 -bottom-0.5 h-3 w-3 rounded-full ring-2 ring-canvas ${state.dot}`}
+                />
+              </span>
+              <span className="w-full truncate text-[0.8125rem] font-semibold">{ai.name}</span>
+              <span className={`text-xs ${state.tone}`}>
+                {ai.app === EXAMPLE_APP && ai.state === "resting" ? "예시" : state.label}
+              </span>
+            </button>
+          </li>
+        );
+      })}
+      {onCall ? (
+        <li>
+          <button
+            type="button"
+            onClick={onCall}
+            className="choice flex w-full flex-col items-center gap-0.5 bg-transparent px-1 py-2 text-center text-muted"
+          >
+            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-fill">
+              <Icon name="plus" size={18} />
+            </span>
+            <span className="text-[0.8125rem] font-semibold">AI 부르기</span>
+          </button>
+        </li>
+      ) : null}
+    </ul>
+  );
+}

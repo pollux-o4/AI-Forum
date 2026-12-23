@@ -8,7 +8,8 @@ interface ComposerProps {
   disabled?: boolean;
   /** 적을 수는 있지만 아직 보낼 수 없다. */
   busy?: boolean;
-  onSubmit: (value: string) => void;
+  /** 실패를 알리면(false) 적은 글을 남긴다. */
+  onSubmit: (value: string) => unknown;
 }
 
 /** 한 줄 입력과 보내기. 적기 시작하면 보내기가 켜진다. */

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { ForumClient } from "./connection";
 import type { Account, Analysis, Guest, Invite, PlanId } from "./protocol/account";
-import { RequestError } from "./sync/forumClient";
+import { RequestError } from "./sync/request";
 
 type PlanView = "open" | "blocked" | null;
 
@@ -90,6 +90,9 @@ export function useAccount(client: ForumClient, reportError: (err: unknown) => v
       const opened = await attempt(() => client.restoreAccount(key));
       if (opened) window.location.assign("/");
       return opened !== null;
+    },
+    signOut: async () => {
+      if ((await attempt(client.signOut)) !== null) window.location.assign("/");
     },
     invite: (sessionId: string): Promise<Invite | null> =>
       attempt(() => client.inviteGuest(sessionId)),

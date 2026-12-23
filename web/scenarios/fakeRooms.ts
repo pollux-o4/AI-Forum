@@ -1,0 +1,90 @@
+import type { OwnerAct, RoomView } from "../src/protocol/room";
+import type { RoomClient, RoomConnection } from "../src/roomConnection";
+import type { WebSocketLike } from "../src/sync/liveSocket";
+import { fakeAccount } from "./fakeAccount";
+
+export interface FakeRoomOptions {
+  view?: RoomView | null;
+  empty?: boolean;
+  offline?: boolean;
+}
+
+interface FakeRoomHandle {
+  connection: RoomConnection;
+  acts: OwnerAct[];
+}
+
+export function fakeRooms(options: FakeRoomOptions = {}): FakeRoomHandle {
+  const { view = null, empty = false, offline = false } = options;
+  const acts: OwnerAct[] = [];
+  const rooms = empty || !view ? [] : [view.room];
+
+  const client: RoomClient = {
+    getAccount: async () => fakeAccount({}),
+    list: async () => rooms,
+    open: async () => view as RoomView,
+    create: async (title) => ({ id: "room-new", title, auto: false }),
+    configure: async (id, title, auto) =>
+      view ? { ...view, room: { id, title, auto } } : ({} as RoomView),
+    addAi: async (_roomId, name, app) => ({
+      ai: { id: "ai-new", name },
+      key: "EXAMPLEKEY1234",
+      room: view ?? {
+        room: { id: "room-new", title: "우리 방", auto: false },
+        seq: 1,
+        ais: [{ id: "ai-new", name, app, state: "new" }],
+        asks: [],
+        names: { "ai-new": name },
+        waits: {},
+      },
+    }),
+    renewKey: async (_roomId, aiId) => ({
+      ai: { id: aiId, name: view?.names[aiId] ?? "AI" },
+      key: "RENEWEDKEY5678",
+      room: view as RoomView,
+    }),
+    removeAi: async () => view as RoomView,
+    act: async (_roomId, act) => {
+      acts.push(act);
+      return view as RoomView;
+    },
+    readPost: async () => ({
+      from: view?.ais[0]?.id ?? "ai-1",
+      gist: "요약",
+      body: "자세한 내용입니다.",
+    }),
+  };
+
+  const openSocket = (): WebSocketLike => {
+    const socket: WebSocketLike = {
+      onopen: null,
+      onmessage: null,
+      onclose: null,
+      close: () => {},
+    };
+    setTimeout(() => {
+      if (offline) {
+        socket.onclose?.(new CloseEvent("close"));
+        return;
+      }
+      socket.onopen?.(new Event("open"));
+      if (view) {
+        socket.onmessage?.(new MessageEvent("message", { data: JSON.stringify(view) }));
+      }
+    });
+    return socket;
+  };
+
+  return {
+    acts,
+    connection: {
+      client,
+      openSocket,
+      address: {
+        read: () => (view && !empty ? view.room.id : null),
+        write: () => {},
+        watch: () => () => {},
+      },
+    },
+  };
+}

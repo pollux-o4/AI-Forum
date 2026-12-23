@@ -53,8 +53,25 @@
     @apply bg-fill-strong;
     box-shadow: 0 0 0 2px rgb(255 194 74 / 0.7);
   }
-  .composer input {
+  .composer :is(input, textarea) {
     @apply min-h-10 min-w-0 flex-1 bg-transparent px-3.5 text-[0.9375rem] text-label outline-none placeholder:text-muted;
+  }
+  /* 적는 만큼 자라고, 화면을 다 덮기 전에 멈춘다. */
+  .composer textarea {
+    @apply max-h-40 resize-none py-2 leading-relaxed;
+    field-sizing: content;
+  }
+
+  .chip {
+    @apply flex min-h-9 cursor-pointer items-center rounded-full px-3.5 text-sm font-medium text-muted;
+    transition: background-color 200ms ease-out;
+  }
+  .chip:has(:checked) {
+    @apply bg-fill-strong font-semibold text-label;
+  }
+  /* 초점은 숨긴 라디오에 간다. 보이는 쪽에 그린다. */
+  .chip:has(:focus-visible) {
+    outline: 2px solid var(--color-accent);
   }
 
   .segmented {
@@ -175,7 +192,8 @@
   .btn,
   .field,
   .segment,
-  .composer input {
+  .chip,
+  .composer :is(input, textarea) {
     min-height: 2.75rem;
   }
   .btn-icon {
@@ -183,7 +201,7 @@
   }
   /* 16px보다 작으면 iOS가 화면을 확대한다. */
   .field,
-  .composer input {
+  .composer :is(input, textarea) {
     font-size: 1rem;
   }
   .switch::before {

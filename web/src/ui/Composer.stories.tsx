@@ -37,6 +37,16 @@ export const Sent: Story = {
     await expect(input).toHaveValue("");
   },
 };
+export const Failed: Story = {
+  name: "실패하면 글이 남는다",
+  args: { onSubmit: fn(async () => false) },
+  play: async ({ args, canvas, userEvent }) => {
+    const input = canvas.getByRole("textbox");
+    await userEvent.type(input, "전환 비용은?{Enter}");
+    await expect(args.onSubmit).toHaveBeenCalledOnce();
+    await expect(input).toHaveValue("전환 비용은?");
+  },
+};
 export const Busy: Story = {
   name: "보내는 중에는 글이 남는다",
   args: { busy: true },

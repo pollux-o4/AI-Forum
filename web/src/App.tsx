@@ -28,7 +28,7 @@ import { QaBoard } from "./qa/QaBoard";
 import { mcpAddress } from "./sessionUrl";
 import { rebuttalOpponents, uniqueIssues } from "./snapshotViews";
 import { readLocal, writeLocal } from "./storage";
-import type { SyncConnectionState } from "./sync/wsClient";
+import type { SyncConnectionState } from "./sync/liveSocket";
 import { useForumSession } from "./useForumSession";
 import { useStage } from "./useStage";
 

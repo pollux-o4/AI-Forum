@@ -79,10 +79,18 @@ export function SessionCreatorModal(props: SessionCreatorModalProps) {
       actions={
         <div className="flex w-full flex-wrap items-center justify-end gap-x-4 gap-y-2">
           {paid ? (
-            <p className={`text-sm tabular-nums ${short ? "text-alert" : "text-muted"}`}>
+            <button
+              type="button"
+              onClick={() => onOpenPlans(short)}
+              className={`btn btn-plain tabular-nums ${short ? "text-alert" : ""}`}
+            >
               {quick ? "이용량" : "시작할 때 이용량"} {cost} · 남은 양 {left}
-            </p>
-          ) : null}
+            </button>
+          ) : quick || !account ? null : (
+            <button type="button" onClick={() => onOpenPlans(false)} className="btn btn-plain">
+              이용 방법
+            </button>
+          )}
           {quick && !hosted ? (
             <button
               type="button"

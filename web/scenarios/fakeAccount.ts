@@ -14,7 +14,6 @@ const plans = [
   plan("free", "무료", 10, "light", 3, 0),
   plan("lite", "Lite", 60, "light", 4, 9900),
   plan("pro", "Pro", 200, "standard", 5, 29000),
-  plan("max", "Max", 500, "deep", 6, 99000),
 ];
 
 export function fakeAccount({
@@ -22,11 +21,13 @@ export function fakeAccount({
   used = 0,
   canBuy = false,
   on = "free",
+  signIn = [],
 }: {
   credits?: number;
   used?: number;
   canBuy?: boolean;
   on?: PlanId;
+  signIn?: Account["sign_in"];
 }): Account {
   const current = plans.find((item) => item.id === on) ?? plans[0];
   const left = (credits ?? current.credits) - used;
@@ -41,5 +42,8 @@ export function fakeAccount({
     can_buy: canBuy,
     hosted: credits !== undefined,
     costs: { quick: 1, forum: 5 },
+    kept: false,
+    email: "",
+    sign_in: signIn,
   };
 }

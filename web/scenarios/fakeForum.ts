@@ -9,8 +9,8 @@ import {
   type StageEvent,
   type WsMessageType,
 } from "../src/protocol/forum";
-import { RequestError } from "../src/sync/forumClient";
-import type { WebSocketLike } from "../src/sync/wsClient";
+import type { WebSocketLike } from "../src/sync/liveSocket";
+import { RequestError } from "../src/sync/request";
 import { fakeAccount } from "./fakeAccount";
 import {
   answer,
@@ -145,6 +145,7 @@ export function fakeConnection(situation: Situation = {}): ForumConnection {
 
   const client: ForumClient = {
     getAccount: () => reply("getAccount", account),
+    signOut: () => reply("signOut", () => ""),
     createAccountKey: () => reply("createAccountKey", () => ({ key: "EXAMPLEKEY7Q2M" })),
     restoreAccount: () => reply("restoreAccount", account),
     checkout: () => reply("checkout", () => ({ url: "#" })),

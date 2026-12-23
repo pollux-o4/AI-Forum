@@ -17,6 +17,7 @@ const meta = {
     onManage: fn(),
     onMakeKey: fn(async () => "EXAMPLEKEY7Q2M"),
     onRestore: fn(async () => true),
+    onSignOut: fn(),
   },
 } satisfies Meta<typeof PlanDialog>;
 export default meta;
