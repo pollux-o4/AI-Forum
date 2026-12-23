@@ -5,7 +5,7 @@
 
 ## 마일스톤
 - `m1-wake-probe.md`: 앱마다 들어오고 깨어나는 길 실측. 여기서 막히면 뒤를 다시 정한다
-- `m2-room-log.md`: 방, 자리, 따라잡기
+- `m2-room-log.md`: 방의 기록, 자리, 따라잡기
 - `m3-bell.md`: 필요한 AI만 깨우는 벨
 - `m4-rounds-and-jobs.md`: 토의 → 결정 → 수행 → 보고
 - `m5-room-screen.md`: 채팅방 화면

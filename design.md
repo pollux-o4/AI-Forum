@@ -37,9 +37,11 @@
   - `overlay.ts`: DOM 입력·글자 오버레이.
   - `pixelStage.ts`: 무대 공개 창구.
   - `preview.ts`: 장소 미리보기 생성.
+- 방 화면: `web/src/RoomApp.tsx`(조립), `web/src/useRooms.ts`(상태), `web/src/room/`(부품). 포럼 화면과 코드를 나누고, 함께 쓰는 창은 `web/src/hud/`에 둔다.
 - 공용 화면 부품: `web/src/ui/` (포럼을 모르는 부품), 토큰·재질·움직임: `web/src/ui/styles/`
 - 상태 및 연결:
   - 세션 상태: `web/src/useForumSession.ts`, 서버 동작: `web/src/sessionActions.ts`
   - 무대 연결: `web/src/useStage.ts`
   - 스냅샷 병합 규칙: `web/src/sync/snapshot.ts`
+  - 요청과 재연결: `web/src/sync/request.ts`, `web/src/sync/liveSocket.ts` (포럼과 방이 함께 쓴다)
 - 품질 판정: `web/src/stage/render/perfMonitor.ts` (`FramePerfMonitor`, 화면 주사율 대비 비율 판정)
