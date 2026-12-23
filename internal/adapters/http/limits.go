@@ -9,12 +9,12 @@ import (
 )
 
 // One visitor must not use up the single machine everyone shares (COST-002). People behind one
-// office or carrier address count as one visitor, so the limits are far above what a person does.
+// office or carrier address count as one visitor, so a whole classroom arriving at once must fit.
 const (
-	newcomersPerSecond = 2.0 / 60
-	newcomersBurst     = 60
-	writesPerSecond    = 2
-	writesBurst        = 120
+	newcomersPerSecond = 5.0 / 60
+	newcomersBurst     = 300
+	writesPerSecond    = 10
+	writesBurst        = 600
 	openStreamsLimit   = 200
 )
 
