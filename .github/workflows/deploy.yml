@@ -31,7 +31,7 @@ jobs:
         run: flyctl deploy --remote-only --ha=false --app "$FLY_APP"
       - run: |
           url="https://${FLY_APP}.fly.dev/api/health"
-          for i in $(seq 1 12); do
+          for _ in $(seq 1 12); do
             code="$(curl -s -o /dev/null -w '%{http_code}' "$url" || true)"
             if [ "$code" = "200" ]; then
               echo "OK: $url ($code)"
