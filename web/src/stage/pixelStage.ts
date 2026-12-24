@@ -244,7 +244,8 @@ class PixelStage implements StageHandle {
         showcase: false,
       },
       this.still ? STILL_TIME : this.time,
-      this.loop.tier,
+      // 프레임 간격이 달라져도 정지 장면의 조명과 장식은 그대로 유지한다.
+      this.still ? "full" : this.loop.tier,
       mood.particles,
     );
 
