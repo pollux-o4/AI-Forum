@@ -21,16 +21,33 @@ func (s *Store) AppendStageEvent(ctx context.Context, event domain.StageEvent) e
 			return err
 		}
 	}
+	evJSON := ""
+	if len(event.Evidence) > 0 {
+		var err error
+		evJSON, err = marshalJSON(event.Evidence, "")
+		if err != nil {
+			return err
+		}
+	}
+	raisedJSON := ""
+	if len(event.Raised) > 0 {
+		var err error
+		raisedJSON, err = marshalJSON(event.Raised, "")
+		if err != nil {
+			return err
+		}
+	}
 	_, err := s.db.ExecContext(ctx, `
 INSERT INTO stage_events (
 	id, session_id, schema_version, seq, phase_id, stage, speaker_id, speech_act,
-	target_id, issue_id, summary, body, inner_thought, choreography_json, token_count, timestamp
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+	target_id, issue_id, summary, body, inner_thought, choreography_json,
+	evidence_json, raised_json, token_count, timestamp
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 `,
 		event.ID, event.SessionID, event.SchemaVersion, event.Seq, event.PhaseID,
 		string(event.Stage), event.SpeakerID, string(event.SpeechAct), event.TargetID,
 		event.IssueID, event.Summary, event.Body, event.InnerThought, choreoJSON,
-		event.TokenCount, formatTime(event.Timestamp),
+		evJSON, raisedJSON, event.TokenCount, formatTime(event.Timestamp),
 	)
 	if err != nil {
 		return fmt.Errorf("insert stage event: %w", err)
@@ -66,14 +83,19 @@ func (s *Store) queryStageEvents(ctx context.Context, sessionID string, afterSeq
 		stage      string
 		act        string
 		choreoJSON string
+		evJSON     string
+		raisedJSON string
 		ts         string
 	)
 	for rows.Next() {
 		ev.Choreography = nil
+		ev.Evidence = nil
+		ev.Raised = nil
 		if err := rows.Scan(
 			&ev.ID, &ev.SchemaVersion, &ev.Seq, &ev.PhaseID,
 			&stage, &ev.SpeakerID, &act, &ev.TargetID, &ev.IssueID,
-			&ev.Summary, &ev.Body, &ev.InnerThought, &choreoJSON, &ev.TokenCount, &ts,
+			&ev.Summary, &ev.Body, &ev.InnerThought, &choreoJSON,
+			&evJSON, &raisedJSON, &ev.TokenCount, &ts,
 		); err != nil {
 			return nil, err
 		}
@@ -86,6 +108,16 @@ func (s *Store) queryStageEvents(ctx context.Context, sessionID string, afterSeq
 				return nil, err
 			}
 			ev.Choreography = &c
+		}
+		if evJSON != "" {
+			if err := unmarshalJSON(evJSON, &ev.Evidence); err != nil {
+				return nil, err
+			}
+		}
+		if raisedJSON != "" {
+			if err := unmarshalJSON(raisedJSON, &ev.Raised); err != nil {
+				return nil, err
+			}
 		}
 		if ev.Timestamp, err = parseTime(ts); err != nil {
 			return nil, err

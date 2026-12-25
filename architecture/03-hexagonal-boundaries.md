@@ -102,7 +102,7 @@ flowchart TD
 ## 4. 구현 컴포넌트 매핑 (C3)
 | 계층 | 경로 | 책임 |
 | :--- | :--- | :--- |
-| **Go 도메인** | `internal/domain/` | `ForumBlueprint`, `Perspective`, `DiscussionFrame`, `IssueSummary`, `ReusableTurnState`, `StageEvent`, `Intervention`, `QaBoardItem`(`MergeFrom`), `ForumProceedings`(`ToMarkdown`), `RateLimitError`, `WsMessage`, Port 인터페이스 |
+| **Go 도메인** | `internal/domain/` | `ForumBlueprint`, `Perspective`, `DiscussionFrame`, `Board`(현재판), `ReusableTurnState`, `StageEvent`, `Intervention`, `QaBoardItem`(`MergeFrom`), `ForumProceedings`(`ToMarkdown`), `RateLimitError`, `WsMessage`, Port 인터페이스 |
 | **Go 유스케이스** | `internal/app/` | 무폴링 `Orchestrator`(4단계 + 병렬 발산 + 동적 단계 + 간섭 + Spin-off), `ContextBudget` 토큰 최소화 빌더, `DefaultChoreographyTranslator`, `Analyst`(빠른 분석), `GuestDesk`(손님 자리), `Accounts`(이용량·보관 로그인), `Rooms`(개인 AI의 방), 말의 출처를 고르는 `EngineDriver` |
 | **Go SQLite** | `internal/adapters/sqlite/` | `modernc.org/sqlite` 기반 마이그레이션, 스냅샷 복원, 타임라인 리플레이, 원자적 upvote |
 | **Go Mock** | `internal/adapters/mock/` | 한국어 포럼 프리셋 3종, 관점 다양성 라인업 생성기, 대립·반론 `AgentDriver` 시뮬레이터 |

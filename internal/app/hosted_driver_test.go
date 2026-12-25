@@ -65,13 +65,12 @@ func Test_hosted_driver_turns_a_canned_answer_into_a_valid_turn(t *testing.T) {
 	expect(t, "inner thought", turn.InnerThought, "전환 비용을 모르는 상태에서 바꾸면 안 된다.")
 	expect(t, "tokens", turn.TokenCount, 321)
 
-	if len(turn.Evidence) != 1 || turn.Evidence[0].ID == "" || turn.Evidence[0].Summary != "사용 기록은 1년치가 남아 있다" {
+	if len(turn.Evidence) != 1 || turn.Evidence[0].Summary != "사용 기록은 1년치가 남아 있다" {
 		t.Fatalf("evidence not carried over: %+v", turn.Evidence)
 	}
-	if len(turn.NewIssues) != 1 || turn.NewIssues[0].ID == "" || turn.NewIssues[0].Title != "전환 기간 동안의 장애 대응" {
+	if len(turn.NewIssues) != 1 || turn.NewIssues[0].Title != "전환 기간 동안의 장애 대응" {
 		t.Fatalf("issues not carried over: %+v", turn.NewIssues)
 	}
-	expect(t, "issue owner", turn.NewIssues[0].RaisedBy, "p-a")
 
 	if len(model.asked) != 1 {
 		t.Fatalf("want one model call, got %d", len(model.asked))
@@ -86,7 +85,8 @@ func Test_hosted_driver_turns_a_canned_answer_into_a_valid_turn(t *testing.T) {
 
 func Test_hosted_driver_keeps_the_speaker_the_service_chose(t *testing.T) {
 	model := &cannedModel{answer: strings.Replace(cannedSpeech, `"act": "present",`, `"act": "present", "speaker_id": "someone-else",`, 1)}
-	turn, err := HostedDriver{Models: model, Meter: &callCount{}}.GenerateTurn(context.Background(), hostedRequest())
+	o := NewOrchestrator(newMemStore(), HostedDriver{Models: model, Meter: &callCount{}}, nil, nil)
+	turn, err := o.compose(context.Background(), hostedRequest())
 	if err != nil {
 		t.Fatal(err)
 	}

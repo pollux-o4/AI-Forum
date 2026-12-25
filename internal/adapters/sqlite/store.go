@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"time"
 
@@ -24,7 +25,6 @@ type readStmts struct {
 	loadParticipants    *sql.Stmt
 	sessionSpaces       *sql.Stmt
 	loadDiscussionFrame *sql.Stmt
-	loadIssueSummaries  *sql.Stmt
 	listStageEvents     *sql.Stmt
 	loadQaItems         *sql.Stmt
 	loadQaComments      *sql.Stmt
@@ -41,12 +41,11 @@ func (rs *readStmts) prepare(db *sql.DB) error {
 		{&rs.getSession, `SELECT` + sessionSelectCols + ` FROM sessions WHERE id = ?`},
 		{&rs.loadParticipants, `SELECT id, name, role, subtopic, perspective_domain, perspective_lens, perspective_stance, provocation_level FROM participants WHERE session_id = ? ORDER BY position ASC, id ASC`},
 		{&rs.sessionSpaces, `SELECT id, topic, status, current_stage, venue_theme, updated_at FROM sessions WHERE owner_id = ? ORDER BY updated_at DESC, id ASC`},
-		{&rs.loadDiscussionFrame, `SELECT id, session_id, schema_version, framed_by, core_questions_json, scope_and_rules_json, subtopics_json, tension_axes_json, created_at FROM discussion_frames WHERE session_id = ?`},
-		{&rs.loadIssueSummaries, `SELECT id, schema_version, speaker_id, subtopic, summary, evidence_json, issues_json, created_at FROM issue_summaries WHERE session_id = ? ORDER BY created_at ASC, id ASC`},
-		{&rs.listStageEvents, `SELECT id, schema_version, seq, phase_id, stage, speaker_id, speech_act, target_id, issue_id, summary, body, inner_thought, choreography_json, token_count, timestamp FROM stage_events WHERE session_id = ? AND seq > ? ORDER BY seq ASC`},
+		{&rs.loadDiscussionFrame, `SELECT id, session_id, schema_version, framed_by, core_questions_json, scope_and_rules_json, subtopics_json, tension_axes_json, carried_json, created_at FROM discussion_frames WHERE session_id = ?`},
+		{&rs.listStageEvents, `SELECT id, schema_version, seq, phase_id, stage, speaker_id, speech_act, target_id, issue_id, summary, body, inner_thought, choreography_json, evidence_json, raised_json, token_count, timestamp FROM stage_events WHERE session_id = ? AND seq > ? ORDER BY seq ASC`},
 		{&rs.loadQaItems, `SELECT id, schema_version, issue_id, kind, prompt, upvotes, priority_score, merged_from_json, status, answer_json, created_at, updated_at FROM qa_items WHERE session_id = ?`},
 		{&rs.loadQaComments, `SELECT qa_item_id, id, author_id, kind, body, created_at FROM qa_comments WHERE session_id = ? ORDER BY created_at ASC, id ASC`},
-		{&rs.loadProceedings, `SELECT id, session_id, schema_version, topic, frame_json, key_evidence_json, issues_json, agreements_json, open_tradeoffs_json, top_qa_json, spinoff_seed_topics_json, decision_json, created_at FROM proceedings WHERE session_id = ?`},
+		{&rs.loadProceedings, `SELECT id, session_id, schema_version, topic, frame_json, key_evidence_json, points_json, top_qa_json, decision_json, created_at FROM proceedings WHERE session_id = ?`},
 		{&rs.listPosts, `SELECT post_json FROM room_posts WHERE room_id = ? ORDER BY seq`},
 	}
 	for _, d := range defs {
@@ -66,7 +65,6 @@ func (rs *readStmts) close() {
 		rs.loadParticipants,
 		rs.sessionSpaces,
 		rs.loadDiscussionFrame,
-		rs.loadIssueSummaries,
 		rs.listStageEvents,
 		rs.loadQaItems,
 		rs.loadQaComments,
@@ -147,10 +145,6 @@ func (s *Store) LoadSessionSnapshot(ctx context.Context, sessionID string) (doma
 	if err != nil {
 		return domain.SessionSnapshot{}, err
 	}
-	summaries, err := s.loadIssueSummaries(ctx, sessionID)
-	if err != nil {
-		return domain.SessionSnapshot{}, err
-	}
 	events, err := s.ListStageEvents(ctx, sessionID, 0)
 	if err != nil {
 		return domain.SessionSnapshot{}, err
@@ -167,13 +161,24 @@ func (s *Store) LoadSessionSnapshot(ctx context.Context, sessionID string) (doma
 	sess.Frame = frame
 	sess.Proceedings = proceedings
 	return domain.SessionSnapshot{
-		Session:        sess,
-		Frame:          frame,
-		IssueSummaries: summaries,
-		StageEvents:    events,
-		QaItems:        qaItems,
-		Proceedings:    proceedings,
-	}, nil
+		Session:     sess,
+		Frame:       frame,
+		StageEvents: events,
+		QaItems:     qaItems,
+		Proceedings: proceedings,
+	}.Derive(), nil
+}
+
+// savedInForum refuses an upsert whose id already belongs to another forum. Overwriting it would
+// move that forum's record here.
+func savedInForum(res sql.Result, err error) error {
+	if err != nil {
+		return err
+	}
+	if n, err := res.RowsAffected(); err != nil || n == 0 {
+		return errors.Join(errors.New("id belongs to another forum"), err)
+	}
+	return nil
 }
 
 func inTx(ctx context.Context, db *sql.DB, fn func(*sql.Tx) error) error {

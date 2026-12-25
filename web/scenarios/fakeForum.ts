@@ -93,7 +93,7 @@ export function fakeConnection(situation: Situation = {}): ForumConnection {
           ...(now.stage_events ?? []),
           ...(next.stage_events ?? []).filter((event) => !known.has(event.id)).map(renumber),
         ],
-        issue_summaries: next.issue_summaries,
+        points: next.points,
         proceedings: next.proceedings,
       },
       {
@@ -153,7 +153,7 @@ export function fakeConnection(situation: Situation = {}): ForumConnection {
     listGuests: () => reply("listGuests", () => []),
 
     getSnapshot: () => reply("getSnapshot", () => now),
-    createSpinOff: (_, topic) => reply("createSpinOff", () => newForum(topic)),
+    createSpinOff: (_, input) => reply("createSpinOff", () => newForum(input.topic)),
     startSession: () =>
       reply("startSession", () => {
         if (now.session.engine === "light") spend(account().costs.forum);

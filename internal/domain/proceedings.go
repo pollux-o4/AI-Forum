@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"cmp"
 	"errors"
 	"strings"
 	"time"
@@ -8,19 +9,16 @@ import (
 
 // ForumProceedings is the structured knowledge artifact generated at the end of a session (FORUM-003).
 type ForumProceedings struct {
-	ID               string          `json:"id,omitempty"`
-	SessionID        string          `json:"session_id"`
-	SchemaVersion    string          `json:"schema_version,omitempty"`
-	Topic            string          `json:"topic"`
-	Frame            DiscussionFrame `json:"frame"`
-	KeyEvidence      []Evidence      `json:"key_evidence"`
-	Issues           []Issue         `json:"issues,omitempty"`
-	Agreements       []string        `json:"agreements"`
-	OpenTradeoffs    []string        `json:"open_tradeoffs"`
-	TopQA            []QaBoardItem   `json:"top_qa,omitempty"`
-	Decision         *Decision       `json:"decision,omitempty"`
-	SpinOffSeedTopic []string        `json:"spinoff_seed_topics"`
-	CreatedAt        time.Time       `json:"created_at,omitempty"`
+	ID            string          `json:"id,omitempty"`
+	SessionID     string          `json:"session_id"`
+	SchemaVersion string          `json:"schema_version,omitempty"`
+	Topic         string          `json:"topic"`
+	Frame         DiscussionFrame `json:"frame"`
+	KeyEvidence   []Evidence      `json:"key_evidence"`
+	Points        Board           `json:"points,omitempty"`
+	TopQA         []QaBoardItem   `json:"top_qa,omitempty"`
+	Decision      *Decision       `json:"decision,omitempty"`
+	CreatedAt     time.Time       `json:"created_at,omitempty"`
 }
 
 // Validate checks DATA-001 invariants for ForumProceedings.
@@ -59,22 +57,34 @@ func (fp ForumProceedings) ToMarkdown() string {
 		}
 		return ev.Summary + " (" + ev.SourceRef + ")"
 	})
-	bullets(&b, "주요 쟁점", fp.Issues, func(iss Issue) string {
-		return strings.TrimSuffix("**"+iss.Title+"**: "+iss.Description, ": ")
-	})
-	bullets(&b, "합의 사항", fp.Agreements, plain)
-	bullets(&b, "추가 논의 사항", fp.OpenTradeoffs, plain)
+	settled, unsettled := fp.Points.split()
+	bullets(&b, "정리된 쟁점", settled, pointLine)
+	bullets(&b, "남은 쟁점", unsettled, pointLine)
 	bullets(&b, "질의응답", fp.TopQA, func(qa QaBoardItem) string {
 		if qa.Answer == nil {
 			return "**" + qa.Prompt + "**"
 		}
 		return "**" + qa.Prompt + "** " + qa.Answer.ElevatedSynthesis
 	})
-	bullets(&b, "후속 주제", fp.SpinOffSeedTopic, plain)
 	return strings.TrimRight(b.String(), "\n") + "\n"
 }
 
 func plain(s string) string { return s }
+
+func pointLine(p Point) string {
+	return strings.TrimSuffix("**"+p.Title+"**: "+cmp.Or(p.Stand, p.Why), ": ")
+}
+
+func (b Board) split() (settled, unsettled Board) {
+	for _, p := range b {
+		if p.Status == PointSettled {
+			settled = append(settled, p)
+		} else {
+			unsettled = append(unsettled, p)
+		}
+	}
+	return settled, unsettled
+}
 
 func bullets[T any](b *strings.Builder, title string, items []T, line func(T) string) {
 	if len(items) == 0 {

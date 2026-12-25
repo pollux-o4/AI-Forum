@@ -2,6 +2,7 @@
 // 모든 함수는 바뀐 것이 없으면 받은 참조를 그대로 돌려준다.
 import type {
   ForumSession,
+  Point,
   QaBoardItem,
   SessionSnapshot,
   StageEvent,
@@ -60,14 +61,43 @@ function isStale(prev: SessionSnapshot, next: SessionSnapshot): boolean {
   return (prev.stage_events ?? []).some((event) => !seqs.has(event.seq));
 }
 
+/** id를 키로 seq가 큰 쪽을 남긴다(DATA-005). 처음 나온 순서를 지키고, 바뀐 것이 없으면 기존 참조를 돌려준다. */
+export function mergePoints(existing: readonly Point[], incoming: readonly Point[]): Point[] {
+  if (incoming.length === 0) return existing as Point[];
+  const index = new Map(existing.map((point, i) => [point.id, i]));
+  let next: Point[] | null = null;
+  for (const point of incoming) {
+    const i = index.get(point.id);
+    if (i === undefined) {
+      next ??= [...existing];
+      index.set(point.id, next.length);
+      next.push(point);
+    } else {
+      const current = (next ?? existing)[i];
+      if (point.seq > current.seq) {
+        next ??= [...existing];
+        next[i] = point;
+      }
+    }
+  }
+  return next ?? (existing as Point[]);
+}
+
 export function mergeSnapshot(
   prev: SessionSnapshot | null,
   next: SessionSnapshot,
 ): SessionSnapshot {
   if (!prev || prev.session.id !== next.session.id) return next;
   const events = mergeStageEventLists(prev.stage_events ?? [], next.stage_events ?? []);
+  const prevPoints = prev.points ?? [];
+  const points = mergePoints(prevPoints, next.points ?? []);
   if (isStale(prev, next)) {
-    return events === prev.stage_events ? prev : { ...prev, stage_events: events };
+    if (events === prev.stage_events && points === prevPoints) return prev;
+    return {
+      ...prev,
+      stage_events: events,
+      points: points === prevPoints ? prev.points : points,
+    };
   }
   return keep(prev, {
     ...prev,
@@ -75,6 +105,7 @@ export function mergeSnapshot(
     session: keep(prev.session, next.session),
     qa_items: keep(prev.qa_items, next.qa_items ?? prev.qa_items),
     stage_events: events,
+    points: points === prevPoints ? prev.points : points,
   });
 }
 
@@ -106,6 +137,11 @@ export function applyWsMessage(
         ? keep(items, msg.payload as QaBoardItem[])
         : mergeQaItem(items, msg.payload as QaBoardItem);
       return merged === items ? prev : { ...prev, qa_items: merged };
+    }
+    case "board_update": {
+      const points = prev.points ?? [];
+      const merged = mergePoints(points, msg.payload as Point[]);
+      return merged === points ? prev : { ...prev, points: merged };
     }
     default:
       return prev;

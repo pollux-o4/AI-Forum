@@ -1,13 +1,16 @@
-import type { ReactNode } from "react";
-import type { ForumProceedings } from "../protocol/forum";
+import { type ReactNode, useState } from "react";
+import type { FollowUp, ForumProceedings } from "../protocol/forum";
 import { DecisionView } from "./DecisionView";
 import { Dialog } from "./Dialog";
+import { PointRow } from "./PointRow";
 
 interface ProceedingsModalProps {
   proceedings: ForumProceedings;
   onClose: () => void;
   onDownloadMarkdown: () => void;
-  onStartSpinOff: (seedTopic: string) => void;
+  speakerName: (id: string) => string;
+  /** 남이 연 포럼의 결과를 볼 때는 넘기지 않는다. */
+  onFollowUp?: (next: FollowUp) => void;
 }
 
 interface SectionProps<T> {
@@ -36,7 +39,12 @@ function Section<T>({ title, items = [], empty, keyOf, children }: SectionProps<
 const self = (text: string) => text;
 
 export function ProceedingsModal(props: ProceedingsModalProps) {
-  const { proceedings } = props;
+  const { proceedings, onFollowUp } = props;
+  const { points = [] } = proceedings;
+  const settled = points.filter((point) => point.status === "settled");
+  const [outcome, setOutcome] = useState("");
+  const followUp = (topic?: string) =>
+    onFollowUp?.({ topic, outcome: outcome.trim() || undefined });
   return (
     <Dialog
       title={proceedings.topic}
@@ -54,38 +62,31 @@ export function ProceedingsModal(props: ProceedingsModalProps) {
           {self}
         </Section>
         <Section
-          title="합의 사항"
-          items={proceedings.agreements}
-          keyOf={self}
-          empty="합의 사항이 없어요."
+          title="정리된 쟁점"
+          items={settled}
+          keyOf={(point) => point.id}
+          empty="정리된 쟁점이 없어요."
         >
-          {self}
+          {(point) => <PointRow point={point} nameOf={props.speakerName} hideStatus />}
         </Section>
         <Section
-          title="추가 논의 사항"
-          items={proceedings.open_tradeoffs}
-          keyOf={self}
-          empty="추가로 논의할 사항이 없어요."
+          title="남은 쟁점"
+          items={points.filter((point) => !settled.includes(point))}
+          keyOf={(point) => point.id}
+          empty="남은 쟁점이 없어요."
         >
-          {(tradeoff) => (
-            <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between">
-              <span>{tradeoff}</span>
-              <button
-                type="button"
-                onClick={() => props.onStartSpinOff(tradeoff)}
-                className="btn btn-tint"
-              >
-                이 주제로 새 포럼
-              </button>
-            </div>
-          )}
-        </Section>
-        <Section title="주요 쟁점" items={proceedings.issues} keyOf={(issue) => issue.id}>
-          {(issue) => (
-            <>
-              <strong className="font-medium text-label">{issue.title}</strong>
-              {issue.description ? <p className="hint">{issue.description}</p> : null}
-            </>
+          {(point) => (
+            <PointRow point={point} nameOf={props.speakerName} hideStatus>
+              {onFollowUp ? (
+                <button
+                  type="button"
+                  onClick={() => followUp(point.title)}
+                  className="btn btn-plain -ml-3 self-start"
+                >
+                  이 주제로 새 포럼<span className="sr-only">: {point.title}</span>
+                </button>
+              ) : null}
+            </PointRow>
           )}
         </Section>
         <Section title="근거" items={proceedings.key_evidence} keyOf={(item) => item.id}>
@@ -106,6 +107,36 @@ export function ProceedingsModal(props: ProceedingsModalProps) {
             </>
           )}
         </Section>
+        {onFollowUp ? (
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              followUp();
+            }}
+            className="flex flex-col gap-3 rounded-3xl bg-fill p-5"
+          >
+            <div>
+              <h3 className="title">이어서 논의</h3>
+              <p id="follow-up-hint" className="hint mt-1">
+                정리된 쟁점과 남은 쟁점을 이어받아 새 포럼을 만들어요.
+              </p>
+            </div>
+            <label className="flex flex-col gap-1.5 text-sm font-medium">
+              실행 결과 (선택)
+              <input
+                value={outcome}
+                onChange={(event) => setOutcome(event.target.value)}
+                placeholder="예: 비용이 예상보다 많이 들었어요"
+                maxLength={300}
+                aria-describedby="follow-up-hint"
+                className="field"
+              />
+            </label>
+            <button type="submit" className="btn btn-tint self-start">
+              후속 포럼 만들기
+            </button>
+          </form>
+        ) : null}
       </div>
     </Dialog>
   );

@@ -1,4 +1,5 @@
 // 사용자에게 보이는 의정 용어의 단일 원본.
+import type { Point } from "./board";
 import type {
   CharacterActionState,
   ContributionKind,
@@ -66,6 +67,13 @@ export const QA_STATUS_LABELS: Record<QaItemStatus, string> = {
   deferred: "보류",
   merged: "통합됨",
 };
+
+/** 쟁점이 어디까지 왔는지. */
+export function pointLabel({ status, moves = 0 }: Point): string {
+  if (status === "settled") return "정리됨";
+  if (status === "contested") return "의견 갈림";
+  return moves > 0 ? "논의 중" : "논의 전";
+}
 
 /** "서도현 (이직 3회)" → "서도현" */
 export function shortName(raw: string): string {

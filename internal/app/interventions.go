@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-type interventionHandler func(context.Context, *sessionRuntime, *domain.ForumSession, domain.PhaseSpec, domain.Intervention) error
+type interventionHandler func(context.Context, *sessionRuntime, *domain.SessionSnapshot, domain.PhaseSpec, domain.Intervention) error
 
 func (o *Orchestrator) interventionHandlers() map[domain.InterventionKind]interventionHandler {
 	return map[domain.InterventionKind]interventionHandler{
@@ -47,23 +47,26 @@ func (o *Orchestrator) ApplyIntervention(ctx context.Context, sessionID string, 
 	if err != nil {
 		return domain.SessionSnapshot{}, err
 	}
-	session := snap.Session
-	phase, err := currentPhase(session)
+	phase, err := currentPhase(snap.Session)
 	if err != nil {
 		return domain.SessionSnapshot{}, err
 	}
 	rt := o.runtimeFor(sessionID)
 
 	if handler, ok := o.interventionHandlers()[iv.Kind]; ok {
-		if err := handler(ctx, rt, &session, phase, iv); err != nil {
+		if err := handler(ctx, rt, &snap, phase, iv); err != nil {
 			return domain.SessionSnapshot{}, err
 		}
 	}
-	return o.store.LoadSessionSnapshot(ctx, sessionID)
+	if snap, err = o.store.LoadSessionSnapshot(ctx, sessionID); err != nil {
+		return domain.SessionSnapshot{}, err
+	}
+	o.prepare(snap) // what was prepared answered the old question
+	return snap, nil
 }
 
-func (o *Orchestrator) handlePause(ctx context.Context, _ *sessionRuntime, session *domain.ForumSession, _ domain.PhaseSpec, _ domain.Intervention) error {
-	updated, err := o.mutateSession(ctx, session.ID, func(s *domain.ForumSession) error {
+func (o *Orchestrator) handlePause(ctx context.Context, _ *sessionRuntime, snap *domain.SessionSnapshot, _ domain.PhaseSpec, _ domain.Intervention) error {
+	updated, err := o.mutateSession(ctx, snap.Session.ID, func(s *domain.ForumSession) error {
 		if s.Status != domain.StatusCompleted {
 			s.Status = domain.StatusPaused
 		}
@@ -72,12 +75,12 @@ func (o *Orchestrator) handlePause(ctx context.Context, _ *sessionRuntime, sessi
 	if err != nil {
 		return err
 	}
-	*session = updated
+	snap.Session = updated
 	return nil
 }
 
-func (o *Orchestrator) handleResume(ctx context.Context, _ *sessionRuntime, session *domain.ForumSession, _ domain.PhaseSpec, _ domain.Intervention) error {
-	updated, err := o.mutateSession(ctx, session.ID, func(s *domain.ForumSession) error {
+func (o *Orchestrator) handleResume(ctx context.Context, _ *sessionRuntime, snap *domain.SessionSnapshot, _ domain.PhaseSpec, _ domain.Intervention) error {
+	updated, err := o.mutateSession(ctx, snap.Session.ID, func(s *domain.ForumSession) error {
 		if s.Status == domain.StatusCompleted {
 			return nil
 		}
@@ -87,7 +90,7 @@ func (o *Orchestrator) handleResume(ctx context.Context, _ *sessionRuntime, sess
 	if err != nil {
 		return err
 	}
-	*session = updated
+	snap.Session = updated
 	if updated.Status == domain.StatusRunning && updated.ControlMode == domain.ModeAuto {
 		o.ensureAutoLoop(updated.ID)
 		o.wakeAutoLoop(updated.ID)
@@ -95,55 +98,35 @@ func (o *Orchestrator) handleResume(ctx context.Context, _ *sessionRuntime, sess
 	return nil
 }
 
-func (o *Orchestrator) handleNominateSpeaker(_ context.Context, rt *sessionRuntime, session *domain.ForumSession, _ domain.PhaseSpec, iv domain.Intervention) error {
+func (o *Orchestrator) handleNominateSpeaker(_ context.Context, rt *sessionRuntime, snap *domain.SessionSnapshot, _ domain.PhaseSpec, iv domain.Intervention) error {
 	if strings.TrimSpace(iv.TargetID) == "" {
 		return errors.New("target_id is required for speaker nomination")
 	}
-	if _, ok := findParticipantByID(session.Participants, iv.TargetID); !ok {
+	if _, ok := findParticipantByID(snap.Session.Participants, iv.TargetID); !ok {
 		return fmt.Errorf("unknown participant target_id: %s", iv.TargetID)
 	}
 	rt.mu.Lock()
 	cp := iv
-	rt.pendingIntervention = &cp
+	rt.picked = &cp
 	rt.mu.Unlock()
 	return nil
 }
 
-func (o *Orchestrator) handleInjectIssue(ctx context.Context, _ *sessionRuntime, session *domain.ForumSession, phase domain.PhaseSpec, iv domain.Intervention) error {
+func (o *Orchestrator) handleInjectIssue(ctx context.Context, _ *sessionRuntime, snap *domain.SessionSnapshot, phase domain.PhaseSpec, iv domain.Intervention) error {
 	title := firstNonEmpty(iv.Content, "새 쟁점")
-	summary := domain.IssueSummary{
-		ID:            o.nextID("sum"),
-		SessionID:     session.ID,
-		SchemaVersion: domain.SchemaVersion,
-		SpeakerID:     "user",
-		Subtopic:      title,
-		Summary:       title,
-		Evidence: []domain.Evidence{{
-			ID:      o.nextID("evd"),
-			Summary: title,
-		}},
-		Issues: []domain.Issue{{
-			ID:          o.nextID("iss"),
-			Title:       title,
-			Description: title,
-			RaisedBy:    "user",
-		}},
-		CreatedAt: iv.Timestamp,
-	}
-	if err := o.store.SaveIssueSummary(ctx, summary); err != nil {
-		return err
-	}
-	_, err := o.appendNextEvent(ctx, *session, phase, domain.SpeechTurn{
-		SpeakerID: "user",
+	issue := domain.Issue{ID: o.nextID("iss"), Title: title, RaisedBy: domain.FromUser}
+	_, err := o.appendNextEvent(ctx, *snap, phase, domain.SpeechTurn{
+		SpeakerID: domain.FromUser,
 		Act:       domain.ActQuestion,
 		Summary:   title,
 		Body:      title,
-		IssueIDs:  []string{summary.Issues[0].ID},
+		IssueID:   issue.ID,
+		NewIssues: []domain.Issue{issue},
 	})
 	return err
 }
 
-func (o *Orchestrator) handleSummonGuest(ctx context.Context, _ *sessionRuntime, session *domain.ForumSession, _ domain.PhaseSpec, iv domain.Intervention) error {
+func (o *Orchestrator) handleSummonGuest(ctx context.Context, _ *sessionRuntime, snap *domain.SessionSnapshot, _ domain.PhaseSpec, iv domain.Intervention) error {
 	guest := domain.Participant{
 		ID:   firstNonEmpty(iv.TargetID, o.nextID("guest")),
 		Name: payloadString(iv.Payload, "name", "새 연사"),
@@ -155,19 +138,19 @@ func (o *Orchestrator) handleSummonGuest(ctx context.Context, _ *sessionRuntime,
 			ProvocationLevel: 70,
 		},
 	}
-	updated, err := o.mutateSession(ctx, session.ID, func(s *domain.ForumSession) error {
+	updated, err := o.mutateSession(ctx, snap.Session.ID, func(s *domain.ForumSession) error {
 		s.Participants = append(s.Participants, guest)
 		return nil
 	})
 	if err != nil {
 		return err
 	}
-	*session = updated
+	snap.Session = updated
 	return nil
 }
 
-func (o *Orchestrator) handleAdjustTone(ctx context.Context, _ *sessionRuntime, session *domain.ForumSession, _ domain.PhaseSpec, iv domain.Intervention) error {
-	updated, err := o.mutateSession(ctx, session.ID, func(s *domain.ForumSession) error {
+func (o *Orchestrator) handleAdjustTone(ctx context.Context, _ *sessionRuntime, snap *domain.SessionSnapshot, _ domain.PhaseSpec, iv domain.Intervention) error {
+	updated, err := o.mutateSession(ctx, snap.Session.ID, func(s *domain.ForumSession) error {
 		for i := range s.Participants {
 			p := &s.Participants[i]
 			if (p.Role == domain.RolePresenter || p.Role == domain.RoleGuestPanelist) && (iv.TargetID == "" || p.ID == iv.TargetID) {
@@ -179,11 +162,11 @@ func (o *Orchestrator) handleAdjustTone(ctx context.Context, _ *sessionRuntime, 
 	if err != nil {
 		return err
 	}
-	*session = updated
+	snap.Session = updated
 	return nil
 }
 
-func (o *Orchestrator) handleInsertPhase(ctx context.Context, _ *sessionRuntime, session *domain.ForumSession, _ domain.PhaseSpec, iv domain.Intervention) error {
+func (o *Orchestrator) handleInsertPhase(ctx context.Context, _ *sessionRuntime, snap *domain.SessionSnapshot, _ domain.PhaseSpec, iv domain.Intervention) error {
 	spec := domain.PhaseSpec{
 		ID:               payloadString(iv.Payload, "id", o.nextID("phase")),
 		Stage:            domain.Stage(payloadString(iv.Payload, "stage", string(domain.StagePresentation))),
@@ -193,7 +176,7 @@ func (o *Orchestrator) handleInsertPhase(ctx context.Context, _ *sessionRuntime,
 		RequiredArtifact: domain.ArtifactPresentationEvidence,
 		AllowDynamicNext: true,
 	}
-	updated, err := o.mutateSession(ctx, session.ID, func(s *domain.ForumSession) error {
+	updated, err := o.mutateSession(ctx, snap.Session.ID, func(s *domain.ForumSession) error {
 		nextBP, err := s.Blueprint.InsertPhase(s.CurrentPhaseIndex, spec)
 		if err != nil {
 			return err
@@ -204,15 +187,15 @@ func (o *Orchestrator) handleInsertPhase(ctx context.Context, _ *sessionRuntime,
 	if err != nil {
 		return err
 	}
-	*session = updated
+	snap.Session = updated
 	return nil
 }
 
-func (o *Orchestrator) handleAdvancePhase(ctx context.Context, _ *sessionRuntime, session *domain.ForumSession, _ domain.PhaseSpec, _ domain.Intervention) error {
-	return o.advancePhaseLocked(ctx, session, true)
+func (o *Orchestrator) handleAdvancePhase(ctx context.Context, _ *sessionRuntime, snap *domain.SessionSnapshot, _ domain.PhaseSpec, _ domain.Intervention) error {
+	return o.advancePhase(ctx, &snap.Session, nil)
 }
 
-func (o *Orchestrator) handleUserSpeech(ctx context.Context, _ *sessionRuntime, session *domain.ForumSession, phase domain.PhaseSpec, iv domain.Intervention) error {
+func (o *Orchestrator) handleUserSpeech(ctx context.Context, _ *sessionRuntime, snap *domain.SessionSnapshot, phase domain.PhaseSpec, iv domain.Intervention) error {
 	body := strings.TrimSpace(iv.Content)
 	if body == "" {
 		return errors.New("user_speech requires content")
@@ -221,8 +204,8 @@ func (o *Orchestrator) handleUserSpeech(ctx context.Context, _ *sessionRuntime, 
 	if strings.HasSuffix(body, "?") {
 		act = domain.ActQuestion
 	}
-	_, err := o.appendNextEvent(ctx, *session, phase, domain.SpeechTurn{
-		SpeakerID: "user",
+	_, err := o.appendNextEvent(ctx, *snap, phase, domain.SpeechTurn{
+		SpeakerID: domain.FromUser,
 		Act:       act,
 		Summary:   truncateChars(body, 120),
 		Body:      body,

@@ -3,6 +3,7 @@ import type { ForumClient } from "./connection";
 import type {
   ContributionKind,
   ControlMode,
+  FollowUp,
   ForumStage,
   InterventionKind,
   QaBoardItem,
@@ -186,8 +187,8 @@ export function createSessionActions(deps: SessionActionDeps) {
         true,
       );
     },
-    async spinOff(seedTopic: string): Promise<void> {
-      await run((id) => client.createSpinOff(id, seedTopic), enter);
+    async followUp(next: FollowUp): Promise<void> {
+      await run((id) => client.createSpinOff(id, next), enter);
     },
   };
 }

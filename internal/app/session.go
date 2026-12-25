@@ -68,8 +68,6 @@ func (o *Orchestrator) CreateSession(ctx context.Context, input CreateSessionInp
 		UpdatedAt:         now,
 	}
 
-	rt := o.runtimeFor(sessionID)
-
 	if input.InitialFrame != nil {
 		frame := *input.InitialFrame
 		if frame.ID == "" {
@@ -84,9 +82,6 @@ func (o *Orchestrator) CreateSession(ctx context.Context, input CreateSessionInp
 			return domain.SessionSnapshot{}, err
 		}
 		session.Frame = &frame
-		rt.mu.Lock()
-		rt.phaseProduced[domain.ArtifactDiscussionFrame] = true
-		rt.mu.Unlock()
 	}
 
 	if err := session.Validate(); err != nil {
@@ -189,8 +184,19 @@ func (o *Orchestrator) OwnerOf(ctx context.Context, sessionID string) (string, e
 	return session.OwnerID, err
 }
 
-// CreateSpinOff launches a follow-up forum session inheriting source participants (FORUM-003).
-func (o *Orchestrator) CreateSpinOff(ctx context.Context, sourceSessionID, seedTopic string) (domain.SessionSnapshot, error) {
+// FollowUp says what the next forum is about and how the last decision turned out. Both may be empty.
+type FollowUp struct {
+	Topic   string
+	Outcome string
+}
+
+const (
+	followUpMark    = " (이어서)"
+	maxOutcomeRunes = 300
+)
+
+// CreateSpinOff opens a follow-up forum that starts from what the source forum worked out (FORUM-012).
+func (o *Orchestrator) CreateSpinOff(ctx context.Context, sourceSessionID string, next FollowUp) (domain.SessionSnapshot, error) {
 	if err := o.ensureStore(); err != nil {
 		return domain.SessionSnapshot{}, err
 	}
@@ -198,12 +204,24 @@ func (o *Orchestrator) CreateSpinOff(ctx context.Context, sourceSessionID, seedT
 	if err != nil {
 		return domain.SessionSnapshot{}, err
 	}
-	topic := strings.TrimSpace(seedTopic)
-	if topic == "" && snap.Proceedings != nil && len(snap.Proceedings.SpinOffSeedTopic) > 0 {
-		topic = snap.Proceedings.SpinOffSeedTopic[0]
-	}
+	topic := strings.TrimSpace(next.Topic)
 	if topic == "" {
-		topic = snap.Session.Topic + " (후속 포럼)"
+		topic = strings.TrimSuffix(snap.Session.Topic, followUpMark) + followUpMark
+	}
+	carried := domain.Carried{
+		SessionID: snap.Session.ID,
+		Topic:     snap.Session.Topic,
+		Outcome:   truncateChars(next.Outcome, maxOutcomeRunes),
+		Points:    snap.Points.Carry(),
+	}
+	if snap.Proceedings != nil {
+		// 이전 형식의 회의록은 발언에 쟁점이 없고 회의록에만 있다.
+		if len(carried.Points) == 0 {
+			carried.Points = snap.Proceedings.Points.Carry()
+		}
+		if d := snap.Proceedings.Decision; d != nil {
+			carried.Chosen = d.Recommended().Title
+		}
 	}
 	return o.CreateSession(ctx, CreateSessionInput{
 		OwnerID:      snap.Session.OwnerID,
@@ -213,6 +231,9 @@ func (o *Orchestrator) CreateSpinOff(ctx context.Context, sourceSessionID, seedT
 		Participants: snap.Session.Participants,
 		ControlMode:  snap.Session.ControlMode,
 		VenueTheme:   snap.Session.VenueTheme,
+		InitialFrame: &domain.DiscussionFrame{
+			FramedBy: domain.FrameByUser, CoreQuestions: []string{topic}, Carried: &carried,
+		},
 	})
 }
 
@@ -244,6 +265,7 @@ func (o *Orchestrator) Delete(ctx context.Context, sessionID string) error {
 		rt.autoCancel = nil
 	}
 	rt.mu.Unlock()
+	rt.dropWork()
 
 	rt.sessionMu.Lock()
 	err := o.store.DeleteSession(ctx, sessionID)

@@ -162,11 +162,12 @@ func (h *apiHandler) handleProceedings(w http.ResponseWriter, r *http.Request) {
 }
 
 type spinOffRequest struct {
-	Topic string `json:"topic,omitempty"`
+	Topic   string `json:"topic,omitempty"`
+	Outcome string `json:"outcome,omitempty"`
 }
 
 func (h *apiHandler) handleSpinOff(w http.ResponseWriter, r *http.Request) {
 	callJSON(h, w, r, http.StatusCreated, true, func(ctx context.Context, o *app.Orchestrator, r *http.Request, req spinOffRequest) (any, error) {
-		return o.CreateSpinOff(ctx, r.PathValue("id"), strings.TrimSpace(req.Topic))
+		return o.CreateSpinOff(ctx, r.PathValue("id"), app.FollowUp{Topic: req.Topic, Outcome: req.Outcome})
 	})
 }

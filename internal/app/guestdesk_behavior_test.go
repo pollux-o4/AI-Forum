@@ -148,30 +148,6 @@ func TestLeaveMidTurnReturnsSeatToHouse(t *testing.T) {
 	expect(t, "slot entries after leave", leaked, 0)
 }
 
-func TestWaitTurnHidesOtherSpeakersThoughts(t *testing.T) {
-	w := newGuestWorld(t)
-	w.sit("s1")
-	ch := make(chan turnResult, 1)
-	go func() {
-		s, err := w.desk.GenerateTurn(w.ctx, domain.TurnContext{
-			SessionID:   "s",
-			Speaker:     domain.Participant{ID: "s1", Role: domain.RolePresenter},
-			Phase:       domain.PhaseSpec{Stage: domain.StagePanel},
-			TurnState:   &domain.ReusableTurnState{ParticipantID: "s2"},
-			RecentTurns: []domain.SpeechTurn{{SpeakerID: "s2", Body: "공개", InnerThought: "비공개"}},
-		})
-		ch <- turnResult{s, err}
-	}()
-	got, err := w.desk.WaitTurn(w.ctx, w.keys["s1"])
-	w.must(err)
-	expect(t, "recent turn kept", got.Turn.RecentTurns[0].Body, "공개")
-	expect(t, "thought stripped", got.Turn.RecentTurns[0].InnerThought, "")
-	expect(t, "engine state stripped", got.Turn.TurnState == nil, true)
-	w.must(w.desk.Speak(w.ctx, w.keys["s1"], GuestSpeech{TurnID: got.TurnID, Body: "답"}))
-	r := <-ch
-	w.must(r.err)
-}
-
 func TestSpeechValidationKeepsTurnOpen(t *testing.T) {
 	w := newGuestWorld(t)
 	w.sit("s1")

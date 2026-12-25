@@ -5,6 +5,9 @@ import (
 	"strings"
 )
 
+// Recommended returns the option with the best score. Every decision has one.
+func (d Decision) Recommended() Option { return d.option(d.RecommendedID) }
+
 func (d Decision) option(id string) Option {
 	for _, o := range d.Options {
 		if o.ID == id {
@@ -26,7 +29,7 @@ func (d Decision) criterion(id string) Criterion {
 // ToMarkdown writes the conclusion first, then the comparison that supports it.
 func (d Decision) ToMarkdown() string {
 	var b strings.Builder
-	best := d.option(d.RecommendedID)
+	best := d.Recommended()
 	fmt.Fprintf(&b, "# %s\n\n## 추천: %s\n\n%s\n\n## 비교\n\n| 대안 |", d.Topic, best.Title, best.Summary)
 	for _, c := range d.Criteria {
 		fmt.Fprintf(&b, " %s (%.0f%%) |", cell(c.Name), c.Weight*100)

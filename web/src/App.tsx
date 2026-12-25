@@ -191,6 +191,7 @@ export function App({ connect = connectToServer }: { connect?: () => ForumConnec
                 onOpenResult={openResult}
                 event={shownEvent}
                 speakerName={speakerName(shownEvent?.speaker_id ?? "")}
+                issue={snapshot.points?.find(({ id }) => id === shownEvent?.issue_id)?.title}
                 replaying={replayEvent !== null}
                 status={session.status}
                 mode={session.control_mode}
@@ -229,10 +230,15 @@ export function App({ connect = connectToServer }: { connect?: () => ForumConnec
             proceedings={proceedings}
             onClose={() => setShowsResult(false)}
             onDownloadMarkdown={forum.downloadMarkdown}
-            onStartSpinOff={(topic) => {
-              setShowsResult(false);
-              void forum.spinOff(topic);
-            }}
+            speakerName={speakerName}
+            onFollowUp={
+              mine
+                ? (next) => {
+                    setShowsResult(false);
+                    void forum.followUp(next);
+                  }
+                : undefined
+            }
           />
         ) : null}
       </Suspense>

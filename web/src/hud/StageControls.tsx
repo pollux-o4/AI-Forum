@@ -8,6 +8,8 @@ interface StageControlsProps {
   speakerCount: number;
   event: StageEvent | null;
   speakerName: string;
+  /** 지금 발언이 다루는 쟁점. */
+  issue?: string;
   replaying: boolean;
   status: SessionStatus;
   mode: ControlMode;
@@ -163,6 +165,7 @@ export function StageControls(props: StageControlsProps) {
                 <span className="text-sm font-medium text-faint">예시 대본</span>
               ) : null}
             </div>
+            {props.issue ? <p className="mt-2 text-sm text-muted">쟁점: {props.issue}</p> : null}
             <p className="mt-2.5 text-[1.0625rem] leading-[1.7] text-label">{event.body}</p>
           </div>
         ) : (

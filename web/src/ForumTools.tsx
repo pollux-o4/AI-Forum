@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from "react";
+import { PointBoard } from "./hud/PointBoard";
 import { Tabs } from "./hud/Tabs";
 import { TranscriptList } from "./hud/TranscriptList";
 import type { Guest } from "./protocol/account";
@@ -12,6 +13,7 @@ const ToolsPanel = lazy(() => loadTools().then((m) => ({ default: m.ToolsPanel }
 
 const TABS = [
   { id: "qa", label: "질문" },
+  { id: "points", label: "쟁점" },
   { id: "transcript", label: "발언 기록" },
   { id: "tools", label: "진행 도구" },
 ] as const;
@@ -48,7 +50,7 @@ interface ForumToolsProps {
   onCheer: () => void;
 }
 
-/** 무대 옆의 세 탭. 포럼을 바꿔도 보던 탭이 남도록 언제나 자리를 지킨다. */
+/** 무대 옆의 탭. 포럼을 바꿔도 보던 탭이 남도록 언제나 자리를 지킨다. */
 export function ForumTools(props: ForumToolsProps) {
   const { forum, venue, replayId, speakerName } = props;
   const { snapshot, mine, busy } = forum;
@@ -63,6 +65,8 @@ export function ForumTools(props: ForumToolsProps) {
   }, [session?.id]);
 
   if (!session) return null;
+  const events = snapshot.stage_events ?? [];
+  const replay = (id: string) => props.onReplay(id === replayId ? null : id);
   const locked = session.status === "completed" || !mine;
   const toggleBookmark = (id: string) => {
     const next = new Set(bookmarkedIds);
@@ -94,13 +98,23 @@ export function ForumTools(props: ForumToolsProps) {
             onDefer={forum.defer}
             onRequestAnswer={forum.requestAnswer}
           />
+        ) : tab === "points" ? (
+          <PointBoard
+            points={snapshot.points ?? []}
+            carried={(snapshot.frame ?? session.frame)?.carried}
+            currentId={session.status === "completed" ? undefined : events.at(-1)?.issue_id}
+            nameOf={speakerName}
+            eventOf={(point) => events.find((event) => event.seq === point.seq)?.id}
+            replayId={replayId}
+            onReplay={replay}
+          />
         ) : tab === "transcript" ? (
           <TranscriptList
-            events={snapshot.stage_events ?? []}
+            events={events}
             speakerName={speakerName}
             bookmarkedIds={bookmarkedIds}
             replayEventId={replayId}
-            onSelectReplay={(id) => props.onReplay(id === replayId ? null : id)}
+            onSelectReplay={replay}
             onToggleBookmark={toggleBookmark}
           />
         ) : (

@@ -14,9 +14,10 @@ import {
   type ForumProceedings,
   FRAME_AUTHORS,
   INTERVENTION_KINDS,
-  type IssueSummary,
   PARTICIPANT_ROLES,
   type Participant,
+  POINT_STATUSES,
+  type Point,
   PROTOCOL_SCHEMA_VERSION,
   prioritizeQaBoard,
   QA_ITEM_STATUSES,
@@ -27,7 +28,6 @@ import {
   SPEECH_ACTS,
   VENUE_THEMES,
   validateAdvance,
-  validateIssueSummary,
   validateLineupDiversity,
   validateQaItem,
   WS_MESSAGE_TYPES,
@@ -68,9 +68,8 @@ const OBJECT_DEFS = [
   "DiscussionFrame",
   "Evidence",
   "Issue",
-  "PresentationArtifact",
-  "IssueSummary",
-  "ReusableTurnState",
+  "Point",
+  "Carried",
   "StageChoreography",
   "StageEvent",
   "Intervention",
@@ -155,24 +154,16 @@ function buildFixture() {
     core_questions: ["How should multi-agent debates resolve conflicts?"],
     created_at: "2026-12-21T00:00:00Z",
   };
-  const evidence = [
-    {
-      id: "ev-1",
-      summary: "Blind parallel drafting reduces anchoring bias.",
-      source_ref: "study-01",
-    },
-  ];
-  const issues = [{ id: "iss-1", title: "Echo chamber risk", raised_by: "p-1" }];
-  const issueSummary: IssueSummary = {
-    id: "sum-1",
-    session_id: "sess-1",
-    schema_version: PROTOCOL_SCHEMA_VERSION,
-    speaker_id: "p-1",
-    subtopic: "Cost models",
-    summary: "Distinct lenses prevent groupthink.",
-    evidence,
-    issues,
-    created_at: "2026-12-21T00:06:00Z",
+  const point: Point = {
+    id: "iss-1",
+    title: "Echo chamber risk",
+    raised_by: "p-1",
+    status: "contested",
+    stand: "Distinct lenses prevent groupthink.",
+    stand_by: "p-1",
+    evidence: ["Blind parallel drafting reduces anchoring bias."],
+    moves: 1,
+    seq: 2,
   };
   const qaItem: QaBoardItem = {
     id: "qa-1",
@@ -209,10 +200,10 @@ function buildFixture() {
       updated_at: "2026-12-21T00:15:00Z",
     },
     frame,
-    issue_summaries: [issueSummary],
+    points: [point],
     qa_items: [qaItem],
   };
-  return { participants, blueprint, issueSummary, qaItem, snapshot };
+  return { participants, blueprint, point, qaItem, snapshot };
 }
 
 describe("data_001 schema parity", () => {
@@ -225,6 +216,13 @@ describe("data_001 schema parity", () => {
 
   it.each(ENUM_PARITY)("matches %s enum verbatim with JSON Schema", (defName, values) => {
     expect(values).toEqual(protocolSchema.$defs[defName].enum);
+  });
+
+  it("matches Point.status enum with JSON Schema", () => {
+    const statusProp = (
+      protocolSchema.$defs.Point as { properties?: { status?: { enum?: readonly string[] } } }
+    ).properties?.status;
+    expect(POINT_STATUSES).toEqual(statusProp?.enum);
   });
 });
 
@@ -291,12 +289,11 @@ describe("data_001 round-trip & validators", () => {
     expect(JSON.parse(JSON.stringify(snapshot))).toEqual(snapshot);
   });
 
-  it("accepts valid lineup, advance, qa item, and issue summary", () => {
-    const { participants, blueprint, qaItem, issueSummary } = buildFixture();
+  it("accepts valid lineup, advance, and qa item", () => {
+    const { participants, blueprint, qaItem } = buildFixture();
     expect(validateLineupDiversity(participants)).toBeNull();
     expect(validateAdvance(blueprint, 0, 1, { discussion_frame: true })).toBeNull();
     expect(validateQaItem({ ...qaItem, upvotes: 0 })).toBeNull();
-    expect(validateIssueSummary(issueSummary)).toBeNull();
   });
 
   it.each([
@@ -341,19 +338,6 @@ describe("data_001 round-trip & validators", () => {
     const { blueprint } = buildFixture();
     expect(validateAdvance(blueprint, 0, 1, {})).toMatch(/missing required artifact/i);
     expect(validateAdvance(blueprint, 0, 2, { discussion_frame: true })).toMatch(/skip phase/i);
-  });
-
-  it.each([
-    ["empty id", (s: IssueSummary) => ({ ...s, id: "" }), /id must not be empty/i],
-    [
-      "wrong schema_version",
-      (s: IssueSummary) => ({ ...s, schema_version: "0.0.1" as typeof PROTOCOL_SCHEMA_VERSION }),
-      /schema_version/i,
-    ],
-    ["empty evidence", (s: IssueSummary) => ({ ...s, evidence: [] }), /evidence/i],
-    ["empty issues", (s: IssueSummary) => ({ ...s, issues: [] }), /issue/i],
-  ])("rejects invalid issue summary: %s", (_name, mutate, pattern) => {
-    expect(validateIssueSummary(mutate(buildFixture().issueSummary))).toMatch(pattern);
   });
 
   it("validates, sorts, and merges QA items", () => {

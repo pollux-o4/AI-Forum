@@ -59,19 +59,12 @@ func (a *Analyst) Spaces(ctx context.Context, ownerID string) ([]domain.Space, e
 	}
 	spaces := make([]domain.Space, 0, len(list))
 	for _, an := range list {
-		pick := ""
-		for _, opt := range an.Decision.Options {
-			if opt.ID == an.Decision.RecommendedID {
-				pick = opt.Title
-				break
-			}
-		}
 		spaces = append(spaces, domain.Space{
 			Kind:  domain.SpaceAnalysis,
 			ID:    an.ID,
 			Title: an.Decision.Topic,
 			At:    an.CreatedAt,
-			Pick:  pick,
+			Pick:  an.Decision.Recommended().Title,
 		})
 	}
 	return spaces, nil
@@ -170,10 +163,33 @@ func (a *Analyst) opinion(ctx context.Context, engine domain.Engine, seat int, e
 
 // Conclude compares the options of a finished forum for its proceedings.
 func (a *Analyst) Conclude(ctx context.Context, snap domain.SessionSnapshot) (domain.Decision, error) {
-	return a.compare(ctx, snap.Session.Engine, snap.Session.Topic, forumViews(snap))
+	return a.compare(ctx, snap.Session.Engine, snap.Session.Topic, forumViews(snap),
+		quoted("처음 낸 안", encode(firstProposals(snap))), quoted("쟁점별 현재판", encode(snap.Points.Digest(maxPointsCompared))))
 }
 
-// forumViews keeps each speaker's latest position. Earlier ones were already answered on stage.
+const maxPointsCompared = 16
+
+func encode(v any) string {
+	raw, _ := json.Marshal(v) // domain values always encode
+	return string(raw)
+}
+
+// firstProposals are the presentations. A speaker who spent the panel answering others would
+// otherwise lose the option they came with.
+func firstProposals(snap domain.SessionSnapshot) map[string]string {
+	first := map[string]string{}
+	for _, ev := range snap.StageEvents {
+		if ev.SpeechAct != domain.ActPresent {
+			continue
+		}
+		if p, ok := findParticipantByID(snap.Session.Participants, ev.SpeakerID); ok {
+			first[truncateChars(firstNonEmpty(p.Perspective.Lens, p.Name), maxPersonaRunes)] = truncateChars(ev.Body, 600)
+		}
+	}
+	return first
+}
+
+// forumViews keeps each speaker's latest position, which is what the result shows.
 func forumViews(snap domain.SessionSnapshot) []domain.ExpertView {
 	latest := map[string]string{}
 	for _, ev := range snap.StageEvents {
@@ -189,15 +205,11 @@ func forumViews(snap domain.SessionSnapshot) []domain.ExpertView {
 }
 
 // compare asks once for options and scores, and once more with the reason if the table is unusable.
-func (a *Analyst) compare(ctx context.Context, engine domain.Engine, topic string, views []domain.ExpertView) (domain.Decision, error) {
-	opinions, err := json.Marshal(views)
-	if err != nil {
-		return domain.Decision{}, err
-	}
+func (a *Analyst) compare(ctx context.Context, engine domain.Engine, topic string, views []domain.ExpertView, material ...string) (domain.Decision, error) {
 	prompt := domain.Prompt{
 		Engine:    engine,
 		System:    comparisonRules,
-		User:      quoted("주제", topic) + "\n" + quoted("전문가 의견", string(opinions)),
+		User:      quoted("주제", topic) + "\n" + strings.Join(append([]string{quoted("전문가 의견", encode(views))}, material...), "\n"),
 		Schema:    comparisonSchema,
 		MaxTokens: conclusionTokens,
 	}

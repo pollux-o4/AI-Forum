@@ -37,7 +37,7 @@ flowchart LR
 ## 주요 컨테이너 (4개 묶음)
 
 1. **App Core (`internal/domain`, `internal/app`)**
-   - 책임: 4단계 의정 상태 머신(`FORUM-001`), 사용자 간섭 vs Auto Mode 제어, 폴링 없는 이벤트 스케줄링, `IssueSummary` 기반 토큰 최소화(`COST-001`), 청중 Q&A 보드 우선순위화(`FORUM-002`), 빠른 분석(`FORUM-004`), 손님 자리(`FORUM-005`), 이용량(`FORUM-006`), 개인 AI의 방(`FORUM-007`, `FORUM-008`).
+   - 책임: 4단계 의정 상태 머신(`FORUM-001`), 사용자 간섭 vs Auto Mode 제어, 폴링 없는 이벤트 스케줄링, 현재판(`DATA-005`) 기반 토큰 최소화(`COST-001`), 청중 Q&A 보드 우선순위화(`FORUM-002`), 빠른 분석(`FORUM-004`), 손님 자리(`FORUM-005`), 이용량(`FORUM-006`), 개인 AI의 방(`FORUM-007`, `FORUM-008`).
    - 관련 결정: `ADR-0003`, `ADR-0008`
 
 2. **Inbound / Outbound Adapters (`internal/adapters/*`)**
@@ -49,4 +49,4 @@ flowchart LR
    - 관련 결정: `ADR-0002`, `ADR-0010`
 
 4. **Session & Board SQLite Store (로컬 파일 DB)**
-   - 책임: 포럼 의정 이벤트, `IssueSummary`, 청중 Q&A 보드 및 upvote 상태를 영속화하고 새로고침·재연결 스냅샷 복원을 지원(`DATA-001`).
+   - 책임: 포럼 의정 이벤트, 청중 Q&A 보드 및 upvote 상태를 영속화하고 새로고침·재연결 스냅샷 복원을 지원(`DATA-001`).

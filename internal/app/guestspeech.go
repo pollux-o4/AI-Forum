@@ -58,16 +58,3 @@ func speechActFor(act string, stage domain.Stage) domain.SpeechAct {
 		return domain.ActClaim
 	}
 }
-
-// withoutThoughts copies the turns so that other speakers' inner thoughts never reach a guest.
-func withoutThoughts(turns []domain.SpeechTurn) []domain.SpeechTurn {
-	if turns == nil {
-		return nil
-	}
-	out := make([]domain.SpeechTurn, len(turns))
-	for i, t := range turns {
-		t.InnerThought = ""
-		out[i] = t
-	}
-	return out
-}

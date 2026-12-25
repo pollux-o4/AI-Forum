@@ -1,174 +1,152 @@
 package app
 
 import (
-	"ai-forum/internal/domain"
 	"context"
 	"errors"
 	"strings"
 	"time"
+
+	"ai-forum/internal/domain"
 )
 
 func (o *Orchestrator) stepKeynote(ctx context.Context, snap domain.SessionSnapshot, phase domain.PhaseSpec) (domain.SessionSnapshot, error) {
-	session := snap.Session
-	speaker := findSpeakerByRoles(session.Participants, domain.RoleKeynoteSpeaker, domain.RoleModerator, domain.RolePresenter)
-	now := time.Now().UTC()
-
-	if snap.Frame == nil {
-		req := BuildTurnContext(o.budget, session, phase, speaker, o.getOrCreateTurnState(session.ID, speaker.ID), nil, snap.IssueSummaries, snap.StageEvents, nil)
-		turn, err := o.generateTurnWithRetry(ctx, req)
-		if err != nil {
+	req := o.keynoteTurn(snap, phase)
+	turn := domain.SpeechTurn{SpeakerID: req.Speaker.ID, Act: domain.ActFrame}
+	if snap.Frame != nil {
+		turn.Summary, turn.Body = opening(*snap.Frame)
+	} else {
+		var err error
+		if turn, err = o.speech(ctx, req); err != nil {
 			return domain.SessionSnapshot{}, err
 		}
-		if turn.Act == "" {
-			turn.Act = domain.ActFrame
-		}
 		framedBy := domain.FrameByModeratorAI
-		if speaker.Role == domain.RoleKeynoteSpeaker {
+		if req.Speaker.Role == domain.RoleKeynoteSpeaker {
 			framedBy = domain.FrameByKeynoteSpeaker
 		}
 		frame := domain.DiscussionFrame{
 			ID:            o.nextID("frame"),
-			SessionID:     session.ID,
+			SessionID:     snap.Session.ID,
 			SchemaVersion: domain.SchemaVersion,
 			FramedBy:      framedBy,
-			CoreQuestions: []string{session.Topic},
+			CoreQuestions: []string{snap.Session.Topic},
 			ScopeAndRules: []string{"근거를 들어 말한다", "서로의 관점을 존중한다"},
 			Subtopics:     []string{turn.Summary},
-			TensionAxes:   []string{"빠른 변화와 안전함"},
-			CreatedAt:     now,
+			CreatedAt:     time.Now().UTC(),
 		}
 		if err := o.store.SaveDiscussionFrame(ctx, frame); err != nil {
 			return domain.SessionSnapshot{}, err
 		}
-		session.Frame = &frame
-		if _, err := o.appendNextEvent(ctx, session, phase, turn); err != nil {
-			return domain.SessionSnapshot{}, err
-		}
-		o.updateTurnState(session.ID, speaker.ID, turn.Summary, turn.Summary)
-	} else {
-		turn := domain.SpeechTurn{
-			SpeakerID: speaker.ID,
-			Act:       domain.ActFrame,
-			Summary:   strings.Join(snap.Frame.CoreQuestions, " / "),
-			Body:      "오늘은 이 질문들을 함께 풀어 보겠습니다. " + strings.Join(snap.Frame.CoreQuestions, " "),
-		}
-		if _, err := o.appendNextEvent(ctx, session, phase, turn); err != nil {
-			return domain.SessionSnapshot{}, err
-		}
+		snap.Frame = &frame
 	}
-
-	rt := o.runtimeFor(session.ID)
-	rt.mu.Lock()
-	rt.phaseProduced[domain.ArtifactDiscussionFrame] = true
-	rt.mu.Unlock()
-
-	if err := o.advancePhaseLocked(ctx, &session, false); err != nil {
+	if _, err := o.appendNextEvent(ctx, snap, phase, turn); err != nil {
 		return domain.SessionSnapshot{}, err
 	}
-	return o.store.LoadSessionSnapshot(ctx, session.ID)
+	return o.closePhase(ctx, snap)
+}
+
+// opening introduces a forum whose questions are already set, by its user or by the forum before it.
+func opening(frame domain.DiscussionFrame) (summary, body string) {
+	questions := strings.Join(frame.CoreQuestions, " / ")
+	last := frame.Carried
+	if last == nil {
+		return questions, "오늘은 이 질문들을 함께 풀어 보겠습니다. " + strings.Join(frame.CoreQuestions, " ")
+	}
+	said := []string{"지난 포럼에 이어서 이야기하겠습니다."}
+	if last.Chosen != "" {
+		said = append(said, "지난 추천안은 “"+last.Chosen+"”였습니다.")
+	}
+	if last.Outcome != "" {
+		said = append(said, "그 뒤에 이런 소식이 있었습니다. “"+last.Outcome+"”")
+	}
+	var left []string
+	for _, p := range last.Points {
+		if p.Status != domain.PointSettled && len(left) < 2 {
+			left = append(left, "“"+p.Title+"”")
+		}
+	}
+	if len(left) > 0 {
+		said = append(said, "오늘은 남은 쟁점 "+strings.Join(left, ", ")+"부터 보겠습니다.")
+	}
+	return questions, strings.Join(said, " ")
+}
+
+// stepPresentation lets one presenter speak. The round is written at once, without seeing each other,
+// but the stage shows one at a time so that each can be read (FORUM-001, FORUM-003).
+func (o *Orchestrator) stepPresentation(ctx context.Context, snap domain.SessionSnapshot, phase domain.PhaseSpec) (domain.SessionSnapshot, error) {
+	if len(presentersOf(snap.Session)) == 0 {
+		return domain.SessionSnapshot{}, errors.New("no presenters available for presentation phase")
+	}
+	turns, err := o.nextTurns(snap, nil)
+	if err != nil {
+		return domain.SessionSnapshot{}, err
+	}
+	if len(turns) > 0 {
+		o.writeAhead(o.runtimeFor(snap.Session.ID), turns)
+		if err := o.play(ctx, snap, phase, turns[0]); err != nil {
+			return domain.SessionSnapshot{}, err
+		}
+	}
+	if len(turns) <= 1 {
+		return o.closePhase(ctx, snap)
+	}
+	return o.store.LoadSessionSnapshot(ctx, snap.Session.ID)
 }
 
 func (o *Orchestrator) stepPanel(ctx context.Context, snap domain.SessionSnapshot, phase domain.PhaseSpec) (domain.SessionSnapshot, error) {
-	session := snap.Session
-	rt := o.runtimeFor(session.ID)
-	rt.mu.Lock()
-	pending := rt.pendingIntervention
-	rt.pendingIntervention = nil
-	turnIdx := rt.panelTurnCount
-	rt.mu.Unlock()
-
-	debaters := make([]domain.Participant, 0)
-	for _, p := range session.Participants {
-		if p.Role == domain.RolePresenter || p.Role == domain.RoleGuestPanelist {
-			debaters = append(debaters, p)
-		}
-	}
-	if len(debaters) == 0 {
-		debaters = session.Participants
-	}
-	if len(debaters) == 0 {
-		return domain.SessionSnapshot{}, errors.New("no speakers available for panel phase")
-	}
-
-	speaker := debaters[turnIdx%len(debaters)]
-	if pending != nil && pending.TargetID != "" {
-		if found, ok := findParticipantByID(session.Participants, pending.TargetID); ok {
-			speaker = found
-		}
-	}
-
-	iv, opponentID := o.prepareInterventionForTurn(session, snap.StageEvents, speaker, pending)
-	req := BuildTurnContext(o.budget, session, phase, speaker, o.getOrCreateTurnState(session.ID, speaker.ID), snap.Frame, snap.IssueSummaries, snap.StageEvents, iv)
-	turn, err := o.generateTurnWithRetry(ctx, req)
+	req, err := o.panelTurn(snap, phase)
 	if err != nil {
-		o.restorePendingIntervention(o.runtimeFor(session.ID), pending)
 		return domain.SessionSnapshot{}, err
 	}
-	if pending != nil && pending.Kind == domain.InterventionDirectRebuttal {
-		turn.SpeakerID = speaker.ID
-		turn.Act = domain.ActRebuttal
-		turn.TargetID = opponentID
-	} else if turn.Act == "" {
-		turn.Act = domain.ActRebuttal
-	}
-	if _, err := o.appendNextEvent(ctx, session, phase, turn); err != nil {
+	if err := o.play(ctx, snap, phase, req); err != nil {
 		return domain.SessionSnapshot{}, err
 	}
-	o.updateTurnState(session.ID, speaker.ID, turn.Summary, turn.Summary)
+	return o.closePanelIfOver(ctx, snap, phase)
+}
 
-	rt.mu.Lock()
-	rt.panelTurnCount++
-	count := rt.panelTurnCount
-	rt.phaseProduced[domain.ArtifactDebatePositions] = true
-	rt.mu.Unlock()
-
-	threshold := len(debaters) * 2
-	if threshold < 4 {
-		threshold = 4
+func (o *Orchestrator) closePanelIfOver(ctx context.Context, before domain.SessionSnapshot, phase domain.PhaseSpec) (domain.SessionSnapshot, error) {
+	snap, err := o.store.LoadSessionSnapshot(ctx, before.Session.ID)
+	if err != nil || phase.Stage != domain.StagePanel || !panelOver(snap, phase) {
+		return snap, err
 	}
-	if count >= threshold && session.CurrentPhaseIndex+1 < len(session.Blueprint.Phases) {
-		if err := o.advancePhaseLocked(ctx, &session, false); err != nil {
-			return domain.SessionSnapshot{}, err
-		}
-	}
-	return o.store.LoadSessionSnapshot(ctx, session.ID)
+	return o.closePhase(ctx, before)
 }
 
 func (o *Orchestrator) stepQA(ctx context.Context, snap domain.SessionSnapshot, phase domain.PhaseSpec) (domain.SessionSnapshot, error) {
-	session := snap.Session
-	ranked := domain.PrioritizeQaBoard(snap.QaItems)
-	var target *domain.QaBoardItem
-	for i := range ranked {
-		if ranked[i].Status == "" || ranked[i].Status == domain.QaStatusOpen {
-			target = &ranked[i]
-			break
-		}
-	}
+	target := nextQuestion(snap.QaItems)
 	if target == nil {
-		return o.finalizeSession(ctx, snap)
+		return o.closePhase(ctx, snap)
 	}
-
-	if err := o.speakAnswer(ctx, snap, phase, *target, answerSpeaker(session.Participants)); err != nil {
+	if err := o.speakAnswer(ctx, snap, phase, *target, answerSpeaker(snap.Session.Participants)); err != nil {
 		return domain.SessionSnapshot{}, err
 	}
-
-	rt := o.runtimeFor(session.ID)
-	rt.mu.Lock()
-	rt.phaseProduced[domain.ArtifactQAAnswers] = true
-	rt.mu.Unlock()
-
-	updatedSnap, err := o.store.LoadSessionSnapshot(ctx, session.ID)
+	after, err := o.store.LoadSessionSnapshot(ctx, snap.Session.ID)
 	if err != nil {
 		return domain.SessionSnapshot{}, err
 	}
-	if updatedSnap.Session.Status == domain.StatusPaused {
-		// Paused while answering the last question: closing the forum waits for the resume.
-		return updatedSnap, nil
+	// Paused while answering the last question: closing the forum waits for the resume.
+	if after.Session.Status == domain.StatusPaused || nextQuestion(after.QaItems) != nil {
+		return after, nil
 	}
-	for _, item := range updatedSnap.QaItems {
-		if item.Status == "" || item.Status == domain.QaStatusOpen {
-			return updatedSnap, nil
+	return o.closePhase(ctx, after)
+}
+
+// closePhase goes on to the next phase, or ends the forum after the last one. It does nothing when the
+// user already moved on while the speech was being written.
+func (o *Orchestrator) closePhase(ctx context.Context, before domain.SessionSnapshot) (domain.SessionSnapshot, error) {
+	snap, err := o.store.LoadSessionSnapshot(ctx, before.Session.ID)
+	at := before.Session.CurrentPhaseIndex
+	if err != nil || snap.Session.CurrentPhaseIndex != at {
+		return snap, err
+	}
+	if at+1 >= len(snap.Session.Blueprint.Phases) {
+		if snap.Session.Status == domain.StatusPaused {
+			return snap, nil
 		}
+		return o.finalizeSession(ctx, snap)
 	}
-	return o.finalizeSession(ctx, updatedSnap)
+	phase := snap.Session.Blueprint.Phases[at]
+	if err := o.advancePhase(ctx, &snap.Session, map[domain.ArtifactKey]bool{phase.RequiredArtifact: true}); err != nil {
+		return domain.SessionSnapshot{}, err
+	}
+	return o.store.LoadSessionSnapshot(ctx, before.Session.ID)
 }

@@ -1,103 +1,67 @@
 package app
 
 import (
-	"ai-forum/internal/domain"
 	"strings"
+
+	"ai-forum/internal/domain"
 )
 
 // ContextBudget bounds the structured context passed to an AgentDriver (COST-001).
 type ContextBudget struct {
 	MaxRecentTurns int
 	MaxBodyChars   int
+	MaxPoints      int
 }
 
 // DefaultContextBudget returns the canonical token-minimizing context budget (COST-001).
 func DefaultContextBudget() ContextBudget {
-	return ContextBudget{
-		MaxRecentTurns: 4,
-		MaxBodyChars:   1200,
-	}
+	return ContextBudget{MaxRecentTurns: 4, MaxBodyChars: 1200, MaxPoints: 12}
 }
 
-// BuildTurnContext constructs the minimal structured TurnContext for a speaker (COST-001).
-// During ExecBlindParallel (presentation), RecentTurns is strictly nil to prevent conformity bias.
-// During panel/qa, it supplies Frame, extracted Issues from summaries, RecentTurns bounded by the
-// budget, and the expert's ReusableTurnState.
-func BuildTurnContext(
-	budget ContextBudget,
-	session domain.ForumSession,
-	phase domain.PhaseSpec,
-	speaker domain.Participant,
-	state *domain.ReusableTurnState,
-	frame *domain.DiscussionFrame,
-	summaries []domain.IssueSummary,
-	history []domain.StageEvent,
-	intervention *domain.Intervention,
-) domain.TurnContext {
-	if budget.MaxRecentTurns <= 0 {
-		budget.MaxRecentTurns = DefaultContextBudget().MaxRecentTurns
-	}
-	if budget.MaxBodyChars <= 0 {
-		budget.MaxBodyChars = DefaultContextBudget().MaxBodyChars
-	}
-
-	ctx := domain.TurnContext{
-		SessionID:    session.ID,
-		Engine:       session.Engine,
-		Topic:        session.Topic,
+// BuildTurnContext gives a speaker what it needs and no more: its own words, the board, the point to
+// take up and the latest speeches. A blind presentation sees nothing the others brought up in this
+// forum, only what the previous forum left (COST-001, FORUM-003).
+func BuildTurnContext(budget ContextBudget, snap domain.SessionSnapshot, phase domain.PhaseSpec, speaker domain.Participant, iv *domain.Intervention) domain.TurnContext {
+	req := domain.TurnContext{
+		SessionID:    snap.Session.ID,
+		Engine:       snap.Session.Engine,
+		Topic:        snap.Session.Topic,
 		Phase:        phase,
 		Speaker:      speaker,
-		TurnState:    cloneTurnState(state),
-		Frame:        frame,
-		Intervention: intervention,
+		Own:          domain.WordsOf(snap.StageEvents, speaker.ID),
+		Frame:        withoutPoints(snap.Frame),
+		Intervention: iv,
 	}
-
-	if len(summaries) > 0 {
-		issues := make([]domain.Issue, 0)
-		seen := make(map[string]struct{})
-		for _, s := range summaries {
-			for _, iss := range s.Issues {
-				if iss.ID != "" {
-					if _, dup := seen[iss.ID]; dup {
-						continue
-					}
-					seen[iss.ID] = struct{}{}
-				}
-				issues = append(issues, iss)
-			}
-		}
-		if len(issues) > 0 {
-			ctx.KnownIssues = issues
-		}
-	}
-
-	// Blind parallel presentations MUST NOT receive other speakers' recent turns.
 	if phase.ExecutionMode == domain.ExecBlindParallel || phase.Stage == domain.StagePresentation {
-		ctx.RecentTurns = nil
-		return ctx
+		req.Board = domain.ForumBoard(snap.Frame, nil).Digest(budget.MaxPoints)
+		return req
 	}
-
-	if len(history) > 0 {
-		start := len(history) - budget.MaxRecentTurns
-		if start < 0 {
-			start = 0
-		}
-		recent := make([]domain.SpeechTurn, 0, len(history)-start)
-		for _, ev := range history[start:] {
-			recent = append(recent, domain.SpeechTurn{
-				SpeakerID:    ev.SpeakerID,
-				Act:          ev.SpeechAct,
-				Summary:      ev.Summary,
-				Body:         truncateChars(ev.Body, budget.MaxBodyChars),
-				InnerThought: truncateChars(ev.InnerThought, budget.MaxBodyChars/2),
-				TargetID:     ev.TargetID,
-				TokenCount:   ev.TokenCount,
-			})
-		}
-		ctx.RecentTurns = recent
+	req.Board = snap.Points.Digest(budget.MaxPoints)
+	if phase.Stage == domain.StagePanel {
+		req.Focus = snap.Points.FocusFor(speaker.ID)
 	}
+	for _, ev := range snap.StageEvents[max(0, len(snap.StageEvents)-budget.MaxRecentTurns):] {
+		req.RecentTurns = append(req.RecentTurns, domain.SpeechTurn{
+			SpeakerID: ev.SpeakerID,
+			Act:       ev.SpeechAct,
+			Summary:   ev.Summary,
+			Body:      truncateChars(ev.Body, budget.MaxBodyChars),
+			TargetID:  ev.TargetID,
+			IssueID:   ev.IssueID,
+		})
+	}
+	return req
+}
 
-	return ctx
+// withoutPoints leaves out the inherited points, which are already on the board.
+func withoutPoints(frame *domain.DiscussionFrame) *domain.DiscussionFrame {
+	if frame == nil || frame.Carried == nil {
+		return frame
+	}
+	f, last := *frame, *frame.Carried
+	last.Points = nil
+	f.Carried = &last
+	return &f
 }
 
 func truncateChars(s string, maxChars int) string {
@@ -109,15 +73,4 @@ func truncateChars(s string, maxChars int) string {
 		return string(r)
 	}
 	return string(r[:maxChars]) + "…"
-}
-
-func cloneTurnState(state *domain.ReusableTurnState) *domain.ReusableTurnState {
-	if state == nil {
-		return nil
-	}
-	cp := *state
-	if len(state.ActiveClaims) > 0 {
-		cp.ActiveClaims = append([]string(nil), state.ActiveClaims...)
-	}
-	return &cp
 }

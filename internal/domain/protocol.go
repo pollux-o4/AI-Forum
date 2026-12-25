@@ -129,42 +129,6 @@ func (s ForumSession) Validate() error {
 	return nil
 }
 
-// IssueSummary is the compressed structured handoff produced from a presentation (DATA-001, COST-001).
-type IssueSummary struct {
-	ID            string     `json:"id"`
-	SessionID     string     `json:"session_id"`
-	SchemaVersion string     `json:"schema_version"`
-	SpeakerID     string     `json:"speaker_id"`
-	Subtopic      string     `json:"subtopic"`
-	Summary       string     `json:"summary"`
-	Evidence      []Evidence `json:"evidence"`
-	Issues        []Issue    `json:"issues"`
-	CreatedAt     time.Time  `json:"created_at"`
-}
-
-// Validate checks all DATA-001 invariants for an IssueSummary.
-func (s IssueSummary) Validate() error {
-	if strings.TrimSpace(s.ID) == "" || strings.TrimSpace(s.SessionID) == "" {
-		return errors.New("issue summary requires id and session_id")
-	}
-	if s.SchemaVersion != SchemaVersion {
-		return errors.New("issue summary schema_version must be " + SchemaVersion)
-	}
-	if strings.TrimSpace(s.SpeakerID) == "" || strings.TrimSpace(s.Subtopic) == "" {
-		return errors.New("issue summary requires speaker_id and subtopic")
-	}
-	if strings.TrimSpace(s.Summary) == "" {
-		return errors.New("issue summary requires summary")
-	}
-	if len(s.Evidence) == 0 || len(s.Issues) == 0 {
-		return errors.New("issue summary requires evidence and issues")
-	}
-	if s.CreatedAt.IsZero() {
-		return errors.New("issue summary requires non-zero created_at")
-	}
-	return nil
-}
-
 // StageEvent is an append-only timeline entry rendered on the live stage and twin (DATA-001, TWIN-001).
 type StageEvent struct {
 	ID            string             `json:"id"`
@@ -180,6 +144,8 @@ type StageEvent struct {
 	Summary       string             `json:"summary"`
 	Body          string             `json:"body"`
 	InnerThought  string             `json:"inner_thought,omitempty"`
+	Evidence      []Evidence         `json:"evidence,omitempty"`
+	Raised        []Issue            `json:"raised,omitempty"`
 	Choreography  *StageChoreography `json:"choreography,omitempty"`
 	TokenCount    int                `json:"token_count"`
 	Timestamp     time.Time          `json:"timestamp"`
@@ -255,6 +221,7 @@ const (
 	WsStageEvent    WsMessageType = "stage_event"
 	WsSessionUpdate WsMessageType = "session_update"
 	WsQaUpdate      WsMessageType = "qa_update"
+	WsBoardUpdate   WsMessageType = "board_update" // the points that changed, never the whole board
 	WsError         WsMessageType = "error"
 )
 
@@ -270,10 +237,16 @@ type WsMessage struct {
 
 // SessionSnapshot bundles a complete persisted forum session for reload/export (DATA-001).
 type SessionSnapshot struct {
-	Session        ForumSession      `json:"session"`
-	Frame          *DiscussionFrame  `json:"frame,omitempty"`
-	IssueSummaries []IssueSummary    `json:"issue_summaries,omitempty"`
-	StageEvents    []StageEvent      `json:"stage_events,omitempty"`
-	QaItems        []QaBoardItem     `json:"qa_items,omitempty"`
-	Proceedings    *ForumProceedings `json:"proceedings,omitempty"`
+	Session     ForumSession      `json:"session"`
+	Frame       *DiscussionFrame  `json:"frame,omitempty"`
+	Points      Board             `json:"points,omitempty"` // derived (DATA-005)
+	StageEvents []StageEvent      `json:"stage_events,omitempty"`
+	QaItems     []QaBoardItem     `json:"qa_items,omitempty"`
+	Proceedings *ForumProceedings `json:"proceedings,omitempty"`
+}
+
+// Derive fills in what is computed from the records. Every store calls it before handing a snapshot out.
+func (s SessionSnapshot) Derive() SessionSnapshot {
+	s.Points = ForumBoard(s.Frame, s.StageEvents)
+	return s
 }

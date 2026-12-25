@@ -4,7 +4,6 @@ import (
 	"ai-forum/internal/domain"
 	"context"
 	"errors"
-	"time"
 )
 
 // ErrQuestionClosed reports a request to answer a question that was already answered or merged.
@@ -60,24 +59,9 @@ func (o *Orchestrator) RequestAnswer(ctx context.Context, sessionID, qaItemID, s
 // The caller holds stepMu, so only one turn is ever being generated per session.
 func (o *Orchestrator) speakAnswer(ctx context.Context, snap domain.SessionSnapshot, phase domain.PhaseSpec, target domain.QaBoardItem, speaker domain.Participant) error {
 	session := snap.Session
-	asked := phase
-	asked.Stage, asked.ExecutionMode = domain.StageQA, domain.ExecInteractiveBoard
-	question := &domain.Intervention{
-		ID:            o.nextID("qa-iv"),
-		SessionID:     session.ID,
-		SchemaVersion: domain.SchemaVersion,
-		Kind:          domain.InterventionSelectSpeaker,
-		TargetID:      speaker.ID,
-		Content:       target.Prompt,
-		Timestamp:     time.Now().UTC(),
-	}
-	req := BuildTurnContext(o.budget, session, asked, speaker, o.getOrCreateTurnState(session.ID, speaker.ID), snap.Frame, snap.IssueSummaries, snap.StageEvents, question)
-	turn, err := o.generateTurnWithRetry(ctx, req)
+	turn, err := o.speech(ctx, o.answerTurn(snap, phase, target, speaker))
 	if err != nil {
 		return err
-	}
-	if turn.Act == "" {
-		turn.Act = domain.ActAnswer
 	}
 	refs := make([]string, 0, len(target.Contributions))
 	for _, c := range target.Contributions {
@@ -100,9 +84,8 @@ func (o *Orchestrator) speakAnswer(ctx context.Context, snap domain.SessionSnaps
 	}); err != nil {
 		return err
 	}
-	if _, err := o.appendNextEvent(ctx, session, phase, turn); err != nil {
+	if _, err := o.appendNextEvent(ctx, snap, phase, turn); err != nil {
 		return err
 	}
-	o.updateTurnState(session.ID, speaker.ID, turn.Summary, turn.Summary)
 	return nil
 }

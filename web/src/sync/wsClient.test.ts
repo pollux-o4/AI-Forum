@@ -2,6 +2,7 @@ import * as fc from "fast-check";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   type ForumSession,
+  type Point,
   PROTOCOL_SCHEMA_VERSION,
   type SessionSnapshot,
   type StageEvent,
@@ -10,7 +11,7 @@ import {
 import { formatKoreanError, toIntervention } from "../sessionErrors";
 import { createForumClient } from "./forumClient";
 import type { SyncConnectionState, WebSocketLike } from "./liveSocket";
-import { applyWsMessage, mergeSnapshot, mergeStageEventLists } from "./snapshot";
+import { applyWsMessage, mergePoints, mergeSnapshot, mergeStageEventLists } from "./snapshot";
 import { SessionSyncClient } from "./wsClient";
 
 function makeSession(overrides: Partial<ForumSession> = {}): ForumSession {
@@ -233,6 +234,39 @@ describe("sync and mapping contracts", () => {
     );
     const client = createForumClient({ fetchImpl: fetchMock });
     await expect(client.getSnapshot("missing")).rejects.toThrow("session not found");
+  });
+
+  it("data_005: mergePoints keeps higher seq, first-seen order, and is idempotent across board_update", async () => {
+    const pointArb = fc.record({
+      id: fc.constantFrom("p1", "p2", "p3", "p4"),
+      title: fc.constant("쟁점"),
+      status: fc.constantFrom("open" as const, "contested" as const, "settled" as const),
+      seq: fc.integer({ min: 1, max: 30 }),
+    });
+    await fc.assert(
+      fc.property(
+        fc.uniqueArray(pointArb, { maxLength: 10, selector: (p) => p.id }),
+        fc.uniqueArray(pointArb, { maxLength: 10, selector: (p) => p.id }),
+        (a: Point[], b: Point[]) => {
+          const ab = mergePoints(a, b);
+          const ba = mergePoints(b, a);
+          const byId = (list: Point[]) => Object.fromEntries(list.map((p) => [p.id, p.seq]));
+
+          expect(byId(ab)).toEqual(byId(ba));
+          expect(mergePoints(ab, ab)).toBe(ab);
+
+          const snap = makeSnapshot({ points: ab });
+          const after = applyWsMessage(snap, {
+            type: "board_update",
+            session_id: "sess-1",
+            schema_version: PROTOCOL_SCHEMA_VERSION,
+            payload: a,
+            timestamp: "2026-12-21T00:00:02Z",
+          });
+          expect(after).toBe(snap);
+        },
+      ),
+    );
   });
 
   it("twin_002: maps StageCommand and formats Korean errors", () => {

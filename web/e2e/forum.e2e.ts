@@ -9,7 +9,7 @@ test("forum_001 로비에서 물으면 스스로 끝까지 가고 결과를 연�
   await askFromLobby(page, "원격 근무는 계속될까?");
   await page.getByRole("button", { name: "토론 결과 보기" }).click();
   const result = page.getByRole("dialog");
-  await expect(result.getByRole("heading", { name: "합의 사항" })).toBeVisible();
+  await expect(result.getByRole("heading", { name: "정리된 쟁점" })).toBeVisible();
 });
 
 test("twin_002 연사를 다른 연사에게 끌어 놓으면 반론한다", async ({ forum }) => {

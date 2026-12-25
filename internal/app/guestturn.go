@@ -144,13 +144,10 @@ func (d *GuestDesk) slotOf(ctx context.Context, seatKey string) (slot, error) {
 
 // openTurn publishes a turn for the slot and wakes every blocked WaitTurn call.
 func (d *GuestDesk) openTurn(sl slot, req domain.TurnContext) (*openTurn, time.Duration) {
-	view := req
-	view.TurnState = nil
-	view.RecentTurns = withoutThoughts(req.RecentTurns)
 	t := &openTurn{
 		id:    randomID("turn"),
 		stage: req.Phase.Stage,
-		view:  view,
+		view:  req,
 		reply: make(chan domain.SpeechTurn, 1),
 		left:  make(chan struct{}),
 	}

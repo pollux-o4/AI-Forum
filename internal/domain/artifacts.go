@@ -26,6 +26,7 @@ type DiscussionFrame struct {
 	ScopeAndRules []string    `json:"scope_and_rules"`
 	Subtopics     []string    `json:"subtopics"`
 	TensionAxes   []string    `json:"tension_axes"`
+	Carried       *Carried    `json:"carried,omitempty"`
 	CreatedAt     time.Time   `json:"created_at,omitempty"`
 }
 
@@ -74,97 +75,28 @@ type Issue struct {
 	RaisedBy    string `json:"raised_by"`
 }
 
-// PresentationArtifact models the two distinct segments of an expert presentation (FORUM-001):
-// 1) Monologue (uninterrupted expert delivery on a specialized subtopic), and
-// 2) Core Evidence & Issues (structured foundation for panel debate).
-type PresentationArtifact struct {
-	ID            string     `json:"id,omitempty"`
-	SessionID     string     `json:"session_id,omitempty"`
-	SchemaVersion string     `json:"schema_version,omitempty"`
-	SpeakerID     string     `json:"speaker_id"`
-	Subtopic      string     `json:"subtopic"`
-	Monologue     string     `json:"monologue"`
-	Evidence      []Evidence `json:"evidence"`
-	Issues        []Issue    `json:"issues"`
-	Summary       string     `json:"summary,omitempty"`
-	CreatedAt     time.Time  `json:"created_at,omitempty"`
+// OwnWords is what a speaker already said in this forum. Hosted models remember nothing between calls (COST-001).
+type OwnWords struct {
+	Turns int      `json:"turns"`
+	Said  []string `json:"said"` // summaries, oldest first
 }
 
-// Validate enforces that both the monologue segment and the core data/issue segment exist.
-func (p PresentationArtifact) Validate() error {
-	if p.SpeakerID == "" || p.Subtopic == "" {
-		return errors.New("presentation requires speaker_id and subtopic")
-	}
-	if p.Monologue == "" {
-		return errors.New("presentation requires monologue segment")
-	}
-	if len(p.Evidence) == 0 || len(p.Issues) == 0 {
-		return errors.New("presentation requires both core evidence and raised issues")
-	}
-	return nil
-}
+const maxOwnWords = 8
 
-// ValidateEnvelope validates the presentation segments plus DATA-001 persistence envelope fields.
-func (p PresentationArtifact) ValidateEnvelope() error {
-	if err := p.Validate(); err != nil {
-		return err
+// WordsOf collects the speaker's own words from the speeches on record, or nil before the first one.
+func WordsOf(events []StageEvent, speakerID string) *OwnWords {
+	var w OwnWords
+	for _, ev := range events {
+		if ev.SpeakerID == speakerID {
+			w.Turns++
+			w.Said = append(w.Said, ev.Summary)
+		}
 	}
-	if strings.TrimSpace(p.ID) == "" || strings.TrimSpace(p.SessionID) == "" {
-		return errors.New("presentation requires id and session_id")
+	if w.Turns == 0 {
+		return nil
 	}
-	if p.SchemaVersion != SchemaVersion {
-		return errors.New("presentation schema_version must be " + SchemaVersion)
-	}
-	if p.CreatedAt.IsZero() {
-		return errors.New("presentation requires non-zero created_at")
-	}
-	return nil
-}
-
-// ToIssueSummary converts a validated PresentationArtifact into a compact IssueSummary handoff.
-func (p PresentationArtifact) ToIssueSummary(id, sessionID string, now time.Time) (IssueSummary, error) {
-	if err := p.Validate(); err != nil {
-		return IssueSummary{}, err
-	}
-	summary := strings.TrimSpace(p.Summary)
-	if summary == "" {
-		summary = strings.TrimSpace(p.Monologue)
-	}
-	out := IssueSummary{
-		ID:            id,
-		SessionID:     sessionID,
-		SchemaVersion: SchemaVersion,
-		SpeakerID:     p.SpeakerID,
-		Subtopic:      p.Subtopic,
-		Summary:       summary,
-		Evidence:      p.Evidence,
-		Issues:        p.Issues,
-		CreatedAt:     now,
-	}
-	if err := out.Validate(); err != nil {
-		return IssueSummary{}, err
-	}
-	return out, nil
-}
-
-// ReusableTurnState preserves an expert AI's turn thread and compressed memory across phases (COST-001).
-type ReusableTurnState struct {
-	ParticipantID string   `json:"participant_id"`
-	TurnThreadID  string   `json:"turn_thread_id"`
-	TurnCount     int      `json:"turn_count"`
-	MemoryDigest  string   `json:"memory_digest"`
-	ActiveClaims  []string `json:"active_claims,omitempty"`
-}
-
-// Reuse advances the expert's reusable turn state without resetting its thread identity.
-func (s *ReusableTurnState) Reuse(digest string, newClaim string) {
-	s.TurnCount++
-	if digest != "" {
-		s.MemoryDigest = digest
-	}
-	if newClaim != "" {
-		s.ActiveClaims = append(s.ActiveClaims, newClaim)
-	}
+	w.Said = w.Said[max(0, len(w.Said)-maxOwnWords):]
+	return &w
 }
 
 // Intervention captures a live user command to steer the forum without breaking session state.

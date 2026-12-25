@@ -1,14 +1,8 @@
 // 세션·블루프린트·참여자·회의록·프리셋 계약 및 검증기.
+import type { Point } from "./board";
 import type { Decision } from "./decision";
 import type { QaBoardItem } from "./qa";
-import type {
-  DiscussionFrame,
-  Evidence,
-  ForumStage,
-  Issue,
-  IssueSummary,
-  StageEvent,
-} from "./turn";
+import type { DiscussionFrame, Evidence, ForumStage, StageEvent } from "./turn";
 import type { VenueTheme } from "./venue";
 import { type CharacterActionState, isNonEmptyString, type PROTOCOL_SCHEMA_VERSION } from "./wire";
 
@@ -86,13 +80,17 @@ export interface ForumProceedings {
   topic: string;
   frame: DiscussionFrame;
   key_evidence?: Evidence[];
-  issues?: Issue[];
-  agreements?: string[];
-  open_tradeoffs?: string[];
+  points?: Point[];
   top_qa?: QaBoardItem[];
-  spinoff_seed_topics?: string[];
   decision?: Decision;
   created_at: string;
+}
+
+/** 후속 포럼. 주제를 비우면 같은 주제로 잇는다. */
+export interface FollowUp {
+  topic?: string;
+  /** 지난 추천을 실제로 해 본 결과. */
+  outcome?: string;
 }
 
 export interface ForumSession {
@@ -117,7 +115,7 @@ export interface ForumSession {
 export interface SessionSnapshot {
   session: ForumSession;
   frame?: DiscussionFrame;
-  issue_summaries?: IssueSummary[];
+  points?: Point[];
   stage_events?: StageEvent[];
   qa_items?: QaBoardItem[];
   proceedings?: ForumProceedings;

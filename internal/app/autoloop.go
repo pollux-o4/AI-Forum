@@ -53,6 +53,7 @@ func (o *Orchestrator) autoPlay(ctx context.Context, sessionID string) {
 			}
 			return
 		}
+		o.prepare(snap)
 		if err := o.letRead(ctx, snap); err != nil {
 			return
 		}
@@ -121,5 +122,6 @@ func (o *Orchestrator) StopAutoLoops() {
 			rt.autoCancel = nil
 		}
 		rt.mu.Unlock()
+		rt.dropWork()
 	}
 }

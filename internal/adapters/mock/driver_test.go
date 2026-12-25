@@ -2,7 +2,6 @@ package mock
 
 import (
 	"context"
-	"errors"
 	"strings"
 	"testing"
 
@@ -89,7 +88,7 @@ func TestGenerateTurnAcrossStagesAndInterventions(t *testing.T) {
 		Topic:       p.Topic,
 		Phase:       domain.PhaseSpec{ID: "p3", Stage: domain.StagePanel},
 		Speaker:     p.Participants[2],
-		KnownIssues: prTurn.NewIssues,
+		Focus:       &domain.Point{ID: "i", Title: "쟁점"},
 		RecentTurns: []domain.SpeechTurn{prTurn},
 	})
 	if err != nil {
@@ -133,39 +132,13 @@ func TestGenerateTurnAcrossStagesAndInterventions(t *testing.T) {
 		t.Fatalf("direct_rebuttal not reflected: %+v", drTurn)
 	}
 
-	// 6. Intervention: inject_issue
-	iiTurn, err := d.GenerateTurn(ctx, domain.TurnContext{
-		SessionID: "sess-1",
-		Topic:     p.Topic,
-		Phase:     domain.PhaseSpec{ID: "p3", Stage: domain.StagePanel},
-		Speaker:   speaker,
-		Intervention: &domain.Intervention{
-			ID:      "iv-2",
-			Kind:    domain.InterventionInjectIssue,
-			Content: "SOC2 인증 기간 리스크",
-		},
+	// 6. 사용자가 방금 말했으면 그 말부터 받는다. 추가한 쟁점도 사용자의 발언으로 온다.
+	heard, err := d.GenerateTurn(ctx, domain.TurnContext{
+		Topic: p.Topic, Phase: domain.PhaseSpec{ID: "p3", Stage: domain.StagePanel}, Speaker: speaker,
+		RecentTurns: []domain.SpeechTurn{{SpeakerID: domain.FromUser, Act: domain.ActQuestion, Summary: "아이가 있으면 어떻게 하나요?"}},
 	})
-	if err != nil {
-		t.Fatalf("inject_issue error: %v", err)
-	}
-	if !strings.Contains(iiTurn.Body, "SOC2 인증 기간 리스크") || len(iiTurn.NewIssues) == 0 {
-		t.Fatalf("inject_issue not reflected: %+v", iiTurn)
-	}
-}
-
-func TestGenerateTurnContextCancellation(t *testing.T) {
-	d := NewDriver()
-	ctx, cancel := context.WithCancel(context.Background())
-	cancel()
-
-	_, err := d.GenerateTurn(ctx, domain.TurnContext{
-		SessionID: "sess-cancel",
-		Topic:     "취소 테스트",
-		Phase:     domain.PhaseSpec{ID: "p1", Stage: domain.StageKeynote},
-		Speaker:   BuildLineupForTopic("취소 테스트")[0],
-	})
-	if !errors.Is(err, context.Canceled) {
-		t.Fatalf("expected context.Canceled, got %v", err)
+	if err != nil || !strings.Contains(heard.Body, "아이가 있으면 어떻게 하나요?") {
+		t.Fatalf("사용자의 말에 답하지 않는다: %+v %v", heard, err)
 	}
 }
 

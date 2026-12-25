@@ -15,7 +15,7 @@ type SpeechTurn struct {
 	Summary      string      `json:"summary"`
 	Body         string      `json:"body"`
 	InnerThought string      `json:"inner_thought,omitempty"`
-	IssueIDs     []string    `json:"issue_ids,omitempty"`
+	IssueID      string      `json:"issue_id,omitempty"` // the point it is about; the server sets it
 	Evidence     []Evidence  `json:"evidence,omitempty"`
 	NewIssues    []Issue     `json:"new_issues,omitempty"`
 	TargetID     string      `json:"target_id,omitempty"`
@@ -25,18 +25,19 @@ type SpeechTurn struct {
 
 // TurnContext supplies only the minimal structured context required for a turn (COST-001).
 // During blind-parallel presentations, RecentTurns is intentionally omitted to prevent conformity bias.
-// TurnState carries the expert AI's reusable turn thread across presentation, panel, and Q&A.
+// Own is the speaker's memory and Board what the forum has worked out; both come from the record.
 type TurnContext struct {
-	SessionID    string             `json:"session_id"`
-	Engine       Engine             `json:"-"`
-	Topic        string             `json:"topic"`
-	Phase        PhaseSpec          `json:"phase"`
-	Speaker      Participant        `json:"speaker"`
-	TurnState    *ReusableTurnState `json:"turn_state,omitempty"`
-	Frame        *DiscussionFrame   `json:"frame,omitempty"`
-	KnownIssues  []Issue            `json:"known_issues,omitempty"`
-	RecentTurns  []SpeechTurn       `json:"recent_turns,omitempty"`
-	Intervention *Intervention      `json:"intervention,omitempty"`
+	SessionID    string           `json:"session_id"`
+	Engine       Engine           `json:"-"`
+	Topic        string           `json:"topic"`
+	Phase        PhaseSpec        `json:"phase"`
+	Speaker      Participant      `json:"speaker"`
+	Own          *OwnWords        `json:"own_words,omitempty"`
+	Frame        *DiscussionFrame `json:"frame,omitempty"`
+	Board        Board            `json:"board,omitempty"`
+	Focus        *Point           `json:"focus,omitempty"` // the point to take up now
+	RecentTurns  []SpeechTurn     `json:"recent_turns,omitempty"`
+	Intervention *Intervention    `json:"intervention,omitempty"`
 }
 
 // AgentDriver writes one speech: a scripted demo, a hosted model or an invited guest (ADR-0015).
@@ -61,7 +62,6 @@ type ForumStore interface {
 	SessionSpaces(ctx context.Context, ownerID string) ([]Space, error)
 	DeleteSession(ctx context.Context, sessionID string) error
 	SaveDiscussionFrame(ctx context.Context, frame DiscussionFrame) error
-	SaveIssueSummary(ctx context.Context, summary IssueSummary) error
 	AppendStageEvent(ctx context.Context, event StageEvent) error
 	ListStageEvents(ctx context.Context, sessionID string, afterSeq int64) ([]StageEvent, error)
 	SaveQaItems(ctx context.Context, items ...QaBoardItem) error

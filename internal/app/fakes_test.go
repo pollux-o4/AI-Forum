@@ -10,7 +10,6 @@ type memStore struct {
 	mu          sync.Mutex
 	sessions    map[string]domain.ForumSession
 	frames      map[string]domain.DiscussionFrame
-	summaries   map[string][]domain.IssueSummary
 	events      map[string][]domain.StageEvent
 	qaItems     map[string][]domain.QaBoardItem
 	proceedings map[string]domain.ForumProceedings
@@ -20,7 +19,6 @@ func newMemStore() *memStore {
 	return &memStore{
 		sessions:    make(map[string]domain.ForumSession),
 		frames:      make(map[string]domain.DiscussionFrame),
-		summaries:   make(map[string][]domain.IssueSummary),
 		events:      make(map[string][]domain.StageEvent),
 		qaItems:     make(map[string][]domain.QaBoardItem),
 		proceedings: make(map[string]domain.ForumProceedings),
@@ -73,7 +71,6 @@ func (m *memStore) DeleteSession(_ context.Context, id string) error {
 	}
 	delete(m.sessions, id)
 	delete(m.frames, id)
-	delete(m.summaries, id)
 	delete(m.events, id)
 	delete(m.qaItems, id)
 	delete(m.proceedings, id)
@@ -84,13 +81,6 @@ func (m *memStore) SaveDiscussionFrame(_ context.Context, f domain.DiscussionFra
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.frames[f.SessionID] = f
-	return nil
-}
-
-func (m *memStore) SaveIssueSummary(_ context.Context, s domain.IssueSummary) error {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	m.summaries[s.SessionID] = append(m.summaries[s.SessionID], s)
 	return nil
 }
 
@@ -195,10 +185,9 @@ func (m *memStore) LoadSessionSnapshot(_ context.Context, sessionID string) (dom
 		return domain.SessionSnapshot{}, domain.ErrNotFound
 	}
 	snap := domain.SessionSnapshot{
-		Session:        s,
-		IssueSummaries: append([]domain.IssueSummary(nil), m.summaries[sessionID]...),
-		StageEvents:    append([]domain.StageEvent(nil), m.events[sessionID]...),
-		QaItems:        append([]domain.QaBoardItem(nil), m.qaItems[sessionID]...),
+		Session:     s,
+		StageEvents: append([]domain.StageEvent(nil), m.events[sessionID]...),
+		QaItems:     append([]domain.QaBoardItem(nil), m.qaItems[sessionID]...),
 	}
 	if f, ok := m.frames[sessionID]; ok {
 		cp := f
@@ -208,7 +197,7 @@ func (m *memStore) LoadSessionSnapshot(_ context.Context, sessionID string) (dom
 		cp := p
 		snap.Proceedings = &cp
 	}
-	return snap, nil
+	return snap.Derive(), nil
 }
 
 type recordingBroadcaster struct {

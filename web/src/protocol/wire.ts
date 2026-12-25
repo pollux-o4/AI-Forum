@@ -6,6 +6,7 @@ export const WS_MESSAGE_TYPES = [
   "stage_event",
   "session_update",
   "qa_update",
+  "board_update",
   "error",
 ] as const;
 export type WsMessageType = (typeof WS_MESSAGE_TYPES)[number];

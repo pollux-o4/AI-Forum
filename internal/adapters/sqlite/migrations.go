@@ -290,6 +290,61 @@ CREATE TABLE identity_removals (
 );
 `,
 	},
+	{
+		// ADR-0025: current board is folded from the log; issue_summaries fold into stage_events,
+		// and proceedings agreements/open_tradeoffs become points.
+		version: 7,
+		name:    "board_from_log",
+		sql: `
+ALTER TABLE stage_events ADD COLUMN evidence_json TEXT NOT NULL DEFAULT '';
+ALTER TABLE stage_events ADD COLUMN raised_json TEXT NOT NULL DEFAULT '';
+ALTER TABLE discussion_frames ADD COLUMN carried_json TEXT NOT NULL DEFAULT '';
+ALTER TABLE proceedings ADD COLUMN points_json TEXT NOT NULL DEFAULT '';
+
+UPDATE stage_events SET
+	evidence_json = (
+		SELECT i.evidence_json FROM issue_summaries i
+		WHERE i.session_id = stage_events.session_id
+			AND i.speaker_id = stage_events.speaker_id
+			AND i.summary = stage_events.summary
+		ORDER BY i.created_at, i.id LIMIT 1
+	),
+	raised_json = (
+		SELECT i.issues_json FROM issue_summaries i
+		WHERE i.session_id = stage_events.session_id
+			AND i.speaker_id = stage_events.speaker_id
+			AND i.summary = stage_events.summary
+		ORDER BY i.created_at, i.id LIMIT 1
+	)
+WHERE id IN (
+	SELECT (
+		SELECT e.id FROM stage_events e
+		WHERE e.session_id = i.session_id
+			AND e.speaker_id = i.speaker_id
+			AND e.summary = i.summary
+		ORDER BY e.seq LIMIT 1
+	)
+	FROM issue_summaries i
+);
+DROP INDEX IF EXISTS idx_issue_summaries_session;
+DROP TABLE issue_summaries;
+
+UPDATE proceedings SET points_json = COALESCE((
+	SELECT json_group_array(json(obj)) FROM (
+		SELECT json_object('id', 'settled-' || key, 'title', value, 'status', 'settled', 'seq', 0) AS obj
+		FROM json_each(CASE WHEN json_valid(agreements_json) AND json_type(agreements_json) = 'array' THEN agreements_json ELSE '[]' END)
+		UNION ALL
+		SELECT json_object('id', 'open-' || key, 'title', value, 'status', 'contested', 'seq', 0) AS obj
+		FROM json_each(CASE WHEN json_valid(open_tradeoffs_json) AND json_type(open_tradeoffs_json) = 'array' THEN open_tradeoffs_json ELSE '[]' END)
+	)
+), '[]');
+
+ALTER TABLE proceedings DROP COLUMN issues_json;
+ALTER TABLE proceedings DROP COLUMN agreements_json;
+ALTER TABLE proceedings DROP COLUMN open_tradeoffs_json;
+ALTER TABLE proceedings DROP COLUMN spinoff_seed_topics_json;
+`,
+	},
 }
 
 // Migrate applies all pending versioned schema migrations idempotently.

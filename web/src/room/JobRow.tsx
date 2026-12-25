@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { AiState, Job, RoomAi } from "../protocol/room";
 import { Avatar } from "../ui/Avatar";
 import { Composer } from "../ui/Composer";
+import { EvidenceList } from "../ui/EvidenceList";
 import { ReadMore } from "./ReadMore";
 
 const STATUS: Record<Exclude<Job["status"], "assigned">, { label: string; tone: string }> = {
@@ -26,21 +27,6 @@ interface JobRowProps {
   onRead: (seq: number) => Promise<string | null>;
   onRedo: (reason: string) => Promise<boolean>;
   onHandOff: (aiId: string) => void;
-}
-
-/** 근거 하나. 주소면 어디로 가는지 보이는 링크로 만든다. */
-function Evidence({ text }: { text: string }) {
-  if (!/^https?:\/\//.test(text)) return <span className="text-muted">{text}</span>;
-  return (
-    <a
-      href={text}
-      target="_blank"
-      rel="noreferrer"
-      className="text-info underline underline-offset-4"
-    >
-      {URL.canParse(text) ? new URL(text).hostname : text}
-    </a>
-  );
 }
 
 /** 맡은 일 하나: 누가, 무엇을, 어디까지. 사용자가 할 일이 있을 때만 단추가 나온다. */
@@ -68,15 +54,7 @@ export function JobRow(props: JobRowProps) {
         )}
         {job.gist ? <p className="text-[0.9375rem] leading-relaxed">{job.gist}</p> : null}
         {job.more && report ? <ReadMore key={report} onRead={() => props.onRead(report)} /> : null}
-        {job.evidence?.length ? (
-          <ul aria-label="근거" className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-            {job.evidence.map((item) => (
-              <li key={item} className="min-w-0">
-                <Evidence text={item} />
-              </li>
-            ))}
-          </ul>
-        ) : null}
+        <EvidenceList items={job.evidence} />
         <div className="flex flex-wrap gap-2 empty:hidden">
           {job.status === "reported" || stuck ? (
             <button type="button" onClick={() => setAsking("redo")} className="btn">

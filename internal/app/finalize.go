@@ -1,85 +1,52 @@
 package app
 
 import (
-	"ai-forum/internal/domain"
 	"context"
 	"strings"
 	"time"
+
+	"ai-forum/internal/domain"
 )
+
+const maxKeyEvidence = 12
 
 func (o *Orchestrator) finalizeSession(ctx context.Context, snap domain.SessionSnapshot) (domain.SessionSnapshot, error) {
 	session := snap.Session
 	now := time.Now().UTC()
-
-	var frame domain.DiscussionFrame
+	frame := domain.DiscussionFrame{
+		ID:            o.nextID("frame"),
+		SessionID:     session.ID,
+		SchemaVersion: domain.SchemaVersion,
+		FramedBy:      domain.FrameByModeratorAI,
+		CoreQuestions: []string{session.Topic},
+		CreatedAt:     now,
+	}
 	if snap.Frame != nil {
 		frame = *snap.Frame
-	} else {
-		frame = domain.DiscussionFrame{
-			ID:            o.nextID("frame"),
-			SessionID:     session.ID,
-			SchemaVersion: domain.SchemaVersion,
-			FramedBy:      domain.FrameByModeratorAI,
-			CoreQuestions: []string{session.Topic},
-			CreatedAt:     now,
-		}
 	}
-
-	var keyEvidence []domain.Evidence
-	var issues []domain.Issue
-	for _, s := range snap.IssueSummaries {
-		keyEvidence = append(keyEvidence, s.Evidence...)
-		issues = append(issues, s.Issues...)
-	}
-
-	agreements := make([]string, 0)
-	tradeoffs := make([]string, 0)
-	for _, ev := range snap.StageEvents {
-		switch ev.SpeechAct {
-		case domain.ActSynthesis, domain.ActConcession:
-			agreements = append(agreements, ev.Summary)
-		case domain.ActRebuttal:
-			tradeoffs = append(tradeoffs, ev.Summary)
-		}
-	}
-
 	topQA := domain.PrioritizeQaBoard(snap.QaItems)
-	if len(topQA) > 5 {
-		topQA = topQA[:5]
-	}
-
-	seeds := []string{session.Topic + " 심화 토론"}
-	for _, iss := range issues {
-		if strings.TrimSpace(iss.Title) != "" {
-			seeds = append(seeds, iss.Title+" 집중 토론")
-			break
-		}
-	}
-
 	proc := domain.ForumProceedings{
-		ID:               o.nextID("proc"),
-		SessionID:        session.ID,
-		SchemaVersion:    domain.SchemaVersion,
-		Topic:            session.Topic,
-		Frame:            frame,
-		KeyEvidence:      keyEvidence,
-		Issues:           issues,
-		Agreements:       agreements,
-		OpenTradeoffs:    tradeoffs,
-		TopQA:            topQA,
-		SpinOffSeedTopic: seeds,
-		CreatedAt:        now,
+		ID:            o.nextID("proc"),
+		SessionID:     session.ID,
+		SchemaVersion: domain.SchemaVersion,
+		Topic:         session.Topic,
+		Frame:         frame,
+		KeyEvidence:   keyEvidence(snap.StageEvents),
+		Points:        snap.Points,
+		TopQA:         topQA[:min(len(topQA), 5)],
+		CreatedAt:     now,
 	}
+	rt := o.runtimeFor(session.ID)
 	if o.concluder != nil {
 		// 분석을 만들지 못해도 회의록은 남긴다(DATA-002).
-		if decision, err := o.concluder.Conclude(ctx, snap); err == nil {
+		conclude := func(ctx context.Context) (domain.Decision, error) { return o.concluder.Conclude(ctx, snap) }
+		if decision, err := rt.verdicts.result(ctx, verdictOf(snap), conclude); err == nil {
 			proc.Decision = &decision
 		}
 	}
 	if err := o.store.SaveProceedings(ctx, proc); err != nil {
 		return domain.SessionSnapshot{}, err
 	}
-
 	if _, err := o.mutateSession(ctx, session.ID, func(s *domain.ForumSession) error {
 		s.Proceedings = &proc
 		s.Status = domain.StatusCompleted
@@ -87,5 +54,21 @@ func (o *Orchestrator) finalizeSession(ctx context.Context, snap domain.SessionS
 	}); err != nil {
 		return domain.SessionSnapshot{}, err
 	}
+	rt.dropWork()
 	return o.store.LoadSessionSnapshot(ctx, session.ID)
+}
+
+// keyEvidence lists what was brought forward, each thing once.
+func keyEvidence(events []domain.StageEvent) []domain.Evidence {
+	seen := make(map[string]bool)
+	var out []domain.Evidence
+	for _, ev := range events {
+		for _, e := range ev.Evidence {
+			if key := strings.TrimSpace(e.Summary); key != "" && !seen[key] && len(out) < maxKeyEvidence {
+				seen[key] = true
+				out = append(out, e)
+			}
+		}
+	}
+	return out
 }

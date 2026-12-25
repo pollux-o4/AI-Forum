@@ -26,8 +26,10 @@ func (d *Driver) GenerateTurn(ctx context.Context, req domain.TurnContext) (doma
 		build = panelTurn
 	}
 	turn := build(req)
-	if iv := req.Intervention; iv != nil {
-		answerIntervention(&turn, iv)
+	if iv := req.Intervention; iv != nil && iv.Kind == domain.InterventionDirectRebuttal {
+		rebut(&turn, iv)
+	} else {
+		answerUser(&turn, req.RecentTurns)
 	}
 	turn.SpeakerID = req.Speaker.ID
 	turn.TokenCount = utf8.RuneCountInString(turn.Body)/2 + 20
@@ -73,7 +75,6 @@ func presentationTurn(req domain.TurnContext) domain.SpeechTurn {
 		InnerThought: "다른 분들은 이 점을 가볍게 볼지도 모른다. 먼저 짚어 두자.",
 		Evidence:     evidence,
 		NewIssues:    issues,
-		IssueIDs:     []string{issues[0].ID, issues[1].ID},
 		Artifact:     domain.ArtifactPresentationEvidence,
 	}
 }
@@ -95,7 +96,8 @@ func ownPart(id string) int {
 	return sum % len(findings)
 }
 
-// line is one kind of panel remark; the list is the order of a round, answering the presentations first. "{쟁점}", "{관점}" and "{입장}" are filled in for the speaker.
+// line is one kind of panel remark. The list is the order of a round: one point is settled quickly, one after a question,
+// and one is left for next time. "{쟁점}", "{관점}" and "{입장}" are filled in for the speaker.
 type line struct {
 	act                    domain.SpeechAct
 	summary, body, thought string
@@ -103,11 +105,11 @@ type line struct {
 
 var panelLines = []line{
 	{domain.ActRebuttal, "잘 풀릴 때만 생각한 이야기입니다", "방금 말씀은 일이 잘 풀릴 때의 이야기 같습니다. {관점} 쪽에서 보면 “{쟁점}”에서 예상 못 한 일이 생겼을 때가 더 걱정입니다.", "빠뜨린 부분이 있다. 지금 짚어야 한다."},
+	{domain.ActConcession, "그 말씀은 맞습니다. 다만 조건이 있습니다", "그 말씀은 맞습니다. 다만 {관점} 쪽에서 최소한 이것만은 지키자는 선을 먼저 정해 두면 좋겠습니다.", "받아들일 것은 받아들여야 다음 말도 들린다."},
 	{domain.ActQuestion, "잘 안되면 어떻게 하나요?", "하나만 여쭤볼게요. “{쟁점}”에서 생각대로 되지 않으면 언제, 어떻게 멈추실 건가요? 그 답이 있으면 저도 마음이 놓이겠습니다.", "멈출 때를 정해 두지 않으면 끌려가게 된다."},
 	{domain.ActEvidence, "겪어 본 사람들의 이야기를 보탭니다", "“{쟁점}”, 이건 겪어 본 사람들의 이야기가 도움이 됩니다. 처음에는 좋은 점만 보이다가, 익숙해진 뒤에야 진짜 불편을 알게 됐다고들 합니다.", "추측보다 겪은 이야기가 낫다."},
-	{domain.ActConcession, "그 말씀은 맞습니다. 다만 조건이 있습니다", "그 말씀은 맞습니다. 다만 {관점} 쪽에서 최소한 이것만은 지키자는 선을 먼저 정해 두면 좋겠습니다.", "받아들일 것은 받아들여야 다음 말도 들린다."},
-	{domain.ActClaim, "{쟁점}, 이렇게 봅니다", "“{쟁점}” 이야기를 해 볼게요. 제 생각은 “{입장}”입니다. 남들의 답보다 지금 내 사정에 맞는지가 먼저입니다.", "기준을 먼저 세워야 이야기가 흩어지지 않는다."},
 	{domain.ActSynthesis, "둘 중 하나가 아니라 순서의 문제입니다", "이야기를 모아 보면 하느냐 마느냐보다 순서가 중요해 보입니다. “{쟁점}”부터 작게 확인하고, 괜찮으면 넓혀 가면 됩니다.", "서로 다른 말을 하는 것 같아도 걱정하는 지점은 같다."},
+	{domain.ActClaim, "{입장}", "“{쟁점}” 이야기를 해 볼게요. 제 생각은 “{입장}”입니다. 남들의 답보다 지금 내 사정에 맞는지가 먼저입니다.", "기준을 먼저 세워야 이야기가 흩어지지 않는다."},
 }
 
 func panelTurn(req domain.TurnContext) domain.SpeechTurn {
@@ -120,9 +122,8 @@ func panelTurn(req domain.TurnContext) domain.SpeechTurn {
 		}
 	}
 	about := orElse(req.Topic, "오늘의 고민")
-	if len(req.KnownIssues) > 0 {
-		issue := req.KnownIssues[at%len(req.KnownIssues)]
-		turn.IssueIDs, about = []string{issue.ID}, issue.Title
+	if req.Focus != nil {
+		about = req.Focus.Title
 	}
 	fill := strings.NewReplacer("{쟁점}", about, "{관점}", lensOf(req.Speaker), "{입장}", stanceOf(req.Speaker))
 	turn.Summary, turn.Body = fill.Replace(said.summary), fill.Replace(said.body)
@@ -153,31 +154,20 @@ func answerTurn(req domain.TurnContext) domain.SpeechTurn {
 	}
 }
 
-// answerIntervention makes the speech respond to what the user just asked for.
-func answerIntervention(turn *domain.SpeechTurn, iv *domain.Intervention) {
-	content := strings.TrimSpace(iv.Content)
-	lead := func(sentence string) { turn.Body = sentence + " " + turn.Body }
-	switch iv.Kind {
-	case domain.InterventionDirectRebuttal:
-		turn.Act = domain.ActRebuttal
-		turn.Summary = strings.TrimSpace(opponentOf(iv) + "님의 말에 다르게 생각합니다. " + content)
-		if id := payload(iv, "opponent_id"); id != "" {
-			turn.TargetID = id
-		}
-		lead(turn.Summary)
-	case domain.InterventionInjectIssue:
-		title := orElse(content, "새 쟁점")
-		turn.Summary = title
-		turn.NewIssues = append(turn.NewIssues, domain.Issue{ID: "iss-iv-" + iv.ID, Title: title, Description: "지켜보던 분이 던진 쟁점입니다.", RaisedBy: "user"})
-		lead("방금 나온 “" + title + "” 이야기부터 하겠습니다.")
-	case domain.InterventionAdjustTone:
-		if iv.ToneOffset > 0 {
-			lead("조금 더 솔직하게 말하겠습니다.")
-		} else {
-			lead("차분하게 다시 짚어 보겠습니다.")
-		}
-	case domain.InterventionUserSpeech:
-		lead("“" + content + "”라고 하셨지요. 그 말씀에 답해 보겠습니다.")
+// rebut answers the opponent the user pointed at.
+func rebut(turn *domain.SpeechTurn, iv *domain.Intervention) {
+	turn.Act = domain.ActRebuttal
+	turn.Summary = strings.TrimSpace(opponentOf(iv) + "님의 말에 다르게 생각합니다. " + strings.TrimSpace(iv.Content))
+	if id := payload(iv, "opponent_id"); id != "" {
+		turn.TargetID = id
+	}
+	turn.Body = turn.Summary + " " + turn.Body
+}
+
+// answerUser takes up what the user just said, as a person on the panel would.
+func answerUser(turn *domain.SpeechTurn, recent []domain.SpeechTurn) {
+	if n := len(recent); n > 0 && recent[n-1].SpeakerID == domain.FromUser && turn.Act != domain.ActAnswer {
+		turn.Body = "“" + recent[n-1].Summary + "”라고 하셨지요. 그 말씀부터 답해 보겠습니다. " + turn.Body
 	}
 }
 

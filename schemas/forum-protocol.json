@@ -191,6 +191,7 @@
           "type": "array",
           "items": { "type": "string" }
         },
+        "carried": { "$ref": "#/$defs/Carried" },
         "created_at": { "type": "string", "format": "date-time" }
       }
     },
@@ -213,84 +214,37 @@
         "raised_by": { "type": "string", "minLength": 1 }
       }
     },
-    "PresentationArtifact": {
+    "Point": {
       "type": "object",
-      "required": [
-        "id",
-        "session_id",
-        "schema_version",
-        "speaker_id",
-        "subtopic",
-        "monologue",
-        "evidence",
-        "issues",
-        "created_at"
-      ],
+      "required": ["id", "title", "status", "seq"],
       "properties": {
         "id": { "type": "string", "minLength": 1 },
-        "session_id": { "type": "string", "minLength": 1 },
-        "schema_version": { "$ref": "#/$defs/SchemaVersion" },
-        "speaker_id": { "type": "string", "minLength": 1 },
-        "subtopic": { "type": "string", "minLength": 1 },
-        "monologue": { "type": "string", "minLength": 1 },
+        "title": { "type": "string", "minLength": 1 },
+        "why": { "type": "string" },
+        "raised_by": { "type": "string" },
+        "against": { "type": "string" },
+        "status": { "type": "string", "enum": ["open", "contested", "settled"] },
+        "stand": { "type": "string" },
+        "stand_by": { "type": "string" },
         "evidence": {
-          "type": "array",
-          "minItems": 1,
-          "items": { "$ref": "#/$defs/Evidence" }
-        },
-        "issues": {
-          "type": "array",
-          "minItems": 1,
-          "items": { "$ref": "#/$defs/Issue" }
-        },
-        "summary": { "type": "string" },
-        "created_at": { "type": "string", "format": "date-time" }
-      }
-    },
-    "IssueSummary": {
-      "type": "object",
-      "required": [
-        "id",
-        "session_id",
-        "schema_version",
-        "speaker_id",
-        "subtopic",
-        "summary",
-        "evidence",
-        "issues",
-        "created_at"
-      ],
-      "properties": {
-        "id": { "type": "string", "minLength": 1 },
-        "session_id": { "type": "string", "minLength": 1 },
-        "schema_version": { "$ref": "#/$defs/SchemaVersion" },
-        "speaker_id": { "type": "string", "minLength": 1 },
-        "subtopic": { "type": "string", "minLength": 1 },
-        "summary": { "type": "string", "minLength": 1 },
-        "evidence": {
-          "type": "array",
-          "minItems": 1,
-          "items": { "$ref": "#/$defs/Evidence" }
-        },
-        "issues": {
-          "type": "array",
-          "minItems": 1,
-          "items": { "$ref": "#/$defs/Issue" }
-        },
-        "created_at": { "type": "string", "format": "date-time" }
-      }
-    },
-    "ReusableTurnState": {
-      "type": "object",
-      "required": ["participant_id", "turn_thread_id", "turn_count", "memory_digest"],
-      "properties": {
-        "participant_id": { "type": "string", "minLength": 1 },
-        "turn_thread_id": { "type": "string", "minLength": 1 },
-        "turn_count": { "type": "integer", "minimum": 0 },
-        "memory_digest": { "type": "string" },
-        "active_claims": {
           "type": "array",
           "items": { "type": "string" }
+        },
+        "moves": { "type": "integer", "minimum": 0 },
+        "seq": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "Carried": {
+      "type": "object",
+      "required": ["session_id", "topic", "points"],
+      "properties": {
+        "session_id": { "type": "string", "minLength": 1 },
+        "topic": { "type": "string", "minLength": 1 },
+        "chosen": { "type": "string" },
+        "outcome": { "type": "string" },
+        "points": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/Point" }
         }
       }
     },
@@ -337,6 +291,14 @@
         "summary": { "type": "string", "minLength": 1 },
         "body": { "type": "string", "minLength": 1 },
         "inner_thought": { "type": "string" },
+        "evidence": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/Evidence" }
+        },
+        "raised": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/Issue" }
+        },
         "choreography": { "$ref": "#/$defs/StageChoreography" },
         "token_count": { "type": "integer", "minimum": 0 },
         "timestamp": { "type": "string", "format": "date-time" }
@@ -432,27 +394,15 @@
           "type": "array",
           "items": { "$ref": "#/$defs/Evidence" }
         },
-        "issues": {
+        "points": {
           "type": "array",
-          "items": { "$ref": "#/$defs/Issue" }
-        },
-        "agreements": {
-          "type": "array",
-          "items": { "type": "string" }
-        },
-        "open_tradeoffs": {
-          "type": "array",
-          "items": { "type": "string" }
+          "items": { "$ref": "#/$defs/Point" }
         },
         "top_qa": {
           "type": "array",
           "items": { "$ref": "#/$defs/QaBoardItem" }
         },
         "decision": { "$ref": "#/$defs/Decision" },
-        "spinoff_seed_topics": {
-          "type": "array",
-          "items": { "type": "string" }
-        },
         "created_at": { "type": "string", "format": "date-time" }
       }
     },
@@ -566,9 +516,9 @@
       "properties": {
         "session": { "$ref": "#/$defs/ForumSession" },
         "frame": { "$ref": "#/$defs/DiscussionFrame" },
-        "issue_summaries": {
+        "points": {
           "type": "array",
-          "items": { "$ref": "#/$defs/IssueSummary" }
+          "items": { "$ref": "#/$defs/Point" }
         },
         "stage_events": {
           "type": "array",

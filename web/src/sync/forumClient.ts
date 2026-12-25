@@ -3,6 +3,7 @@ import type {
   ContributionKind,
   ControlMode,
   DiscussionFrame,
+  FollowUp,
   ForumBlueprint,
   Intervention,
   Participant,
@@ -167,10 +168,10 @@ export function createForumClient(options: ClientOptions = {}) {
       return requestText(`/api/sessions/${encodeId(sessionId)}/proceedings?format=markdown`);
     },
 
-    createSpinOff(sessionId: string, topic?: string): Promise<SessionSnapshot> {
+    createSpinOff(sessionId: string, next: FollowUp): Promise<SessionSnapshot> {
       return requestJson<SessionSnapshot>(`/api/sessions/${encodeId(sessionId)}/spinoff`, {
         method: "POST",
-        body: JSON.stringify(topic ? { topic } : {}),
+        body: JSON.stringify(next),
       });
     },
   };

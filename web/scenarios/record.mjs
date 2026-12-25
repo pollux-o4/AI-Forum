@@ -37,12 +37,12 @@ try {
     if (!response.ok) throw new Error(`${method} ${url}: ${response.status}`);
     return response.json();
   };
-  const frameOf = ({ session, stage_events, issue_summaries, qa_items }) => ({
+  const frameOf = ({ session, stage_events, points, qa_items }) => ({
     status: session.status,
     phase: session.current_phase_index,
     stage: session.current_stage,
     events: stage_events?.length ?? 0,
-    summaries: issue_summaries?.length ?? 0,
+    points: points ?? [],
     answered: (qa_items ?? []).filter((item) => item.status === "answered").map(({ id }) => id),
   });
 

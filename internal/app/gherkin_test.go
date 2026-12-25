@@ -90,7 +90,7 @@ func captured(groups []string) []string {
 
 // particles change with the word before them, so "{}이" also matches "{}가".
 var particles = strings.NewReplacer(
-	`\{\}이다`, `{}이다`, `\{\}이 `, `{}(?:이|가) `, `\{\}가 `, `{}(?:이|가) `, `\{\}를 `, `{}(?:을|를) `, `\{\}와 `, `{}(?:과|와) `, `\{\}`, `{}`,
+	`\{\}이다`, `{}이다`, `\{\}이 `, `{}(?:이|가) `, `\{\}가 `, `{}(?:이|가) `, `\{\}를 `, `{}(?:을|를) `, `\{\}와 `, `{}(?:과|와) `, `\{\}는 `, `{}(?:은|는) `, `\{\}`, `{}`,
 )
 
 func sentencePattern(sentence string) *regexp.Regexp {

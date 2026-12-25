@@ -3,6 +3,7 @@ package app
 import (
 	"ai-forum/internal/domain"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -186,7 +187,7 @@ func TestForum003BlindParallelDynamicPhaseInterventionAndSpinOff(t *testing.T) {
 		t.Fatalf("inject_issue: %v", err)
 	}
 
-	spin, err := orch.CreateSpinOff(ctx, "s-bp", "Deep dive: auditability")
+	spin, err := orch.CreateSpinOff(ctx, "s-bp", FollowUp{Topic: "Deep dive: auditability"})
 	if err != nil {
 		t.Fatalf("CreateSpinOff: %v", err)
 	}
@@ -207,40 +208,42 @@ func TestForum003BlindParallelDynamicPhaseInterventionAndSpinOff(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetProceedingsMarkdown: %v", err)
 	}
-	if !strings.Contains(md, "## 주요 쟁점") {
+	if !strings.Contains(md, "## 남은 쟁점") {
 		t.Fatalf("expected markdown header, got %q", md)
 	}
 }
 
-func TestCost001ReusableTurnsAndContextCompression(t *testing.T) {
-	history := make([]domain.StageEvent, 8)
-	for i := range history {
-		history[i] = domain.StageEvent{
-			SpeakerID: "p-a",
-			SpeechAct: domain.ActClaim,
-			Summary:   "s",
-			Body:      strings.Repeat("x", 2000),
+// However long a forum gets, what one call may read stays within the same bound.
+func Test_cost_001_context_stays_bounded(t *testing.T) {
+	speaker := testParticipants()[0]
+	size := func(speeches int, phase domain.PhaseSpec) (domain.TurnContext, int) {
+		snap := domain.SessionSnapshot{Session: domain.ForumSession{ID: "s-c", Topic: "Cost"}}
+		for i := range speeches {
+			snap.StageEvents = append(snap.StageEvents, domain.StageEvent{
+				Seq: int64(i + 1), SpeakerID: "p-a", SpeechAct: domain.ActClaim, Summary: "s",
+				Body: strings.Repeat("x", 2000), InnerThought: "비공개",
+				Raised: []domain.Issue{{ID: fmt.Sprintf("i-%03d", i), Title: fmt.Sprintf("쟁점 %03d", i), RaisedBy: "p-a"}},
+			})
 		}
+		req := BuildTurnContext(DefaultContextBudget(), snap.Derive(), phase, speaker, nil)
+		raw, err := json.Marshal(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return req, len(raw)
 	}
-	session := domain.ForumSession{ID: "s-c", Topic: "Cost"}
-	panelPhase := domain.PhaseSpec{ID: "panel", Stage: domain.StagePanel, ExecutionMode: domain.ExecInteractiveBoard}
-	blindPhase := domain.PhaseSpec{ID: "pres", Stage: domain.StagePresentation, ExecutionMode: domain.ExecBlindParallel}
-	state := &domain.ReusableTurnState{ParticipantID: "p-a", TurnThreadID: "t-1", TurnCount: 2}
-
-	ctxPanel := BuildTurnContext(DefaultContextBudget(), session, panelPhase, testParticipants()[0], state, nil, nil, history, nil)
-	if len(ctxPanel.RecentTurns) != 4 {
-		t.Fatalf("expected 4 recent turns, got %d", len(ctxPanel.RecentTurns))
+	panel := domain.PhaseSpec{ID: "panel", Stage: domain.StagePanel, ExecutionMode: domain.ExecInteractiveBoard}
+	short, _ := size(8, panel)
+	if short.Own == nil || short.Own.Turns != 8 || len(short.RecentTurns) != 4 || short.RecentTurns[0].InnerThought != "" {
+		t.Fatalf("unexpected panel context: %+v", short)
 	}
-	if len([]rune(ctxPanel.RecentTurns[0].Body)) > 1201 {
-		t.Fatalf("expected body truncated to <= 1200 chars (+ellipsis), got %d", len([]rune(ctxPanel.RecentTurns[0].Body)))
+	_, atTwenty := size(20, panel)
+	if _, atSixty := size(60, panel); atSixty > atTwenty+50 {
+		t.Fatalf("context grew from %d to %d bytes", atTwenty, atSixty)
 	}
-	if ctxPanel.TurnState == nil || ctxPanel.TurnState.TurnThreadID != "t-1" {
-		t.Fatalf("expected reusable turn state preserved")
-	}
-
-	ctxBlind := BuildTurnContext(DefaultContextBudget(), session, blindPhase, testParticipants()[0], state, nil, nil, history, nil)
-	if ctxBlind.RecentTurns != nil {
-		t.Fatalf("expected nil RecentTurns during blind parallel")
+	blind, _ := size(8, domain.PhaseSpec{ID: "pres", Stage: domain.StagePresentation, ExecutionMode: domain.ExecBlindParallel})
+	if blind.RecentTurns != nil || blind.Board != nil || blind.Focus != nil {
+		t.Fatalf("a blind presentation saw the others: %+v", blind)
 	}
 }
 
@@ -325,12 +328,6 @@ func TestForum003PendingNominationOutsidePanel(t *testing.T) {
 	ev := snap.StageEvents[0]
 	if ev.Stage != domain.StageKeynote || ev.SpeakerID != "p-a" || ev.TargetID != "p-b" || ev.SpeechAct != domain.ActRebuttal {
 		t.Fatalf("unexpected event: %+v", ev)
-	}
-	rt := orch.runtimeFor("s-nom")
-	rt.mu.Lock()
-	defer rt.mu.Unlock()
-	if rt.panelTurnCount != 0 || rt.phaseProduced[domain.ArtifactDiscussionFrame] || rt.phaseProduced[domain.ArtifactDebatePositions] {
-		t.Fatalf("non-panel nomination mutated panel/phase counters: panel=%d produced=%v", rt.panelTurnCount, rt.phaseProduced)
 	}
 	driver.mu.Lock()
 	defer driver.mu.Unlock()

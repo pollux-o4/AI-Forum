@@ -37,7 +37,7 @@ func TestData001SchemaFileAndCoreDefs(t *testing.T) {
 		"SessionStatus", "ParticipantRole", "FrameAuthor", "SpeechAct", "InterventionKind",
 		"QuestionKind", "ContributionKind", "QaItemStatus", "Engine", "VenueTheme",
 		"PhaseSpec", "ForumBlueprint", "Perspective", "Participant", "DiscussionFrame",
-		"Evidence", "Issue", "PresentationArtifact", "IssueSummary", "ReusableTurnState",
+		"Evidence", "Issue", "Point", "Carried",
 		"StageChoreography", "StageEvent", "Intervention", "AudienceContribution",
 		"HigherOrderAnswer", "QaBoardItem", "ForumProceedings", "ForumSession",
 		"Criterion", "OptionScore", "Option", "ExpertView", "Flip", "Decision", "SessionSnapshot",
@@ -103,6 +103,12 @@ func TestData001CoreModelRoundTrip(t *testing.T) {
 		t.Fatalf("unexpected participants after round-trip: %+v", participants)
 	}
 
+	point := domain.Point{
+		ID: "iss-1", Title: "Ops cost", Why: "Maintenance burden",
+		RaisedBy: "p1", Status: domain.PointContested, Stand: "Automate audits", StandBy: "g1",
+		Evidence: []string{"80% lower cost"}, Moves: 1, Seq: 2,
+	}
+	carried := domain.Carried{SessionID: "sess-0", Topic: "Prior topic", Chosen: "local", Points: domain.Board{point}}
 	frame := domain.DiscussionFrame{
 		ID:            "frame-1",
 		SessionID:     "sess-1",
@@ -112,45 +118,17 @@ func TestData001CoreModelRoundTrip(t *testing.T) {
 		ScopeAndRules: []string{"Cite concrete evidence"},
 		Subtopics:     []string{"Economics", "Security"},
 		TensionAxes:   []string{"speed vs trust"},
+		Carried:       &carried,
 		CreatedAt:     now,
 	}
 	if err := roundTrip(t, "DiscussionFrame", frame).ValidateEnvelope(); err != nil {
 		t.Fatalf("DiscussionFrame envelope invalid after round-trip: %v", err)
 	}
 
-	pres := domain.PresentationArtifact{
-		ID:            "pres-1",
-		SessionID:     "sess-1",
-		SchemaVersion: domain.SchemaVersion,
-		SpeakerID:     "p1",
-		Subtopic:      "Economics",
-		Monologue:     "Inference costs dropped steeply.",
-		Evidence:      []domain.Evidence{{ID: "ev-1", Summary: "80% lower cost", SourceRef: "bench-2026"}},
-		Issues:        []domain.Issue{{ID: "iss-1", Title: "Ops cost", Description: "Maintenance burden", RaisedBy: "p1"}},
-		Summary:       "Cost curve favors small teams.",
-		CreatedAt:     now,
-	}
-	if err := roundTrip(t, "PresentationArtifact", pres).ValidateEnvelope(); err != nil {
-		t.Fatalf("PresentationArtifact envelope invalid after round-trip: %v", err)
-	}
-
-	summary, err := pres.ToIssueSummary("sum-1", "sess-1", now)
-	if err != nil {
-		t.Fatalf("ToIssueSummary failed: %v", err)
-	}
-	if err := roundTrip(t, "IssueSummary", summary).Validate(); err != nil {
-		t.Fatalf("IssueSummary invalid after round-trip: %v", err)
-	}
-
-	turnState := roundTrip(t, "ReusableTurnState", domain.ReusableTurnState{
-		ParticipantID: "p1",
-		TurnThreadID:  "thread-p1",
-		TurnCount:     2,
-		MemoryDigest:  "Raised cost issue",
-		ActiveClaims:  []string{"claim-1"},
-	})
-	if turnState.TurnCount != 2 {
-		t.Fatalf("unexpected TurnCount: %d", turnState.TurnCount)
+	evList := []domain.Evidence{{ID: "ev-1", Summary: "80% lower cost", SourceRef: "bench-2026"}}
+	raisedList := []domain.Issue{{ID: "iss-1", Title: "Ops cost", Description: "Maintenance burden", RaisedBy: "p1"}}
+	if got := roundTrip(t, "Point", point); got.ID != point.ID || got.Status != point.Status || got.Seq != point.Seq {
+		t.Fatalf("unexpected point after round-trip: %+v", got)
 	}
 
 	event := domain.StageEvent{
@@ -164,6 +142,8 @@ func TestData001CoreModelRoundTrip(t *testing.T) {
 		SpeechAct:     domain.ActFrame,
 		Summary:       "Opened forum",
 		Body:          "Welcome to the forum.",
+		Evidence:      evList,
+		Raised:        raisedList,
 		Choreography: &domain.StageChoreography{
 			SpotlightID: "p1",
 			FocusTarget: "stage",
@@ -237,19 +217,16 @@ func TestData001CoreModelRoundTrip(t *testing.T) {
 		t.Fatalf("Decide failed: %v", err)
 	}
 	proc := domain.ForumProceedings{
-		ID:               "proc-1",
-		SessionID:        "sess-1",
-		SchemaVersion:    domain.SchemaVersion,
-		Topic:            "Local-first AI Forums",
-		Frame:            frame,
-		KeyEvidence:      pres.Evidence,
-		Issues:           pres.Issues,
-		Agreements:       []string{"Use SQLite locally"},
-		OpenTradeoffs:    []string{"Local vs cloud sync"},
-		TopQA:            []domain.QaBoardItem{qa},
-		SpinOffSeedTopic: []string{"Multi-node sync"},
-		Decision:         &decision,
-		CreatedAt:        now,
+		ID:            "proc-1",
+		SessionID:     "sess-1",
+		SchemaVersion: domain.SchemaVersion,
+		Topic:         "Local-first AI Forums",
+		Frame:         frame,
+		KeyEvidence:   evList,
+		Points:        domain.Board{point},
+		TopQA:         []domain.QaBoardItem{qa},
+		Decision:      &decision,
+		CreatedAt:     now,
 	}
 	if err := roundTrip(t, "ForumProceedings", proc).Validate(); err != nil {
 		t.Fatalf("ForumProceedings invalid after round-trip: %v", err)
@@ -293,12 +270,12 @@ func TestData001CoreModelRoundTrip(t *testing.T) {
 	}
 
 	snap := domain.SessionSnapshot{
-		Session:        session,
-		Frame:          &frame,
-		IssueSummaries: []domain.IssueSummary{summary},
-		StageEvents:    []domain.StageEvent{event},
-		QaItems:        []domain.QaBoardItem{qa},
-		Proceedings:    &proc,
+		Session:     session,
+		Frame:       &frame,
+		Points:      domain.Board{point},
+		StageEvents: []domain.StageEvent{event},
+		QaItems:     []domain.QaBoardItem{qa},
+		Proceedings: &proc,
 	}
 	roundTrip(t, "SessionSnapshot", snap)
 }
@@ -352,30 +329,6 @@ func TestData001ValidationRejections(t *testing.T) {
 			tc.mutate(&bad)
 			if err := bad.Validate(); err == nil {
 				t.Errorf("expected %s rejection", tc.name)
-			}
-		}
-	})
-
-	t.Run("issue summary rejections", func(t *testing.T) {
-		valid := domain.IssueSummary{
-			ID: "s1", SessionID: "sess-1", SchemaVersion: domain.SchemaVersion,
-			SpeakerID: "p1", Subtopic: "Sub", Summary: "Summary",
-			Evidence:  []domain.Evidence{{ID: "e1", Summary: "Ev"}},
-			Issues:    []domain.Issue{{ID: "i1", Title: "Iss", RaisedBy: "p1"}},
-			CreatedAt: now,
-		}
-		if err := valid.Validate(); err != nil {
-			t.Fatalf("expected valid summary, got %v", err)
-		}
-		for name, mutate := range map[string]func(*domain.IssueSummary){
-			"empty summary":    func(s *domain.IssueSummary) { s.Summary = "" },
-			"missing evidence": func(s *domain.IssueSummary) { s.Evidence = nil },
-			"missing issues":   func(s *domain.IssueSummary) { s.Issues = nil },
-		} {
-			bad := valid
-			mutate(&bad)
-			if err := bad.Validate(); err == nil {
-				t.Errorf("expected %s rejection", name)
 			}
 		}
 	})

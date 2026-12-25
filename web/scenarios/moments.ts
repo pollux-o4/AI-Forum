@@ -1,4 +1,5 @@
 // 녹화한 포럼 한 판에서 원하는 순간을 꺼낸다. 값을 지어내지 않고 잘라 쓰기만 한다.
+import type { Point } from "../src/protocol/board";
 import type {
   Decision,
   HigherOrderAnswer,
@@ -14,7 +15,7 @@ interface Frame {
   phase: number;
   stage: StageEvent["stage"];
   events: number;
-  summaries: number;
+  points: Point[];
   answered: string[];
 }
 
@@ -60,7 +61,7 @@ export function frameAt(index: number): SessionSnapshot {
       current_stage: frame.stage,
       proceedings: done ? last.proceedings : undefined,
     },
-    issue_summaries: last.issue_summaries?.slice(0, frame.summaries),
+    points: frame.points,
     stage_events: events.slice(0, frame.events),
     qa_items: draft.qa_items?.map((item) =>
       frame.answered.includes(item.id)

@@ -62,7 +62,7 @@ export const OpenProceedings: Story = {
   args: { moment: "completed" },
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(await canvas.findByRole("button", { name: "토론 결과 보기" }));
-    const agreements = await canvas.findByRole("heading", { name: "합의 사항" });
+    const agreements = await canvas.findByRole("heading", { name: "정리된 쟁점" });
     await waitFor(() => expect(agreements).toBeVisible());
   },
 };

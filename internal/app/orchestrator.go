@@ -26,20 +26,48 @@ type CreateSessionInput struct {
 }
 
 type sessionRuntime struct {
-	mu                  sync.Mutex
-	stepMu              sync.Mutex
-	sessionMu           sync.Mutex
-	qaMu                sync.Mutex
-	seqMu               sync.Mutex
-	lastSeq             int64
-	turnStates          map[string]*domain.ReusableTurnState
-	pendingIntervention *domain.Intervention
-	panelTurnCount      int
-	phaseProduced       map[domain.ArtifactKey]bool
-	autoCancel          context.CancelFunc
-	autoWake            chan struct{}
-	// drafts holds presentations written together and not yet spoken, by draftKey.
-	drafts map[string]domain.SpeechTurn
+	mu        sync.Mutex // guards picked and autoCancel
+	stepMu    sync.Mutex // one speech is put on stage at a time
+	sessionMu sync.Mutex
+	qaMu      sync.Mutex
+	seqMu     sync.Mutex
+
+	picked     *domain.Intervention // the speaker the user chose to hear next
+	autoCancel context.CancelFunc
+	autoWake   chan struct{}
+
+	speeches ahead[domain.SpeechTurn]
+	verdicts ahead[domain.Decision]
+}
+
+// pending shows the user's pick without using it up.
+func (rt *sessionRuntime) pending() *domain.Intervention {
+	rt.mu.Lock()
+	defer rt.mu.Unlock()
+	return rt.picked
+}
+
+func (rt *sessionRuntime) takePending() *domain.Intervention {
+	rt.mu.Lock()
+	defer rt.mu.Unlock()
+	picked := rt.picked
+	rt.picked = nil
+	return picked
+}
+
+// restore은 발언 생성이 실패했을 때 지목을 되돌려, 다시 시도하면 이어지게 한다.
+func (rt *sessionRuntime) restore(picked *domain.Intervention) {
+	rt.mu.Lock()
+	defer rt.mu.Unlock()
+	if rt.picked == nil {
+		rt.picked = picked
+	}
+}
+
+// dropWork cancels whatever is still being written.
+func (rt *sessionRuntime) dropWork() {
+	rt.speeches.only()
+	rt.verdicts.only()
 }
 
 // OrchestratorOption configures optional Orchestrator behavior.
@@ -146,12 +174,7 @@ func (o *Orchestrator) runtimeFor(sessionID string) *sessionRuntime {
 	defer o.mu.Unlock()
 	rt, ok := o.runtimes[sessionID]
 	if !ok {
-		rt = &sessionRuntime{
-			turnStates:    make(map[string]*domain.ReusableTurnState),
-			phaseProduced: make(map[domain.ArtifactKey]bool),
-			drafts:        make(map[string]domain.SpeechTurn),
-			autoWake:      make(chan struct{}, 1),
-		}
+		rt = &sessionRuntime{autoWake: make(chan struct{}, 1)}
 		o.runtimes[sessionID] = rt
 	}
 	return rt
@@ -275,44 +298,17 @@ func (o *Orchestrator) speakNext(ctx context.Context, rt *sessionRuntime, snap d
 	if err != nil {
 		return domain.SessionSnapshot{}, err
 	}
-	if phase.Stage != domain.StagePanel {
-		if pending := o.takePendingIntervention(rt); pending != nil {
-			return o.stepPendingIntervention(ctx, snap, phase, pending)
-		}
+	if picked := rt.takePending(); picked != nil {
+		return o.stepNominated(ctx, rt, snap, phase, picked)
 	}
-
 	if fn, ok := o.phaseSteps()[phase.Stage]; ok {
 		return fn(ctx, snap, phase)
 	}
 	return o.stepPanel(ctx, snap, phase)
 }
 
-// restorePendingIntervention은 발언 생성이 실패했을 때 지목을 되돌려, 다시 시도하면 이어지게 한다.
-func (o *Orchestrator) restorePendingIntervention(rt *sessionRuntime, pending *domain.Intervention) {
-	rt.mu.Lock()
-	defer rt.mu.Unlock()
-	if rt.pendingIntervention == nil {
-		rt.pendingIntervention = pending
-	}
-}
-
-func (o *Orchestrator) takePendingIntervention(rt *sessionRuntime) *domain.Intervention {
-	rt.mu.Lock()
-	defer rt.mu.Unlock()
-	pending := rt.pendingIntervention
-	rt.pendingIntervention = nil
-	return pending
-}
-
-func (o *Orchestrator) advancePhaseLocked(ctx context.Context, session *domain.ForumSession, userOverride bool) error {
-	rt := o.runtimeFor(session.ID)
-	rt.mu.Lock()
-	produced := make(map[domain.ArtifactKey]bool, len(rt.phaseProduced))
-	for k, v := range rt.phaseProduced {
-		produced[k] = v
-	}
-	rt.mu.Unlock()
-
+// advancePhase moves to the next phase once its artifact exists. A nil produced means the user decided.
+func (o *Orchestrator) advancePhase(ctx context.Context, session *domain.ForumSession, produced map[domain.ArtifactKey]bool) error {
 	expectedIdx := session.CurrentPhaseIndex
 	updated, err := o.mutateSession(ctx, session.ID, func(s *domain.ForumSession) error {
 		if s.CurrentPhaseIndex != expectedIdx {
@@ -323,7 +319,7 @@ func (o *Orchestrator) advancePhaseLocked(ctx context.Context, session *domain.F
 		if nextIdx >= len(s.Blueprint.Phases) {
 			return nil
 		}
-		if err := s.Blueprint.ValidateAdvance(s.CurrentPhaseIndex, nextIdx, produced, userOverride); err != nil {
+		if err := s.Blueprint.ValidateAdvance(s.CurrentPhaseIndex, nextIdx, produced, produced == nil); err != nil {
 			return err
 		}
 		s.CurrentPhaseIndex = nextIdx

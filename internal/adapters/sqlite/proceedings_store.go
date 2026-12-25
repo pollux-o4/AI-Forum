@@ -28,23 +28,14 @@ func saveProceedingsTx(ctx context.Context, tx *sql.Tx, p domain.ForumProceeding
 	if err != nil {
 		return err
 	}
-	issJSON, err := marshalJSON(p.Issues, "[]")
-	if err != nil {
-		return err
-	}
-	agrJSON, err := marshalJSON(p.Agreements, "[]")
-	if err != nil {
-		return err
-	}
-	otJSON, err := marshalJSON(p.OpenTradeoffs, "[]")
-	if err != nil {
-		return err
+	pointsJSON := ""
+	if len(p.Points) > 0 {
+		pointsJSON, err = marshalJSON(p.Points, "")
+		if err != nil {
+			return err
+		}
 	}
 	qaJSON, err := marshalJSON(p.TopQA, "[]")
-	if err != nil {
-		return err
-	}
-	spJSON, err := marshalJSON(p.SpinOffSeedTopic, "[]")
 	if err != nil {
 		return err
 	}
@@ -55,24 +46,21 @@ func saveProceedingsTx(ctx context.Context, tx *sql.Tx, p domain.ForumProceeding
 	_, err = tx.ExecContext(ctx, `
 INSERT INTO proceedings (
 	id, session_id, schema_version, topic, frame_json, key_evidence_json,
-	issues_json, agreements_json, open_tradeoffs_json, top_qa_json, spinoff_seed_topics_json, decision_json, created_at
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+	points_json, top_qa_json, decision_json, created_at
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT(session_id) DO UPDATE SET
 	id = excluded.id,
 	schema_version = excluded.schema_version,
 	topic = excluded.topic,
 	frame_json = excluded.frame_json,
 	key_evidence_json = excluded.key_evidence_json,
-	issues_json = excluded.issues_json,
-	agreements_json = excluded.agreements_json,
-	open_tradeoffs_json = excluded.open_tradeoffs_json,
+	points_json = excluded.points_json,
 	top_qa_json = excluded.top_qa_json,
-	spinoff_seed_topics_json = excluded.spinoff_seed_topics_json,
 	decision_json = excluded.decision_json,
 	created_at = excluded.created_at
 `,
 		p.ID, p.SessionID, p.SchemaVersion, p.Topic, frameJSON, evJSON,
-		issJSON, agrJSON, otJSON, qaJSON, spJSON, decisionJSON, formatTime(p.CreatedAt),
+		pointsJSON, qaJSON, decisionJSON, formatTime(p.CreatedAt),
 	)
 	if err != nil {
 		return fmt.Errorf("upsert proceedings: %w", err)
@@ -82,20 +70,17 @@ ON CONFLICT(session_id) DO UPDATE SET
 
 func (s *Store) loadProceedings(ctx context.Context, sessionID string) (*domain.ForumProceedings, error) {
 	var (
-		p         domain.ForumProceedings
-		frameJSON string
-		evJSON    string
-		issJSON   string
-		agrJSON   string
-		otJSON    string
-		qaJSON    string
-		spJSON    string
-		decision  string
-		createdAt string
+		p          domain.ForumProceedings
+		frameJSON  string
+		evJSON     string
+		pointsJSON string
+		qaJSON     string
+		decision   string
+		createdAt  string
 	)
 	err := s.stmts.loadProceedings.QueryRowContext(ctx, sessionID).Scan(
 		&p.ID, &p.SessionID, &p.SchemaVersion, &p.Topic,
-		&frameJSON, &evJSON, &issJSON, &agrJSON, &otJSON, &qaJSON, &spJSON, &decision, &createdAt,
+		&frameJSON, &evJSON, &pointsJSON, &qaJSON, &decision, &createdAt,
 	)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
@@ -109,11 +94,8 @@ func (s *Store) loadProceedings(ctx context.Context, sessionID string) (*domain.
 	}{
 		{frameJSON, &p.Frame},
 		{evJSON, &p.KeyEvidence},
-		{issJSON, &p.Issues},
-		{agrJSON, &p.Agreements},
-		{otJSON, &p.OpenTradeoffs},
+		{pointsJSON, &p.Points},
 		{qaJSON, &p.TopQA},
-		{spJSON, &p.SpinOffSeedTopic},
 		{decision, &p.Decision},
 	}
 	for _, f := range fields {

@@ -61,11 +61,11 @@ func (d HostedDriver) GenerateTurn(ctx context.Context, req domain.TurnContext) 
 	turn := said.SpeechTurn
 	turn.SpeakerID, turn.TokenCount = p.ID, done.Tokens
 	turn.Evidence, turn.NewIssues = nil, nil
-	for i, text := range said.Evidence {
-		turn.Evidence = append(turn.Evidence, domain.Evidence{ID: randomID(fmt.Sprintf("ev-%d", i)), Summary: text})
+	for _, text := range said.Evidence {
+		turn.Evidence = append(turn.Evidence, domain.Evidence{Summary: text})
 	}
-	for i, title := range said.Issues {
-		turn.NewIssues = append(turn.NewIssues, domain.Issue{ID: randomID(fmt.Sprintf("iss-%d", i)), Title: title, RaisedBy: p.ID})
+	for _, title := range said.Issues {
+		turn.NewIssues = append(turn.NewIssues, domain.Issue{Title: title})
 	}
 	if strings.TrimSpace(turn.Body) == "" {
 		return domain.SpeechTurn{}, fmt.Errorf("speaker %s said nothing", p.ID)
@@ -88,6 +88,7 @@ func stageTask(stage domain.Stage) string {
 	case domain.StageQA:
 		return "지금은 질의응답이다. 요청에 담긴 질문에 바로 답하고, 얻는 것과 잃는 것을 함께 말한다. act는 answer다."
 	default:
-		return "지금은 패널 토의다. 앞선 발언의 약한 고리를 짚거나 조건을 붙여 받아들인다."
+		return `지금은 패널 토의다. focus가 있으면 그 쟁점 하나에만 답한다. issues에는 결정을 바꿀 만큼 중요한데 board에 없는 쟁점만 적고, 없으면 비운다.
+act는 말의 뜻대로 고른다. 약한 고리를 짚으면 rebuttal, 모르는 것을 물으면 question, 근거를 더하면 evidence, 상대가 맞으면 concession, 두 쪽을 합친 안을 내면 synthesis, 그 밖에는 claim이다. 새로 더할 근거가 없으면 버티지 말고 concession이나 synthesis로 정리한다.`
 	}
 }

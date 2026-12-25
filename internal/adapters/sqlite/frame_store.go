@@ -36,11 +36,18 @@ func saveDiscussionFrameTx(ctx context.Context, tx *sql.Tx, frame domain.Discuss
 	if err != nil {
 		return err
 	}
+	carriedJSON := ""
+	if frame.Carried != nil {
+		carriedJSON, err = marshalJSON(frame.Carried, "")
+		if err != nil {
+			return err
+		}
+	}
 	_, err = tx.ExecContext(ctx, `
 INSERT INTO discussion_frames (
 	id, session_id, schema_version, framed_by,
-	core_questions_json, scope_and_rules_json, subtopics_json, tension_axes_json, created_at
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+	core_questions_json, scope_and_rules_json, subtopics_json, tension_axes_json, carried_json, created_at
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT(session_id) DO UPDATE SET
 	id = excluded.id,
 	schema_version = excluded.schema_version,
@@ -49,10 +56,11 @@ ON CONFLICT(session_id) DO UPDATE SET
 	scope_and_rules_json = excluded.scope_and_rules_json,
 	subtopics_json = excluded.subtopics_json,
 	tension_axes_json = excluded.tension_axes_json,
+	carried_json = excluded.carried_json,
 	created_at = excluded.created_at
 `,
 		frame.ID, frame.SessionID, frame.SchemaVersion, string(frame.FramedBy),
-		cq, sr, st, ta, formatTime(frame.CreatedAt),
+		cq, sr, st, ta, carriedJSON, formatTime(frame.CreatedAt),
 	)
 	if err != nil {
 		return fmt.Errorf("upsert discussion frame: %w", err)
@@ -62,14 +70,15 @@ ON CONFLICT(session_id) DO UPDATE SET
 
 func (s *Store) loadDiscussionFrame(ctx context.Context, sessionID string) (*domain.DiscussionFrame, error) {
 	var (
-		f         domain.DiscussionFrame
-		framedBy  string
-		cq, sr    string
-		st, ta    string
-		createdAt string
+		f           domain.DiscussionFrame
+		framedBy    string
+		cq, sr      string
+		st, ta      string
+		carriedJSON string
+		createdAt   string
 	)
 	err := s.stmts.loadDiscussionFrame.QueryRowContext(ctx, sessionID).Scan(
-		&f.ID, &f.SessionID, &f.SchemaVersion, &framedBy, &cq, &sr, &st, &ta, &createdAt,
+		&f.ID, &f.SessionID, &f.SchemaVersion, &framedBy, &cq, &sr, &st, &ta, &carriedJSON, &createdAt,
 	)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
@@ -89,6 +98,11 @@ func (s *Store) loadDiscussionFrame(ctx context.Context, sessionID string) (*dom
 	}
 	if err := unmarshalJSON(ta, &f.TensionAxes); err != nil {
 		return nil, err
+	}
+	if carriedJSON != "" {
+		if err := unmarshalJSON(carriedJSON, &f.Carried); err != nil {
+			return nil, err
+		}
 	}
 	if f.CreatedAt, err = parseTime(createdAt); err != nil {
 		return nil, err

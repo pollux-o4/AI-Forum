@@ -30,38 +30,6 @@ func TestForum001OpeningFramePresentationSegmentsAndTurnReuse(t *testing.T) {
 			t.Fatal("expected invalid frame author to fail")
 		}
 	})
-
-	t.Run("presentation requires both monologue segment and core evidence/issues segment", func(t *testing.T) {
-		valid := domain.PresentationArtifact{
-			SpeakerID: "p1",
-			Subtopic:  "배포 경제학",
-			Monologue: "추론 단가 하락이 마이크로 버티컬 제품의 손익분기점을 바꿨다.",
-			Evidence:  []domain.Evidence{{ID: "ev-1", Summary: "토큰 단가 18개월간 80% 하락"}},
-			Issues:    []domain.Issue{{ID: "iss-1", Title: "유지보수 비용 역전", RaisedBy: "p1"}},
-		}
-		if err := valid.Validate(); err != nil {
-			t.Fatalf("expected complete 2-segment presentation to pass, got: %v", err)
-		}
-
-		missingEvidence := valid
-		missingEvidence.Evidence = nil
-		if err := missingEvidence.Validate(); err == nil {
-			t.Fatal("expected presentation without evidence segment to be rejected")
-		}
-	})
-
-	t.Run("expert AI reuses turn thread across presentation, panel, and Q&A", func(t *testing.T) {
-		state := domain.ReusableTurnState{
-			ParticipantID: "p1",
-			TurnThreadID:  "thread-p1",
-		}
-		state.Reuse("발표: 추론 단가 하락 근거 제시", "마이크로 버티컬 수익화 가능")
-		state.Reuse("패널: 보안 비용 반론에 자동화 감사 대안 제시", "자동 감사로 고정비 절감")
-
-		if state.TurnThreadID != "thread-p1" || state.TurnCount != 2 || len(state.ActiveClaims) != 2 {
-			t.Fatalf("unexpected reusable turn state: %+v", state)
-		}
-	})
 }
 
 func TestForum002CompoundingQaBoardAndHigherOrderAnswer(t *testing.T) {

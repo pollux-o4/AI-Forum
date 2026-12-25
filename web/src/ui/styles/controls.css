@@ -88,7 +88,7 @@
     transition: transform 380ms var(--ease-soft);
   }
   .segment {
-    @apply relative min-h-9 min-w-0 flex-1 cursor-pointer rounded-full px-2 text-sm font-medium text-muted;
+    @apply relative min-h-9 min-w-0 flex-1 cursor-pointer rounded-full px-1 text-sm font-medium text-muted;
     transition: color 200ms ease-out;
   }
   .segment > span {

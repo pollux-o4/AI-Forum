@@ -2,29 +2,53 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn } from "storybook/test";
 import { at } from "../../scenarios/moments";
 import type { ForumProceedings } from "../protocol/forum";
+import { shortName } from "../protocol/labels";
 import { ProceedingsModal } from "./ProceedingsModal";
 
-const proceedings = at("completed").proceedings as ForumProceedings;
+const { session, proceedings: result } = at("completed");
+const proceedings = result as ForumProceedings;
+const speakerName = (id: string) =>
+  shortName(session.participants.find((person) => person.id === id)?.name ?? "연사");
 
 const meta = {
   title: "조합/토론 결과",
   component: ProceedingsModal,
   tags: ["!autodocs"],
-  args: { proceedings, onClose: fn(), onDownloadMarkdown: fn(), onStartSpinOff: fn() },
+  args: { proceedings, onClose: fn(), onDownloadMarkdown: fn(), speakerName, onFollowUp: fn() },
 } satisfies Meta<typeof ProceedingsModal>;
 export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Default: Story = { name: "기본" };
-export const NoConclusion: Story = {
-  name: "합의가 없음",
-  args: { proceedings: { ...proceedings, agreements: [], open_tradeoffs: [] } },
+export const NothingSettled: Story = {
+  name: "정리된 쟁점이 없음",
+  args: { proceedings: { ...proceedings, points: [] } },
 };
-export const SpinOff: Story = {
-  name: "남은 쟁점으로 새 포럼",
-  args: { proceedings: { ...proceedings, open_tradeoffs: ["전환 비용은 누가 부담하는가"] } },
+export const FollowUp: Story = {
+  name: "실행 결과를 적고 후속 포럼 만들기",
   play: async ({ args, canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole("button", { name: "이 주제로 새 포럼" }));
-    await expect(args.onStartSpinOff).toHaveBeenCalledWith("전환 비용은 누가 부담하는가");
+    await userEvent.type(canvas.getByLabelText("실행 결과 (선택)"), "생각보다 비쌌다");
+    await userEvent.click(canvas.getByRole("button", { name: "후속 포럼 만들기" }));
+    await expect(args.onFollowUp).toHaveBeenCalledWith({
+      topic: undefined,
+      outcome: "생각보다 비쌌다",
+    });
   },
 };
+export const OnePoint: Story = {
+  name: "남은 쟁점 하나로 새 포럼",
+  args: {
+    proceedings: {
+      ...proceedings,
+      points: [{ id: "cost", title: "전환 비용은 누가 부담하는가", status: "contested", seq: 3 }],
+    },
+  },
+  play: async ({ args, canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: /이 주제로 새 포럼/ }));
+    await expect(args.onFollowUp).toHaveBeenCalledWith({
+      topic: "전환 비용은 누가 부담하는가",
+      outcome: undefined,
+    });
+  },
+};
+export const Watching: Story = { name: "남이 연 포럼의 결과", args: { onFollowUp: undefined } };

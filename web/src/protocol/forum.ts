@@ -1,4 +1,5 @@
 // 포럼 프로토콜 모듈 재수출 창구 (외부 import 경로 및 이름 불변).
+export { POINT_STATUSES, type Point } from "./board";
 export type { Decision, DecisionOption } from "./decision";
 export {
   CONTRIBUTION_KINDS,
@@ -19,6 +20,7 @@ export {
   type ControlMode,
   ENGINES,
   EXECUTION_MODES,
+  type FollowUp,
   type ForumBlueprint,
   type ForumProceedings,
   type ForumSession,
@@ -39,11 +41,9 @@ export {
   INTERVENTION_KINDS,
   type Intervention,
   type InterventionKind,
-  type IssueSummary,
   SPEECH_ACTS,
   type SpeechAct,
   type StageEvent,
-  validateIssueSummary,
 } from "./turn";
 export { VENUE_CATALOG, VENUE_THEMES, type VenueTheme } from "./venue";
 export {
