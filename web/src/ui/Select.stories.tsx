@@ -22,7 +22,7 @@ const meta = {
   component: Select,
   render: Stateful,
   args: {
-    label: "반론할 상대",
+    label: "반론 대상",
     className: "w-full",
     options: [
       { id: "han", label: "한지우에게" },
@@ -37,7 +37,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Pick: Story = {
-  name: "눌러서 고르기",
+  name: "눌러서 선택",
   play: async ({ args, canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole("combobox"));
     await userEvent.click(await canvas.findByRole("option", { name: "강태윤에게" }));
@@ -46,7 +46,7 @@ export const Pick: Story = {
   },
 };
 export const Keyboard: Story = {
-  name: "키보드로 고르기",
+  name: "키보드로 선택",
   play: async ({ canvas, userEvent }) => {
     const trigger = canvas.getByRole("combobox");
     trigger.focus();

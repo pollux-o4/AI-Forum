@@ -246,7 +246,7 @@ describe("sync and mapping contracts", () => {
       payload: { opponent_id: "s1" },
     });
     expect(formatKoreanError(new Error("WebSocket connection error"))).toContain("실시간 연결");
-    expect(formatKoreanError(new Error("session not found"))).toContain("찾을 수 없습니다");
-    expect(formatKoreanError(new Error("이미 처리된 질문입니다."))).toBe("이미 처리된 질문입니다.");
+    expect(formatKoreanError(new Error("session not found"))).toContain("찾을 수 없어요");
+    expect(formatKoreanError(new Error("이미 처리된 질문이에요."))).toBe("이미 처리된 질문이에요.");
   });
 });

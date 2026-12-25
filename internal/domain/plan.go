@@ -86,17 +86,17 @@ type Allowance struct {
 // ErrAllowanceSpent means the account has too few credits left this month.
 //
 //nolint:staticcheck // ST1005: 사용자에게 그대로 보이는 한국어 문장이라 마침표로 끝난다.
-var ErrAllowanceSpent = errors.New("이번 달 이용량을 모두 썼습니다.")
+var ErrAllowanceSpent = errors.New("이번 달 이용량을 모두 사용했어요.")
 
 // ErrServiceBusy means today's shared budget for free use is spent.
 //
 //nolint:staticcheck // ST1005: 사용자에게 그대로 보이는 한국어 문장이라 마침표로 끝난다.
-var ErrServiceBusy = errors.New("오늘 준비한 무료 이용량이 모두 쓰였습니다. 내일 다시 열립니다.")
+var ErrServiceBusy = errors.New("오늘 제공하는 무료 이용량이 모두 소진됐어요. 내일 다시 이용할 수 있어요.")
 
 // ErrHostedUnavailable means no model provider is configured, or none of them answered.
 //
 //nolint:staticcheck // ST1005: 사용자에게 그대로 보이는 한국어 문장이라 마침표로 끝난다.
-var ErrHostedUnavailable = errors.New("지금은 AI의 답을 받을 수 없습니다. 잠시 뒤에 다시 해 주세요.")
+var ErrHostedUnavailable = errors.New("현재 AI가 응답할 수 없어요. 잠시 후 다시 시도해 주세요.")
 
 // BillingPeriod returns the monthly period containing now for an allowance anchored at anchor.
 // Anchors on day 29 to 31 fall on the last day of shorter months.

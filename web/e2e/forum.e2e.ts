@@ -9,7 +9,7 @@ test("forum_001 로비에서 물으면 스스로 끝까지 가고 결과를 연�
   await askFromLobby(page, "원격 근무는 계속될까?");
   await page.getByRole("button", { name: "토론 결과 보기" }).click();
   const result = page.getByRole("dialog");
-  await expect(result.getByRole("heading", { name: "합의한 점" })).toBeVisible();
+  await expect(result.getByRole("heading", { name: "합의 사항" })).toBeVisible();
 });
 
 test("twin_002 연사를 다른 연사에게 끌어 놓으면 반론한다", async ({ forum }) => {
@@ -41,24 +41,24 @@ test("forum_001 발언을 기다리는 동안에도 일시정지된다", async (
 
 test("forum_002 합친 질문의 의견은 다시 열어도 남는다", async ({ forum }) => {
   const similar = forum.question(SIMILAR);
-  await similar.getByRole("button", { name: "의견 보태기" }).click();
+  await similar.getByRole("button", { name: "의견 추가" }).click();
   await similar.getByRole("textbox").fill("우리 팀도 겪은 일입니다");
   await similar.getByRole("textbox").press("Enter");
   await expect(similar).toContainText("우리 팀도 겪은 일입니다");
 
   const main = forum.question(MAIN);
   await main.getByRole("button", { name: "더 보기" }).click();
-  await main.getByRole("button", { name: "합치기" }).click();
+  await main.getByRole("button", { name: "통합" }).click();
   await main.getByRole("button", { name: new RegExp(SIMILAR) }).click();
-  await expect(main).toContainText("비슷한 질문 1개 포함");
+  await expect(main).toContainText("유사 질문 1개 포함");
   await forum.page.reload();
   await expect(main).toContainText("우리 팀도 겪은 일입니다");
 });
 
-test("forum_002 답변 듣기를 누르면 연사가 답한다", async ({ forum }) => {
+test("forum_002 답변 요청를 누르면 연사가 답한다", async ({ forum }) => {
   await forum.start();
   const main = forum.question(MAIN);
-  await main.getByRole("button", { name: "답변 듣기" }).click();
+  await main.getByRole("button", { name: "답변 요청" }).click();
   await expect(main).toContainText("답변 완료");
   await expect(forum.stage).toContainText("답변");
 });

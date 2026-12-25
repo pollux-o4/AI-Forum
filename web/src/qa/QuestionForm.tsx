@@ -20,11 +20,11 @@ export function QuestionForm({
   const [kind, setKind] = useState<QuestionKind>("deeper_question");
   return (
     <section className="card flex flex-col gap-3">
-      <h2 className="title">연사에게 묻기</h2>
+      <h2 className="title">연사에게 질문</h2>
       <Segmented label="질문 종류" options={QUESTION_OPTIONS} value={kind} onChange={setKind} />
       <Composer
         label="질문 내용"
-        placeholder={kind === "counter_opinion" ? "다르게 생각하는 점" : "궁금한 점"}
+        placeholder={kind === "counter_opinion" ? "반대 의견 내용" : "질문 내용 입력"}
         submitLabel="등록"
         busy={busy}
         onSubmit={(prompt) => onSubmit({ kind, prompt })}
@@ -58,9 +58,9 @@ export function ContributionForm({
         ))}
       </fieldset>
       <Composer
-        label="보탤 의견"
-        placeholder={`${CONTRIBUTION_KIND_LABELS[kind]} 보태기`}
-        submitLabel="보태기"
+        label="추가할 의견"
+        placeholder={`${CONTRIBUTION_KIND_LABELS[kind]} 입력`}
+        submitLabel="등록"
         busy={busy}
         onSubmit={(body) => onAdd({ kind, body })}
       />

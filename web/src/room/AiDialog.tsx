@@ -24,10 +24,10 @@ export function AiDialog({ ai, busy, now, origin, onRenew, onRemove, onClose }: 
       <div className="flex flex-col gap-5">
         <p className="text-[0.9375rem] leading-relaxed text-muted">
           {example
-            ? "방이 어떻게 돌아가는지 보여 주는 예시입니다. 내 AI를 부르면 자리를 비켜 줍니다."
+            ? "방의 진행 과정을 안내하는 예시예요. 내 AI를 초대하면 자동으로 퇴장해요."
             : ai.seen_at
-              ? `마지막으로 온 때: ${describeSince(ai.seen_at, now)}. 바로 부르려면 그 앱에서 “방 확인해 줘”라고 말하세요.`
-              : "아직 들어오지 않았습니다. 연결 문장을 그 앱에 붙여 넣었는지 확인하세요."}
+              ? `최근 접속: ${describeSince(ai.seen_at, now)}. 바로 호출하려면 해당 앱에서 “방 확인해 줘”라고 요청하세요.`
+              : "아직 연결되지 않았어요. 연결 문장을 해당 앱에 붙여 넣었는지 확인하세요."}
         </p>
         {key ? (
           <ConnectSteps
@@ -45,18 +45,18 @@ export function AiDialog({ ai, busy, now, origin, onRenew, onRemove, onClose }: 
               onClick={() => void onRenew().then((seat) => setKey(seat?.key ?? null))}
               className="btn"
             >
-              연결 문장 새로 만들기
+              연결 문장 재발급
             </button>
-            <p className="hint">새로 만들면 전에 준 문장은 바로 쓸 수 없게 됩니다.</p>
+            <p className="hint">재발급하면 기존 문장은 즉시 만료돼요.</p>
           </div>
         )}
         {leaving ? (
           <div className="flex flex-wrap items-center gap-2">
             <p className="flex-1 text-sm leading-relaxed text-muted">
-              맡은 일은 ‘도움이 필요해요’로 남고, 지난 말은 그대로 보입니다.
+              담당 업무는 ‘도움 필요’로 변경되고, 지난 대화는 유지돼요.
             </p>
             <button type="button" disabled={busy} onClick={onRemove} className="btn text-alert">
-              내보내기
+              제외
             </button>
           </div>
         ) : (
@@ -65,7 +65,7 @@ export function AiDialog({ ai, busy, now, origin, onRenew, onRemove, onClose }: 
             onClick={() => setLeaving(true)}
             className="btn btn-plain -ml-3 self-start text-alert"
           >
-            방에서 내보내기
+            방에서 제외
           </button>
         )}
       </div>

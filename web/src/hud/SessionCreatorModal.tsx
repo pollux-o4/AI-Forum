@@ -19,8 +19,8 @@ interface SessionCreatorModalProps {
 }
 
 const WAYS = [
-  { id: "quick", label: "핵심만 빠르게" },
-  { id: "forum", label: "토론 지켜보기" },
+  { id: "quick", label: "빠른 분석" },
+  { id: "forum", label: "토론 관람" },
 ] as const;
 
 /** 시작하는 한 곳. 결과만 볼지, 토론을 지켜볼지 먼저 고른다. */
@@ -56,7 +56,7 @@ export function SessionCreatorModal(props: SessionCreatorModalProps) {
         onClose={props.onClose}
         actions={
           <button type="button" onClick={() => setResult(null)} className="btn">
-            다른 결정 비교하기
+            새 분석 시작
           </button>
         }
       />
@@ -66,7 +66,7 @@ export function SessionCreatorModal(props: SessionCreatorModalProps) {
   return (
     <Dialog
       key="form"
-      title="새로 시작하기"
+      title="새로 시작"
       onClose={props.onClose}
       actions={
         <div className="flex w-full flex-wrap items-center justify-end gap-x-4 gap-y-2">
@@ -76,7 +76,7 @@ export function SessionCreatorModal(props: SessionCreatorModalProps) {
               onClick={() => onOpenPlans(short)}
               className={`btn btn-plain tabular-nums ${short ? "text-alert" : ""}`}
             >
-              {quick ? "이용량" : "시작할 때 이용량"} {cost} · 남은 양 {left}
+              {quick ? "이용량" : "시작 시 이용량"} {cost} · 잔여 {left}
             </button>
           ) : quick ? null : (
             <button type="button" onClick={() => onOpenPlans(false)} className="btn btn-plain">
@@ -89,7 +89,7 @@ export function SessionCreatorModal(props: SessionCreatorModalProps) {
               onClick={() => onOpenPlans(false)}
               className="btn btn-primary w-full sm:w-auto"
             >
-              내 AI로 쓰는 방법
+              내 AI 이용 방법
             </button>
           ) : quick && short ? (
             <button
@@ -97,7 +97,7 @@ export function SessionCreatorModal(props: SessionCreatorModalProps) {
               onClick={() => onOpenPlans(true)}
               className="btn btn-primary w-full sm:w-auto"
             >
-              이어 쓰는 방법 보기
+              계속 이용하는 방법
             </button>
           ) : (
             <button
@@ -108,12 +108,12 @@ export function SessionCreatorModal(props: SessionCreatorModalProps) {
             >
               {quick ? (
                 busy ? (
-                  <span className="animate-breathe">전문가들이 검토하는 중…</span>
+                  <span className="animate-breathe">전문가 검토 중…</span>
                 ) : (
-                  "분석하기"
+                  "분석 시작"
                 )
               ) : busy ? (
-                "시작하는 중"
+                "시작 중"
               ) : (
                 "토론 시작"
               )}
@@ -123,13 +123,7 @@ export function SessionCreatorModal(props: SessionCreatorModalProps) {
       }
     >
       <div className="flex flex-col gap-7">
-        <Segmented
-          label="시작하는 방식"
-          options={WAYS}
-          value={way}
-          onChange={setWay}
-          disabled={busy}
-        />
+        <Segmented label="시작 방식" options={WAYS} value={way} onChange={setWay} disabled={busy} />
         {quick ? (
           <QuickAnalysisForm
             topic={draft.topic}

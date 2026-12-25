@@ -99,7 +99,7 @@ export function LobbyApp({ connect = connectToLobby }: { connect?: () => LobbyCo
           />
         ) : lobby.failure ? (
           <section role="alert" className="card flex flex-col items-center gap-3 py-10 text-center">
-            <h2 className="title">목록을 불러오지 못했습니다</h2>
+            <h2 className="title">목록을 불러오지 못했어요</h2>
             <p className="text-sm text-muted">{lobby.failure}</p>
             <button type="button" onClick={() => void lobby.reload()} className="btn">
               다시 시도

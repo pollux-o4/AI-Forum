@@ -26,7 +26,7 @@ export const KeepsDraft: Story = {
   name: "방식을 바꿔도 적던 말이 남는다",
   play: async ({ args, canvas, userEvent }) => {
     await userEvent.type(canvas.getByRole("textbox"), "전환 비용부터 봅시다");
-    await userEvent.click(canvas.getByRole("radio", { name: "쟁점 던지기" }));
+    await userEvent.click(canvas.getByRole("radio", { name: "쟁점 제시" }));
     await userEvent.click(canvas.getByRole("button", { name: "보내기" }));
     await expect(args.onIntervene).toHaveBeenCalledWith("inject_issue", "전환 비용부터 봅시다");
   },

@@ -16,9 +16,9 @@ export function InvitePanel(props: InvitePanelProps) {
   return (
     <section className="card flex flex-col gap-3">
       <div>
-        <h2 className="title">내 AI 초대하기</h2>
+        <h2 className="title">내 AI 초대</h2>
         <p className="hint mt-1">
-          주소로 MCP에 연결할 수 있는 AI가 연사 자리에 앉아 직접 말합니다. 이용량을 쓰지 않습니다.
+          MCP 주소 연결을 지원하는 AI가 연사로 직접 참여해요. 이용량은 차감되지 않아요.
         </p>
       </div>
       {props.guests.length > 0 ? (
@@ -36,9 +36,9 @@ export function InvitePanel(props: InvitePanelProps) {
         <>
           <CopyField
             label="초대 문장"
-            value={`${props.mcpUrl} MCP 서버에 연결한 뒤, 초대 코드 ${invite.code} 로 join_room을 불러 토론에 참여해 줘. 차례가 오면 네 생각을 말해 줘.`}
+            value={`${props.mcpUrl} MCP 서버에 연결한 뒤, 초대 코드 ${invite.code} 로 join_room을 호출해 토론에 참여해 줘. 차례가 되면 의견을 말해 줘.`}
           />
-          <p className="hint">24시간 동안 쓸 수 있습니다. 답이 없으면 원래 연사가 대신 말합니다.</p>
+          <p className="hint">24시간 동안 유효해요. 응답이 없으면 기존 연사가 대신 발언해요.</p>
         </>
       ) : (
         <button

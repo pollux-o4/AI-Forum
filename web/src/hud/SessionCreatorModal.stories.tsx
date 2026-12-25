@@ -35,7 +35,7 @@ export const FailedKeepsInput: Story = {
   name: "실패해도 적은 주제가 남는다",
   args: { onCreate: fn(async () => {}) },
   play: async ({ args, canvas, userEvent }) => {
-    const topic = canvas.getByLabelText("무엇을 이야기해 볼까요?");
+    const topic = canvas.getByLabelText("토론 주제");
     await userEvent.click(canvas.getByRole("button", { name: "토론 시작" }));
     await expect(args.onCreate).toHaveBeenCalledOnce();
     await expect(args.onClose).not.toHaveBeenCalled();
@@ -43,14 +43,14 @@ export const FailedKeepsInput: Story = {
   },
 };
 export const Quick: Story = {
-  name: "핵심만 빠르게",
+  name: "빠른 분석",
   args: {
     account: fakeAccount({ credits: 7 }),
     first: { topic: "이사를 갈까?" },
     onAnalyze: fn(async () => ({ id: "a", decision, created_at: "2026-12-01T00:00:00Z" })),
   },
   play: async ({ args, canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole("button", { name: "분석하기" }));
+    await userEvent.click(canvas.getByRole("button", { name: "분석 시작" }));
     await expect(args.onAnalyze).toHaveBeenCalledWith("이사를 갈까?");
     await expect(await canvas.findByText("추천이 바뀌는 조건")).toBeInTheDocument();
   },

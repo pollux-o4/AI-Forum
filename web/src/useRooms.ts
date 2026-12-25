@@ -47,7 +47,7 @@ export function useRooms({ client, openSocket, boot, address }: RoomConnection) 
         setAccount(account);
         setRooms(rooms);
         setRoomId((found ?? rooms[0])?.id ?? null);
-        if (wanted && !found) setNotice("이 기기에서는 볼 수 없는 방입니다.");
+        if (wanted && !found) setNotice("이 기기에서 접근할 수 없는 방이에요.");
       })
       .catch(report);
   }, [address, boot, client, report, setNotice]);

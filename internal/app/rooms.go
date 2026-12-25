@@ -63,7 +63,7 @@ func NewRooms(store domain.RoomStore, events domain.EventBroadcaster, opts ...Ro
 func roomTitle(raw string) (string, error) {
 	title := strings.TrimSpace(raw)
 	if n := utf8.RuneCountInString(title); n < 1 || n > roomTitleMaxRunes {
-		return "", domain.RoomError("방 이름은 1자 이상 40자 이하로 적어 주세요")
+		return "", domain.RoomError("방 이름은 1자 이상 40자 이하로 입력해 주세요")
 	}
 	return title, nil
 }
@@ -79,7 +79,7 @@ func (r *Rooms) Create(ctx context.Context, ownerID, rawTitle string) (domain.Ro
 		return domain.Room{}, err
 	}
 	if len(owned) >= maxRoomsPerAccount {
-		return domain.Room{}, domain.RoomError("방은 20개까지 만들 수 있습니다")
+		return domain.Room{}, domain.RoomError("방은 20개까지 만들 수 있어요")
 	}
 	room := domain.Room{ID: randomID("room"), OwnerID: ownerID, Title: title, CreatedAt: r.now().UTC()}
 	return room, r.store.CreateRoom(ctx, room)
@@ -173,7 +173,7 @@ func (r *Rooms) Configure(ctx context.Context, ownerID, roomID, rawTitle string,
 func (r *Rooms) AddAI(ctx context.Context, ownerID, roomID, name, appName string) (AISeat, error) {
 	name = strings.TrimSpace(name)
 	if n := utf8.RuneCountInString(name); n < 1 || n > aiNameMaxRunes {
-		return AISeat{}, domain.RoomError("AI 이름은 1자 이상 20자 이하로 적어 주세요")
+		return AISeat{}, domain.RoomError("AI 이름은 1자 이상 20자 이하로 입력해 주세요")
 	}
 	seat := AISeat{AI: domain.RoomAI{Name: name, App: truncateChars(appName, aiNameMaxRunes)}, Key: newAccessKey()}
 	view, err := r.change(ctx, ownerID, roomID, func(l *liveRoom) error {
@@ -247,7 +247,7 @@ var ownerKinds = map[domain.PostKind]bool{
 // Act carries out one instruction of the owner.
 func (r *Rooms) Act(ctx context.Context, ownerID, roomID string, p domain.Post) (RoomView, error) {
 	if !ownerKinds[p.Kind] {
-		return RoomView{}, domain.RoomError("할 수 없는 지시입니다")
+		return RoomView{}, domain.RoomError("지원하지 않는 요청이에요")
 	}
 	p.From = domain.FromUser
 	return r.change(ctx, ownerID, roomID, func(l *liveRoom) error { return r.commit(ctx, l, p) })

@@ -20,7 +20,7 @@ type Story = StoryObj<typeof meta>;
 export const EditRoom: Story = {
   name: "기존 방 설정",
   play: async ({ args, canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole("switch", { name: "추천대로 바로 진행" }));
+    await userEvent.click(canvas.getByRole("switch", { name: "추천안 자동 진행" }));
     await userEvent.click(canvas.getByRole("button", { name: "저장" }));
     await expect(args.onSave).toHaveBeenCalledWith(sampleRoomView.room.title, true);
   },

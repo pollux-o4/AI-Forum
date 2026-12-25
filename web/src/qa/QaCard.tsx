@@ -51,7 +51,7 @@ export function QaCard({
         <p className="text-base leading-relaxed font-semibold tracking-[-0.01em]">{item.prompt}</p>
         <p className="hint mt-0.5">
           {QUESTION_KIND_LABELS[item.kind]} · {QA_STATUS_LABELS[status]}
-          {item.merged_from?.length ? ` · 비슷한 질문 ${item.merged_from.length}개 포함` : ""}
+          {item.merged_from?.length ? ` · 유사 질문 ${item.merged_from.length}개 포함` : ""}
         </p>
         {item.contributions?.length ? (
           <ul className="mt-3 flex flex-col gap-1.5 text-[0.9375rem] leading-relaxed text-muted">
@@ -76,7 +76,7 @@ export function QaCard({
               onClick={() => actions.onRequestAnswer(item.id)}
               className="btn btn-tint"
             >
-              답변 듣기
+              답변 요청
             </button>
           ) : null}
           {status === "merged" ? null : (
@@ -86,7 +86,7 @@ export function QaCard({
               onClick={() => toggle("contribute")}
               className="btn btn-plain"
             >
-              의견 보태기
+              의견 추가
             </button>
           )}
           {isOpen ? (
@@ -106,7 +106,7 @@ export function QaCard({
               onClick={() => toggle("merge")}
               className="btn btn-plain"
             >
-              합치기
+              통합
             </button>
           ) : null}
           {more && isOpen ? (
@@ -116,7 +116,7 @@ export function QaCard({
               onClick={() => actions.onDefer(item.id)}
               className="btn btn-plain"
             >
-              나중에
+              보류
             </button>
           ) : null}
         </div>
@@ -132,8 +132,8 @@ export function QaCard({
         {panel === "merge" ? (
           <div className="animate-rise mt-3 flex flex-col gap-2 rounded-3xl bg-fill p-4">
             <p className="hint">
-              이 질문에 합칠 비슷한 질문을 고르세요. 추천과 의견도 함께 옮겨지며, 다시 나눌 수
-              없습니다.
+              이 질문과 통합할 유사 질문을 선택하세요. 추천과 의견도 함께 이동하며, 다시 분리할 수
+              없어요.
             </p>
             {mergeCandidates.map((candidate) => (
               <button

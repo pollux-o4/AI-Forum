@@ -33,7 +33,7 @@ export function RoomComposer(props: RoomComposerProps) {
   };
   return (
     <form
-      aria-label="부탁하기"
+      aria-label="요청 입력"
       onSubmit={(event) => {
         event.preventDefault();
         void send();
@@ -42,8 +42,8 @@ export function RoomComposer(props: RoomComposerProps) {
     >
       {ais.length > 1 ? (
         <fieldset className="flex flex-wrap gap-1">
-          <legend className="sr-only">누구에게</legend>
-          {[{ id: ALL, name: "모두와 의논" }, ...ais].map((option) => (
+          <legend className="sr-only">요청 대상</legend>
+          {[{ id: ALL, name: "전체 논의" }, ...ais].map((option) => (
             <label key={option.id} className="chip">
               <input
                 type="radio"
@@ -65,11 +65,11 @@ export function RoomComposer(props: RoomComposerProps) {
           value={text}
           onChange={(event) => onTextChange(event.target.value)}
           onKeyDown={onKeyDown}
-          aria-label="부탁할 일"
-          placeholder={to ? `${to.name}에게 맡길 일` : "함께 정하고 싶은 일"}
+          aria-label="요청 내용"
+          placeholder={to ? `${to.name}에게 요청할 업무` : "함께 결정할 주제"}
         />
         <button type="submit" disabled={busy || !body} className="btn btn-primary">
-          {to ? "맡기기" : "묻기"}
+          {to ? "요청" : "논의 시작"}
         </button>
       </div>
     </form>

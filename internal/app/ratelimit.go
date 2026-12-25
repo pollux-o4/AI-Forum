@@ -66,7 +66,7 @@ func (rl *RateLimiter) Allow(key string) error {
 		return nil
 	}
 	retryAfter := max(time.Millisecond, time.Duration((1-b.tokens)/rl.rate*float64(time.Second)))
-	return &domain.RateLimitError{RetryAfter: retryAfter, Message: "요청이 너무 잦습니다. 잠시 뒤에 다시 해 주세요"}
+	return &domain.RateLimitError{RetryAfter: retryAfter, Message: "요청이 너무 많아요. 잠시 후 다시 시도해 주세요"}
 }
 
 // sweep drops buckets that have been idle long enough to have refilled. Caller holds rl.mu.

@@ -28,22 +28,22 @@ interface AskCardProps {
 }
 
 const STAGES: Record<Ask["stage"], string> = {
-  opinion: "의견을 듣고 있어요",
-  rebut: "서로의 의견에 답하고 있어요",
-  brief: "의견을 정리하고 있어요",
-  choose: "어떻게 할까요?",
-  work: "일하고 있어요",
-  closed: "끝났어요",
+  opinion: "의견 수렴 중",
+  rebut: "반론 검토 중",
+  brief: "의견 정리 중",
+  choose: "선택 필요",
+  work: "작업 중",
+  closed: "완료",
 };
 
 function headline(ask: Ask, ais: readonly RoomAi[]): string {
-  if (ask.stopped) return "멈췄어요";
+  if (ask.stopped) return "중단됨";
   if (ask.stage === "work") {
-    if (ask.yours) return "확인할 것이 있어요";
+    if (ask.yours) return "확인 필요";
     const working = ask.jobs?.some(
       (job) => ais.find((ai) => ai.id === job.to)?.state === "working",
     );
-    return working ? STAGES.work : "맡겼어요";
+    return working ? STAGES.work : "요청 완료";
   }
   return STAGES[ask.stage];
 }
@@ -93,7 +93,7 @@ export function AskCard(props: AskCardProps) {
 
         {chosen ? (
           <p className="text-[0.9375rem]">
-            <span className="text-muted">고른 안 </span>
+            <span className="text-muted">선택한 안 </span>
             <b className="font-semibold">{chosen.title}</b>
           </p>
         ) : null}
@@ -101,11 +101,11 @@ export function AskCard(props: AskCardProps) {
         {talking && waits.length > 0 ? (
           <div className="flex flex-col gap-2">
             <p className="text-sm leading-relaxed text-muted">
-              <b className="font-semibold text-label">{waits.map(name).join(", ")}</b> 기다리는 중
+              <b className="font-semibold text-label">{waits.map(name).join(", ")}</b> 응답 대기 중
               {isSlow(ask, now) ? (
                 <span className="block">
-                  그 앱에서 “방 확인해 줘”라고 말하면 바로 옵니다. 40분이 지나면 온 의견으로
-                  진행합니다.
+                  해당 앱에서 “방 확인해 줘”라고 요청하면 바로 응답해요. 40분이 지나면 접수된
+                  의견으로 진행해요.
                 </span>
               ) : null}
             </p>
@@ -116,7 +116,7 @@ export function AskCard(props: AskCardProps) {
                 onClick={() => act("skip")}
                 className="btn self-start"
               >
-                기다리지 않고 진행
+                바로 진행
               </button>
             ) : null}
           </div>
@@ -151,18 +151,18 @@ export function AskCard(props: AskCardProps) {
             onClick={() => act("confirm")}
             className="btn btn-primary max-sm:w-full sm:self-start"
           >
-            {reported > 1 ? "모두 확인했어요" : "확인했어요"}
+            {reported > 1 ? "모두 확인" : "확인"}
           </button>
         ) : null}
         {!talking && voices.length > 0 ? (
-          <Fold title={`나온 의견 ${voices.length}개`}>{voices.map(line)}</Fold>
+          <Fold title={`접수된 의견 ${voices.length}개`}>{voices.map(line)}</Fold>
         ) : null}
 
         {closed ? null : open === "add" ? (
           <Composer
-            label="덧붙일 말"
-            placeholder="빠뜨린 조건이나 바뀐 점"
-            submitLabel="덧붙이기"
+            label="추가 내용"
+            placeholder="추가 조건이나 변경 사항"
+            submitLabel="추가"
             busy={busy}
             onSubmit={async (body) => {
               const sent = await act("add", { body });
@@ -172,7 +172,7 @@ export function AskCard(props: AskCardProps) {
           />
         ) : open === "stop" ? (
           <div className="flex flex-wrap items-center gap-2">
-            <p className="flex-1 text-sm text-muted">멈추면 다시 이어 갈 수 없습니다.</p>
+            <p className="flex-1 text-sm text-muted">중단하면 다시 진행할 수 없어요.</p>
             <button type="button" onClick={() => setOpen(null)} className="btn">
               계속하기
             </button>
@@ -182,16 +182,16 @@ export function AskCard(props: AskCardProps) {
               onClick={() => act("stop")}
               className="btn text-alert"
             >
-              멈추기
+              중단
             </button>
           </div>
         ) : (
           <footer className="-mx-3 -mb-2 flex">
             <button type="button" onClick={() => setOpen("add")} className="btn btn-plain">
-              덧붙이기
+              내용 추가
             </button>
             <button type="button" onClick={() => setOpen("stop")} className="btn btn-plain">
-              멈추기
+              중단
             </button>
           </footer>
         )}

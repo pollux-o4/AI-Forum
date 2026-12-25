@@ -22,7 +22,7 @@ export function CopyField({ label, value }: { label: string; value: string }) {
         {value}
         {result === "blocked" ? (
           <span role="status" className="mt-1 block text-muted select-none">
-            브라우저가 복사를 막았습니다. 위 글을 눌러 직접 복사하세요.
+            브라우저가 복사를 차단했어요. 위 내용을 선택해 직접 복사하세요.
           </span>
         ) : null}
       </p>

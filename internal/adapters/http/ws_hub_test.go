@@ -132,7 +132,7 @@ func TestHTTPBodyLimit413(t *testing.T) {
 	}
 }
 
-// The board's "답변 듣기" button sends an empty body: a speaker must answer, once.
+// The board's "답변 요청" button sends an empty body: a speaker must answer, once.
 func Test_forum_002_answer_button_without_body_makes_a_speaker_answer(t *testing.T) {
 	store, err := sqlite.Open(t.TempDir() + "/answer.db")
 	if err != nil {

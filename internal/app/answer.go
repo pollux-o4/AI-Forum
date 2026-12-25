@@ -8,7 +8,7 @@ import (
 )
 
 // ErrQuestionClosed reports a request to answer a question that was already answered or merged.
-var ErrQuestionClosed = errors.New("이미 처리된 질문입니다.")
+var ErrQuestionClosed = errors.New("이미 처리된 질문이에요.")
 
 func answerSpeaker(participants []domain.Participant) domain.Participant {
 	return findSpeakerByRoles(participants, domain.RolePresenter, domain.RoleGuestPanelist, domain.RoleModerator)

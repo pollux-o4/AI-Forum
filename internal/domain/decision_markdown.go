@@ -56,7 +56,7 @@ func (d Decision) ToMarkdown() string {
 		}
 	}
 	if len(d.Caveats) > 0 {
-		b.WriteString("\n## 확인이 필요한 점\n\n")
+		b.WriteString("\n## 확인 필요 사항\n\n")
 		for _, c := range d.Caveats {
 			b.WriteString("- " + c + "\n")
 		}

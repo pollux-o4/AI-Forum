@@ -139,7 +139,7 @@ func (a *Analyst) analyze(ctx context.Context, plan domain.Plan, topic string) (
 		return domain.Analysis{}, unavailable(err)
 	}
 	if len(missing) > 0 {
-		decision.Caveats = append(decision.Caveats, "답을 받지 못해 빠진 관점: "+strings.Join(missing, ", "))
+		decision.Caveats = append(decision.Caveats, "응답이 없어 제외된 관점: "+strings.Join(missing, ", "))
 	}
 	return domain.Analysis{Decision: decision, CreatedAt: time.Now().UTC()}, nil
 }
@@ -226,10 +226,10 @@ func unavailable(cause error) error { return errors.Join(domain.ErrHostedUnavail
 func cleanTopic(topic string) (string, error) {
 	topic = strings.TrimSpace(topic)
 	if topic == "" {
-		return "", errors.New("주제를 적어 주세요. (required)")
+		return "", errors.New("주제를 입력해 주세요. (required)")
 	}
 	if utf8.RuneCountInString(topic) > maxTopicRunes {
-		return "", fmt.Errorf("주제는 %d자까지 적을 수 있습니다. (invalid)", maxTopicRunes)
+		return "", fmt.Errorf("주제는 %d자까지 입력할 수 있어요. (invalid)", maxTopicRunes)
 	}
 	return topic, nil
 }

@@ -45,8 +45,8 @@ export const CallWhilePaused: Story = {
   args: { paused: true },
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(await canvas.findByRole("button", { name: /^서도현, / }));
-    await userEvent.click(await canvas.findByRole("button", { name: "발언권 주기" }));
-    await expect(await canvas.findByRole("alert")).toHaveTextContent("재개하면 바로 발언합니다");
+    await userEvent.click(await canvas.findByRole("button", { name: "발언권 부여" }));
+    await expect(await canvas.findByRole("alert")).toHaveTextContent("재개하면 바로 발언해요");
   },
 };
 export const Finish: Story = {
@@ -62,7 +62,7 @@ export const OpenProceedings: Story = {
   args: { moment: "completed" },
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(await canvas.findByRole("button", { name: "토론 결과 보기" }));
-    const agreements = await canvas.findByRole("heading", { name: "합의한 점" });
+    const agreements = await canvas.findByRole("heading", { name: "합의 사항" });
     await waitFor(() => expect(agreements).toBeVisible());
   },
 };

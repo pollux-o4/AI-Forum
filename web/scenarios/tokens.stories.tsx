@@ -49,7 +49,7 @@ export const Type: Story = {
   name: "글자",
   render: () => (
     <div style={{ display: "grid", gap: 20 }}>
-      <p className="text-3xl font-bold tracking-[-0.025em]">무엇을 결정하고 싶나요?</p>
+      <p className="text-3xl font-bold tracking-[-0.025em]">어떤 결정이 필요하세요?</p>
       <p className="title">무엇이 궁금하세요?</p>
       <p className="text-[1.0625rem] leading-[1.7]">
         발언 본문. 연봉이 오르는 새 회사로 옮길까, 익숙한 지금 회사에 남을까?

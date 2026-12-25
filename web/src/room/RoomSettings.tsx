@@ -48,11 +48,11 @@ export function RoomSettings({ room, busy, onSave, onClose }: RoomSettingsProps)
           <div className="flex items-center justify-between gap-4">
             <span>
               <span id={`${id}-auto`} className="font-medium">
-                추천대로 바로 진행
+                추천안 자동 진행
               </span>
               <span className="hint block">
-                켜면 추천이 나왔을 때 묻지 않고 일을 나눕니다. 결제나 발송은 각 AI 앱이 따로
-                묻습니다.
+                사용하면 추천안이 정해졌을 때 확인 없이 업무를 배정해요. 결제나 발송은 각 AI 앱에서
+                별도로 확인해요.
               </span>
             </span>
             <button

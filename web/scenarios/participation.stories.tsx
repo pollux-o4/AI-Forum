@@ -12,18 +12,18 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Merge: Story = {
-  name: "비슷한 질문이 둘 → 합치면",
+  name: "유사 질문이 둘 → 통합하면",
   play: async ({ canvas, userEvent }) => {
     await userEvent.click((await canvas.findAllByRole("button", { name: "더 보기" }))[0]);
-    await userEvent.click(await canvas.findByRole("button", { name: "합치기" }));
+    await userEvent.click(await canvas.findByRole("button", { name: "통합" }));
     await userEvent.click(await canvas.findByRole("button", { name: /연봉을 올려 달라고/ }));
-    await expect(await canvas.findByText(/비슷한 질문 1개 포함/)).toBeVisible();
+    await expect(await canvas.findByText(/유사 질문 1개 포함/)).toBeVisible();
   },
 };
 export const Answer: Story = {
   name: "답변 대기 → 답변을 들으면",
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click((await canvas.findAllByRole("button", { name: "답변 듣기" }))[0]);
+    await userEvent.click((await canvas.findAllByRole("button", { name: "답변 요청" }))[0]);
     await expect(await canvas.findByText(/답변 완료/)).toBeVisible();
     await expect(canvas.getByRole("region", { name: "발언과 진행" })).toHaveTextContent("답변");
   },
@@ -44,7 +44,7 @@ export const SpeakUp: Story = {
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(await canvas.findByRole("tab", { name: "진행 도구" }));
     await userEvent.type(
-      await canvas.findByRole("textbox", { name: "무대에서 하고 싶은 말" }),
+      await canvas.findByRole("textbox", { name: "발언 내용" }),
       "전환 비용부터 따져 봅시다{Enter}",
     );
     await expect(await canvas.findByText("전환 비용부터 따져 봅시다")).toBeVisible();
@@ -64,6 +64,6 @@ export const Replay: Story = {
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(await canvas.findByRole("tab", { name: "발언 기록" }));
     await userEvent.click(canvas.getAllByRole("button", { name: /함께 풀어 보겠습니다/ })[0]);
-    await expect(await canvas.findByRole("button", { name: "실시간으로 돌아가기" })).toBeVisible();
+    await expect(await canvas.findByRole("button", { name: "실시간으로 이동" })).toBeVisible();
   },
 };

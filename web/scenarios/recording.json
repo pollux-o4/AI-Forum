@@ -32,7 +32,7 @@
           {
             "id": "opening-keynote",
             "stage": "keynote",
-            "title": "여는 말",
+            "title": "개회",
             "purpose": "논의의 큰 틀(핵심 질문·범위·세부 트랙·긴장 축) 설정",
             "execution_mode": "sequential",
             "required_artifact": "discussion_frame",
@@ -59,7 +59,7 @@
           {
             "id": "audience-qa",
             "stage": "qa",
-            "title": "질문과 답",
+            "title": "질의응답",
             "purpose": "청중 보드의 경험·대안 덧붙이기와 upvote 우선순위화로 걸러진 핵심 쟁점 답변",
             "execution_mode": "board_prioritized",
             "required_artifact": "qa_answers",
@@ -75,7 +75,7 @@
       "participants": [
         {
           "id": "keynote-han",
-          "name": "한지우 (여는 사람)",
+          "name": "한지우 (기조 연사)",
           "role": "keynote_speaker",
           "subtopic": "무엇이 아쉬운지 먼저 적어 보기",
           "perspective": {
@@ -87,7 +87,7 @@
         },
         {
           "id": "presenter-seo",
-          "name": "서도현 (세 번 옮긴 사람)",
+          "name": "서도현 (이직 3회)",
           "role": "presenter",
           "subtopic": "지금 옮기면 얻는 것",
           "perspective": {
@@ -111,7 +111,7 @@
         },
         {
           "id": "guest-kang",
-          "name": "강태윤 (돈을 보는 사람)",
+          "name": "강태윤 (재무 담당)",
           "role": "guest_panelist",
           "subtopic": "실제로 남는 돈",
           "perspective": {
@@ -221,7 +221,7 @@
           {
             "id": "opening-keynote",
             "stage": "keynote",
-            "title": "여는 말",
+            "title": "개회",
             "purpose": "논의의 큰 틀(핵심 질문·범위·세부 트랙·긴장 축) 설정",
             "execution_mode": "sequential",
             "required_artifact": "discussion_frame",
@@ -248,7 +248,7 @@
           {
             "id": "audience-qa",
             "stage": "qa",
-            "title": "질문과 답",
+            "title": "질의응답",
             "purpose": "청중 보드의 경험·대안 덧붙이기와 upvote 우선순위화로 걸러진 핵심 쟁점 답변",
             "execution_mode": "board_prioritized",
             "required_artifact": "qa_answers",
@@ -264,7 +264,7 @@
       "participants": [
         {
           "id": "keynote-han",
-          "name": "한지우 (여는 사람)",
+          "name": "한지우 (기조 연사)",
           "role": "keynote_speaker",
           "subtopic": "무엇이 아쉬운지 먼저 적어 보기",
           "perspective": {
@@ -276,7 +276,7 @@
         },
         {
           "id": "presenter-seo",
-          "name": "서도현 (세 번 옮긴 사람)",
+          "name": "서도현 (이직 3회)",
           "role": "presenter",
           "subtopic": "지금 옮기면 얻는 것",
           "perspective": {
@@ -300,7 +300,7 @@
         },
         {
           "id": "guest-kang",
-          "name": "강태윤 (돈을 보는 사람)",
+          "name": "강태윤 (재무 담당)",
           "role": "guest_panelist",
           "subtopic": "실제로 남는 돈",
           "perspective": {
@@ -481,12 +481,12 @@
             },
             {
               "id": "reversible",
-              "name": "되돌리기 쉬움",
+              "name": "복구 용이성",
               "weight": 0.2222222222222222
             },
             {
               "id": "speed",
-              "name": "빠르기",
+              "name": "속도",
               "weight": 0.2222222222222222
             }
           ],
@@ -499,22 +499,22 @@
                 {
                   "criterion_id": "effect",
                   "score": 4,
-                  "reason": "확인하고 나아가므로 큰 변화는 조금 늦게 온다"
+                  "reason": "확인하며 진행하므로 큰 변화는 다소 늦다"
                 },
                 {
                   "criterion_id": "cost",
                   "score": 4,
-                  "reason": "처음에 드는 돈과 힘이 적다"
+                  "reason": "초기 비용과 부담이 적다"
                 },
                 {
                   "criterion_id": "reversible",
                   "score": 5,
-                  "reason": "마음이 바뀌어도 쉽게 돌아올 수 있다"
+                  "reason": "결정을 변경해도 쉽게 복구할 수 있다"
                 },
                 {
                   "criterion_id": "speed",
                   "score": 3,
-                  "reason": "단계를 나누어 시간이 더 걸린다"
+                  "reason": "단계별로 진행해 시간이 더 필요하다"
                 }
               ],
               "total": 4
@@ -527,22 +527,22 @@
                 {
                   "criterion_id": "effect",
                   "score": 2,
-                  "reason": "아쉬운 점이 그대로 남는다"
+                  "reason": "기존 문제가 그대로 남는다"
                 },
                 {
                   "criterion_id": "cost",
                   "score": 5,
-                  "reason": "새로 드는 돈이 거의 없다"
+                  "reason": "추가 비용이 거의 없다"
                 },
                 {
                   "criterion_id": "reversible",
                   "score": 4,
-                  "reason": "되돌릴 일은 없지만 기회가 지나갈 수 있다"
+                  "reason": "복구할 일은 없지만 기회를 놓칠 수 있다"
                 },
                 {
                   "criterion_id": "speed",
                   "score": 5,
-                  "reason": "따로 준비할 것이 없다"
+                  "reason": "별도 준비가 필요 없다"
                 }
               ],
               "total": 3.7777777780000004
@@ -555,22 +555,22 @@
                 {
                   "criterion_id": "effect",
                   "score": 5,
-                  "reason": "달라지는 것이 가장 크다"
+                  "reason": "변화가 가장 크다"
                 },
                 {
                   "criterion_id": "cost",
                   "score": 2,
-                  "reason": "돈과 힘이 한꺼번에 든다"
+                  "reason": "비용과 부담이 한 번에 발생한다"
                 },
                 {
                   "criterion_id": "reversible",
                   "score": 1,
-                  "reason": "아니다 싶어도 되돌리기 어렵다"
+                  "reason": "문제가 있어도 복구하기 어렵다"
                 },
                 {
                   "criterion_id": "speed",
                   "score": 4,
-                  "reason": "한 번에 끝나 결과가 빨리 보인다"
+                  "reason": "한 번에 완료되어 결과를 빨리 확인한다"
                 }
               ],
               "total": 3.222222222
@@ -622,13 +622,13 @@
             }
           ],
           "caveats": [
-            "예시 대본으로 만든 결과입니다. 실제 분석이 아닙니다.",
-            "내 사정에 맞는 금액과 조건은 직접 확인해 주세요."
+            "예시 대본으로 작성한 결과입니다. 실제 분석이 아닙니다.",
+            "실제 금액과 조건은 직접 확인해 주세요."
           ]
         },
         "spinoff_seed_topics": [
-          "연봉이 오르는 새 회사로 옮길까, 익숙한 지금 회사에 남을까? 더 깊이 이야기하기",
-          "지금 옮기면 얻는 것만 따로 이야기하기"
+          "연봉이 오르는 새 회사로 옮길까, 익숙한 지금 회사에 남을까? 심화 토론",
+          "지금 옮기면 얻는 것 집중 토론"
         ],
         "created_at": "2026-12-25T03:01:02.940188492Z"
       },
@@ -1221,12 +1221,12 @@
           },
           {
             "id": "reversible",
-            "name": "되돌리기 쉬움",
+            "name": "복구 용이성",
             "weight": 0.2222222222222222
           },
           {
             "id": "speed",
-            "name": "빠르기",
+            "name": "속도",
             "weight": 0.2222222222222222
           }
         ],
@@ -1239,22 +1239,22 @@
               {
                 "criterion_id": "effect",
                 "score": 4,
-                "reason": "확인하고 나아가므로 큰 변화는 조금 늦게 온다"
+                "reason": "확인하며 진행하므로 큰 변화는 다소 늦다"
               },
               {
                 "criterion_id": "cost",
                 "score": 4,
-                "reason": "처음에 드는 돈과 힘이 적다"
+                "reason": "초기 비용과 부담이 적다"
               },
               {
                 "criterion_id": "reversible",
                 "score": 5,
-                "reason": "마음이 바뀌어도 쉽게 돌아올 수 있다"
+                "reason": "결정을 변경해도 쉽게 복구할 수 있다"
               },
               {
                 "criterion_id": "speed",
                 "score": 3,
-                "reason": "단계를 나누어 시간이 더 걸린다"
+                "reason": "단계별로 진행해 시간이 더 필요하다"
               }
             ],
             "total": 4
@@ -1267,22 +1267,22 @@
               {
                 "criterion_id": "effect",
                 "score": 2,
-                "reason": "아쉬운 점이 그대로 남는다"
+                "reason": "기존 문제가 그대로 남는다"
               },
               {
                 "criterion_id": "cost",
                 "score": 5,
-                "reason": "새로 드는 돈이 거의 없다"
+                "reason": "추가 비용이 거의 없다"
               },
               {
                 "criterion_id": "reversible",
                 "score": 4,
-                "reason": "되돌릴 일은 없지만 기회가 지나갈 수 있다"
+                "reason": "복구할 일은 없지만 기회를 놓칠 수 있다"
               },
               {
                 "criterion_id": "speed",
                 "score": 5,
-                "reason": "따로 준비할 것이 없다"
+                "reason": "별도 준비가 필요 없다"
               }
             ],
             "total": 3.7777777780000004
@@ -1295,22 +1295,22 @@
               {
                 "criterion_id": "effect",
                 "score": 5,
-                "reason": "달라지는 것이 가장 크다"
+                "reason": "변화가 가장 크다"
               },
               {
                 "criterion_id": "cost",
                 "score": 2,
-                "reason": "돈과 힘이 한꺼번에 든다"
+                "reason": "비용과 부담이 한 번에 발생한다"
               },
               {
                 "criterion_id": "reversible",
                 "score": 1,
-                "reason": "아니다 싶어도 되돌리기 어렵다"
+                "reason": "문제가 있어도 복구하기 어렵다"
               },
               {
                 "criterion_id": "speed",
                 "score": 4,
-                "reason": "한 번에 끝나 결과가 빨리 보인다"
+                "reason": "한 번에 완료되어 결과를 빨리 확인한다"
               }
             ],
             "total": 3.222222222
@@ -1362,13 +1362,13 @@
           }
         ],
         "caveats": [
-          "예시 대본으로 만든 결과입니다. 실제 분석이 아닙니다.",
-          "내 사정에 맞는 금액과 조건은 직접 확인해 주세요."
+          "예시 대본으로 작성한 결과입니다. 실제 분석이 아닙니다.",
+          "실제 금액과 조건은 직접 확인해 주세요."
         ]
       },
       "spinoff_seed_topics": [
-        "연봉이 오르는 새 회사로 옮길까, 익숙한 지금 회사에 남을까? 더 깊이 이야기하기",
-        "지금 옮기면 얻는 것만 따로 이야기하기"
+        "연봉이 오르는 새 회사로 옮길까, 익숙한 지금 회사에 남을까? 심화 토론",
+        "지금 옮기면 얻는 것 집중 토론"
       ],
       "created_at": "2026-12-25T03:01:02.940188492Z"
     }

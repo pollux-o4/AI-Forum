@@ -28,11 +28,11 @@ export const GUIDES: readonly Guide[] = [
   {
     id: "claude",
     name: "클로드",
-    before: "클로드 설정의 커넥터에서 맞춤 커넥터를 추가하고 이 주소를 넣으세요.",
+    before: "클로드 설정의 커넥터에서 맞춤 커넥터를 추가하고 이 주소를 입력하세요.",
     sentence: () =>
       "방금 연결한 방의 check_room으로 할 일을 확인해서 하고, 1시간마다 다시 확인하도록 예약해 줘.",
   },
-  { id: "other", name: "그 밖의 AI", sentence: bySeat },
+  { id: "other", name: "기타 AI", sentence: bySeat },
 ];
 
 interface Connection {

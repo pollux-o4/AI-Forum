@@ -43,7 +43,7 @@ func accountFrom(ctx context.Context) (domain.Account, bool) {
 func signedInAccount(w http.ResponseWriter, r *http.Request) (domain.Account, bool) {
 	account, ok := accountFrom(r.Context())
 	if !ok {
-		writeCoded(w, http.StatusUnauthorized, "no_account", "다시 열어 주세요.")
+		writeCoded(w, http.StatusUnauthorized, "no_account", "새로고침해 주세요.")
 	}
 	return account, ok
 }
@@ -103,7 +103,7 @@ func (h *apiHandler) gate(next http.Handler) http.Handler {
 func (h *apiHandler) accountGate(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if changesState(r.Method) && r.URL.Path != billingEventPath && crossOrigin(r) {
-			writeCoded(w, http.StatusForbidden, "cross_origin", "다른 사이트에서 온 요청은 받지 않습니다.")
+			writeCoded(w, http.StatusForbidden, "cross_origin", "외부 사이트의 요청은 허용하지 않아요.")
 			return
 		}
 		if changesState(r.Method) && r.URL.Path != billingEventPath {
@@ -139,7 +139,7 @@ func (h *apiHandler) accountGate(next http.Handler) http.Handler {
 			setAccountCookie(w, r, key)
 			account = opened
 		case errors.Is(err, domain.ErrNotFound):
-			writeCoded(w, http.StatusUnauthorized, "no_account", "다시 열어 주세요.")
+			writeCoded(w, http.StatusUnauthorized, "no_account", "새로고침해 주세요.")
 			return
 		default:
 			writeStatusError(w, err)
@@ -170,7 +170,7 @@ func (h *apiHandler) owned(next http.HandlerFunc) http.HandlerFunc {
 			return
 		}
 		if owner != account.ID {
-			writeCoded(w, http.StatusForbidden, "not_owner", "이 포럼을 연 사람만 바꿀 수 있습니다.")
+			writeCoded(w, http.StatusForbidden, "not_owner", "포럼 개설자만 변경할 수 있어요.")
 			return
 		}
 		next(w, r)

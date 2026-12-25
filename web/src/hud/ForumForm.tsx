@@ -68,7 +68,7 @@ export function ForumForm({ draft, hosted, onSubmit }: ForumFormProps) {
   return (
     <form id="new-forum" onSubmit={submit} className="flex flex-col gap-7">
       <label className="flex flex-col gap-2">
-        <span className="title">무엇을 이야기해 볼까요?</span>
+        <span className="title">토론 주제</span>
         <input
           value={draft.topic}
           maxLength={TOPIC_LIMIT}
@@ -79,21 +79,20 @@ export function ForumForm({ draft, hosted, onSubmit }: ForumFormProps) {
       </label>
       {hosted ? (
         <div className="flex flex-col gap-3">
-          <span className="title">연사의 말</span>
+          <span className="title">발언 방식</span>
           <Segmented
-            label="연사의 말"
+            label="발언 방식"
             options={SPEECHES}
             value={value.engine}
             onChange={draft.setEngine}
           />
           {value.engine === "demo" ? (
-            <p className="hint">정해진 문장으로 진행을 둘러봅니다. 실제 분석이 아닙니다.</p>
+            <p className="hint">정해진 대본으로 진행 과정을 체험해요. 실제 분석이 아니에요.</p>
           ) : null}
         </div>
       ) : (
         <p className="hint">
-          이 서버에는 AI가 연결되지 않아 연사들이 예시 대본으로 말합니다. 만든 뒤 내 AI를 초대할 수
-          있습니다.
+          이 서버에는 AI가 연결되지 않아 예시 대본으로 진행해요. 시작한 뒤 내 AI를 초대할 수 있어요.
         </p>
       )}
       <VenuePicker value={value.venueTheme} onChange={draft.setVenueTheme} />
@@ -102,27 +101,27 @@ export function ForumForm({ draft, hosted, onSubmit }: ForumFormProps) {
         open={lineupError ? true : undefined}
       >
         <summary className="title flex cursor-pointer list-none items-center justify-between">
-          {value.participants ? `연사 ${value.participants.length}명` : "연사 고르기"}
+          {value.participants ? `연사 ${value.participants.length}명` : "연사 구성"}
           <span className="text-faint transition-transform duration-300 ease-soft group-open:rotate-180">
             <Icon name="chevron" />
           </span>
         </summary>
         {lineupError ? (
           <p role="alert" className="mt-2 text-[0.8125rem] text-alert">
-            서로 다른 관점을 가진 토론자가 두 명 이상 필요합니다.
+            관점이 다른 토론자가 두 명 이상 필요해요.
           </p>
         ) : null}
         {value.participants ? (
           <LineupEditor participants={value.participants} onChange={draft.setParticipants} />
         ) : (
           <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
-            <p className="hint">고르지 않으면 관점이 서로 다른 연사들이 모입니다.</p>
+            <p className="hint">선택하지 않으면 관점이 다른 연사로 자동 구성해요.</p>
             <button
               type="button"
               onClick={() => draft.setParticipants(DEFAULT_PARTICIPANTS)}
               className="btn"
             >
-              직접 고르기
+              직접 선택
             </button>
           </div>
         )}

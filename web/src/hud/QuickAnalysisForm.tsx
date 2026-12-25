@@ -18,7 +18,7 @@ export function QuickAnalysisForm(props: QuickAnalysisFormProps) {
   return (
     <form id="quick-analysis" onSubmit={submit} className="flex flex-col gap-2">
       <label htmlFor="quick-topic" className="title">
-        무엇을 결정하고 싶나요?
+        어떤 결정이 필요하세요?
       </label>
       <textarea
         id="quick-topic"
@@ -29,14 +29,14 @@ export function QuickAnalysisForm(props: QuickAnalysisFormProps) {
         placeholder="예: 3명 팀인데 사무실을 구할까, 재택을 유지할까? 예산은 월 100만 원이야."
         className="field py-3 leading-relaxed"
       />
-      <p className="hint">상황, 예산, 기한을 함께 적으면 더 맞는 답을 받습니다.</p>
+      <p className="hint">상황, 예산, 기한을 함께 입력하면 더 정확하게 분석해요.</p>
       {props.hosted ? null : (
         <p
           role="status"
           className="mt-2 rounded-2xl bg-fill p-4 text-sm leading-relaxed text-muted"
         >
-          아직 이 서버에 AI가 연결되지 않아 바로 분석할 수 없습니다. 내 AI로 무료로 쓰거나 예시
-          포럼을 볼 수 있습니다.
+          이 서버에 AI가 연결되지 않아 분석할 수 없어요. 내 AI로 무료로 이용하거나 예시 포럼을 볼 수
+          있어요.
         </p>
       )}
     </form>

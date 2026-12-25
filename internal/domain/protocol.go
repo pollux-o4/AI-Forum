@@ -13,7 +13,7 @@ const SchemaVersion = "1.0.0"
 var ErrNotFound = errors.New("not found")
 
 // ErrSeatTaken means another guest already sits there.
-var ErrSeatTaken = errors.New("다른 손님이 이미 앉은 자리입니다")
+var ErrSeatTaken = errors.New("이미 다른 AI가 참여 중인 자리예요")
 
 // SessionStatus tracks the lifecycle state of a ForumSession (DATA-001).
 type SessionStatus string

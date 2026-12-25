@@ -16,11 +16,11 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Room: Story = {
-  name: "AI 방 지우기",
+  name: "AI 방 삭제",
   args: { space: sampleSpaces[0] },
 };
 
 export const Forum: Story = {
-  name: "포럼 지우기",
+  name: "포럼 삭제",
   args: { space: sampleSpaces[1] },
 };

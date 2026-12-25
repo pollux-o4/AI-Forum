@@ -67,12 +67,12 @@ export function CharacterPopover(props: CharacterPopoverProps) {
         onClick={() => send({ kind: "give_floor", actorId: participant.id })}
         className="btn btn-primary"
       >
-        발언권 주기
+        발언권 부여
       </button>
       {opponents.length > 0 ? (
         <div className="flex gap-2">
           <Select
-            label="반론할 상대"
+            label="반론 대상"
             options={opponents.map(({ id, name }) => ({ id, label: `${shortName(name)}에게` }))}
             value={opponentId}
             onChange={setOpponentId}
@@ -84,7 +84,7 @@ export function CharacterPopover(props: CharacterPopoverProps) {
             onClick={() => send({ kind: "rebut", actorId: participant.id, opponentId })}
             className="btn btn-tint"
           >
-            반론시키기
+            반론 요청
           </button>
         </div>
       ) : null}

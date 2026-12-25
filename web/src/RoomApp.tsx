@@ -90,7 +90,7 @@ export function RoomApp({ connect = connectToRooms }: { connect?: () => RoomConn
       <RoomBar
         rooms={rooms ?? []}
         activeId={view?.room.id ?? ""}
-        syncNotice={desk.sync === "reconnecting" ? "다시 연결하는 중" : undefined}
+        syncNotice={desk.sync === "reconnecting" ? "재연결 중" : undefined}
         onSelect={desk.openRoom}
         onNewRoom={() => setOpen({ kind: "new" })}
         onOpenSettings={() => setOpen({ kind: "settings" })}

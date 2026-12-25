@@ -37,12 +37,12 @@ async function callRoomTool<T>(
   return JSON.parse(result.content[0].text) as T;
 }
 
-/** "그 밖의 AI"를 이름으로 부르고, 화면의 연결 문장에서 자리 열쇠를 읽는다. */
+/** "기타 AI"를 이름으로 초대하고, 화면의 연결 문장에서 자리 열쇠를 읽는다. */
 async function callOtherAi(page: Page, name: string) {
-  await page.getByRole("button", { name: /AI 부르기/ }).click();
-  await page.getByRole("button", { name: "그 밖의 AI" }).click();
+  await page.getByRole("button", { name: /AI 초대/ }).click();
+  await page.getByRole("button", { name: "기타 AI" }).click();
   await page.getByLabel("AI 이름").fill(name);
-  await page.getByRole("button", { name: "부르기", exact: true }).click();
+  await page.getByRole("button", { name: "초대", exact: true }).click();
   const sentence = await page.getByText(/\/seat\/[^\s]+/).innerText();
   const key = sentence.match(/\/seat\/([^\s]+)/)?.[1];
   expect(key, `연결 문장에서 열쇠를 찾지 못했다: ${sentence}`).toBeTruthy();
@@ -51,20 +51,20 @@ async function callOtherAi(page: Page, name: string) {
 
 test("forum_008 예시 방에서 묻고 진행하고 확인해 끝낸다", async ({ page, appUrl }) => {
   await page.goto(`${appUrl}/room`);
-  await page.getByRole("button", { name: "예시로 먼저 보기" }).click();
-  await page.getByLabel("부탁할 일").fill("주말 나들이 장소를 정해 줘");
-  await page.getByRole("button", { name: "묻기" }).click();
-  await page.getByRole("button", { name: "이대로 진행" }).click();
-  await page.getByRole("button", { name: "모두 확인했어요" }).click();
-  await expect(page.getByRole("status")).toContainText("끝났어요");
+  await page.getByRole("button", { name: "예시 체험" }).click();
+  await page.getByLabel("요청 내용").fill("주말 나들이 장소를 정해 줘");
+  await page.getByRole("button", { name: "논의 시작" }).click();
+  await page.getByRole("button", { name: "추천안으로 진행" }).click();
+  await page.getByRole("button", { name: "모두 확인" }).click();
+  await expect(page.getByRole("status")).toContainText("완료");
 });
 
 test("forum_007 방을 오가도 적던 글이 남고 뒤로 가면 보던 방이다", async ({ page, appUrl }) => {
   await page.goto(`${appUrl}/room`);
-  await page.getByRole("button", { name: "예시로 먼저 보기" }).click();
-  const input = page.getByLabel("부탁할 일");
+  await page.getByRole("button", { name: "예시 체험" }).click();
+  const input = page.getByLabel("요청 내용");
   await input.fill("적다 만 글");
-  await page.getByRole("combobox", { name: "방 고르기" }).click();
+  await page.getByRole("combobox", { name: "방 선택" }).click();
   await page.getByRole("option", { name: "+ 새 방 만들기" }).click();
   await page.getByLabel("방 이름").fill("이사");
   await page.getByRole("button", { name: "만들기", exact: true }).click();
@@ -86,16 +86,16 @@ test("forum_007 두 AI가 의견을 모아 추천하고 막힌 일을 넘긴다"
   const keyA = await callOtherAi(page, "하나");
   const checkA = await callRoomTool<CheckResult>(request, origin, keyA, "check_room");
   expect(checkA.todo).toEqual([]);
-  await expect(page.getByRole("status")).toContainText("하나 들어왔습니다");
-  await page.getByRole("button", { name: "방으로 가기" }).click();
+  await expect(page.getByRole("status")).toContainText("하나 연결 완료");
+  await page.getByRole("button", { name: "방으로 이동" }).click();
 
   const keyB = await callOtherAi(page, "두리");
   await callRoomTool<CheckResult>(request, origin, keyB, "check_room");
-  await expect(page.getByRole("status")).toContainText("두리 들어왔습니다");
-  await page.getByRole("button", { name: "방으로 가기" }).click();
+  await expect(page.getByRole("status")).toContainText("두리 연결 완료");
+  await page.getByRole("button", { name: "방으로 이동" }).click();
 
-  await page.getByLabel("부탁할 일").fill("새 로고 방향을 정해 줘");
-  await page.getByRole("button", { name: "묻기" }).click();
+  await page.getByLabel("요청 내용").fill("새 로고 방향을 정해 줘");
+  await page.getByRole("button", { name: "논의 시작" }).click();
 
   const opinionA = await callRoomTool<CheckResult>(request, origin, keyA, "check_room");
   const opinionB = await callRoomTool<CheckResult>(request, origin, keyB, "check_room");
@@ -169,7 +169,7 @@ test("forum_007 두 AI가 의견을 모아 추천하고 막힌 일을 넘긴다"
   await expect(page.getByRole("heading", { name: "글자형 로고" })).toBeVisible();
   await page.getByRole("button", { name: "다른 안과 비교" }).click();
   await page.getByRole("button", { name: /아이콘형 로고/ }).click();
-  await expect(page.getByText("고른 안 아이콘형 로고")).toBeVisible();
+  await expect(page.getByText("선택한 안 아이콘형 로고")).toBeVisible();
 
   // 맡은 AI(두리)가 blocked로 알리면 다른 AI(하나)에게 넘긴다.
   const jobB = await callRoomTool<CheckResult>(request, origin, keyB, "check_room");
@@ -179,9 +179,12 @@ test("forum_007 두 AI가 의견을 모아 추천하고 막힌 일을 넘긴다"
     blocked: true,
     gist: "참고 이미지가 필요합니다.",
   });
-  await expect(page.getByText("도움이 필요해요")).toBeVisible();
-  await page.getByRole("button", { name: "다른 AI에게" }).click();
-  await page.getByRole("list", { name: "넘길 AI" }).getByRole("button", { name: "하나" }).click();
+  await expect(page.getByText("도움 필요")).toBeVisible();
+  await page.getByRole("button", { name: "담당 변경" }).click();
+  await page
+    .getByRole("list", { name: "새 담당 AI" })
+    .getByRole("button", { name: "하나" })
+    .click();
 
   const jobA = await callRoomTool<CheckResult>(request, origin, keyA, "check_room");
   expect(jobA.todo.map((d) => d.job?.title)).toContain("아이콘형 시안 만들기");
@@ -235,17 +238,17 @@ test("forum_009 카카오 로그인으로 보관한 방을 다른 기기에서 �
     await page1.goto(`${app.url}/room`);
     const key = await callOtherAi(page1, "보관할 AI");
     expect(key).toBeTruthy();
-    await page1.getByRole("button", { name: "방으로 가기" }).click();
+    await page1.getByRole("button", { name: "방으로 이동" }).click();
 
-    await page1.getByRole("link", { name: "보관하기" }).click();
+    await page1.getByRole("link", { name: "계정에 저장" }).click();
     await page1.getByRole("link", { name: "카카오로 계속하기" }).click();
-    await expect(page1.getByText("로그인했습니다.", { exact: false })).toBeVisible();
+    await expect(page1.getByText("로그인했어요.", { exact: false })).toBeVisible();
     await ctx1.close();
 
     const ctx2 = await browser.newContext();
     const page2 = await ctx2.newPage();
     await page2.goto(`${app.url}/room`);
-    await page2.getByRole("link", { name: "다른 기기에서 쓰던 방 열기" }).click();
+    await page2.getByRole("link", { name: "기존 계정으로 로그인" }).click();
     await page2.getByRole("link", { name: "카카오로 계속하기" }).click();
     await expect(page2.getByRole("button", { name: /보관할 AI/ })).toBeVisible();
     await ctx2.close();

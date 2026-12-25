@@ -31,7 +31,7 @@ export function QaBoard({
       {readOnly ? null : <QuestionForm busy={busy} onSubmit={onSubmitQuestion} />}
       {ranked.length === 0 ? (
         <p className="card py-10 text-center text-[0.9375rem] text-muted">
-          {readOnly ? "아직 질문이 없습니다." : "아직 질문이 없습니다. 첫 질문을 남겨 보세요."}
+          {readOnly ? "등록된 질문이 없어요." : "등록된 질문이 없어요. 첫 질문을 등록해 보세요."}
         </p>
       ) : null}
       <ul ref={list} className="relative flex flex-col gap-3">

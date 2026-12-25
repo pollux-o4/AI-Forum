@@ -18,7 +18,7 @@ export const Offline: Story = {
   name: "연결이 끊겼을 때",
   args: { offline: true },
   play: async ({ canvas }) => {
-    await expect(await canvas.findByText("다시 연결하는 중")).toBeInTheDocument();
+    await expect(await canvas.findByText("재연결 중")).toBeInTheDocument();
     await expect(await canvas.findByRole("button", { name: "다음 발언" })).toBeEnabled();
   },
 };
@@ -27,7 +27,7 @@ export const OfflineNextTurn: Story = {
   args: { offline: true, failing: { stepSession: "Failed to fetch" } },
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(await canvas.findByRole("button", { name: "다음 발언" }));
-    await expect(await canvas.findByRole("alert")).toHaveTextContent("서버에 연결할 수 없습니다");
+    await expect(await canvas.findByRole("alert")).toHaveTextContent("서버에 연결할 수 없어요");
     await expect(canvas.getByRole("button", { name: "다음 발언" })).toBeEnabled();
   },
 };

@@ -30,6 +30,6 @@ export const Empty: Story = {
   args: { sessions: [], activeSessionId: null },
 };
 export const Reconnecting: Story = {
-  name: "다시 연결하는 중",
-  args: { syncNotice: "다시 연결하는 중" },
+  name: "재연결 중",
+  args: { syncNotice: "재연결 중" },
 };

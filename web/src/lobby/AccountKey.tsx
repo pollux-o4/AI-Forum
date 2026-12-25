@@ -19,7 +19,7 @@ export function AccountKey({ busy, onMakeKey, onRestore }: AccountKeyProps) {
     <div className="flex flex-col gap-5 text-left">
       <form onSubmit={restore} className="flex flex-col gap-2">
         <label htmlFor="account-key" className="text-sm font-medium">
-          가진 열쇠로 계정 열기
+          복구 코드 입력
         </label>
         <div className="flex gap-2">
           <input
@@ -31,16 +31,16 @@ export function AccountKey({ busy, onMakeKey, onRestore }: AccountKeyProps) {
             className="field flex-1"
           />
           <button type="submit" disabled={busy || !typed.trim()} className="btn">
-            열기
+            로그인
           </button>
         </div>
-        <p className="hint">이 기기는 그 계정으로 바뀌고, 지금 목록은 보이지 않게 됩니다.</p>
+        <p className="hint">이 기기의 계정이 전환되고, 현재 목록은 표시되지 않아요.</p>
       </form>
       {made ? (
         <div className="flex flex-col gap-2">
-          <CopyField label="계정 열쇠" value={made} />
+          <CopyField label="복구 코드" value={made} />
           <p className="hint">
-            이 열쇠가 있으면 누구나 이 계정을 쓸 수 있습니다. 다시 볼 수 없으니 안전한 곳에
+            이 코드가 있으면 누구나 계정에 접속할 수 있어요. 다시 표시되지 않으니 안전하게
             보관하세요.
           </p>
         </div>
@@ -51,7 +51,7 @@ export function AccountKey({ busy, onMakeKey, onRestore }: AccountKeyProps) {
           onClick={() => void onMakeKey().then(setMade)}
           className="btn self-start"
         >
-          이 기기의 계정 열쇠 만들기
+          복구 코드 발급
         </button>
       )}
     </div>

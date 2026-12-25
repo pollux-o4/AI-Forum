@@ -22,7 +22,7 @@ export const First: Story = {
   args: {},
   play: async ({ canvas }) => {
     await expect(
-      await canvas.findByRole("heading", { name: "어디서든 이어서 쓰세요" }),
+      await canvas.findByRole("heading", { name: "모든 기기에서 계속 이용하세요" }),
     ).toBeVisible();
     await expect(canvas.getByRole("link", { name: "로그인하지 않고 계속하기" })).toBeVisible();
   },
@@ -32,7 +32,7 @@ export const SignedIn: Story = {
   name: "로그인되어 있다",
   args: { kept: true, email: "user@example.com" },
   play: async ({ canvas }) => {
-    await expect(await canvas.findByRole("heading", { name: "로그인되어 있습니다" })).toBeVisible();
+    await expect(await canvas.findByRole("heading", { name: "로그인 상태예요" })).toBeVisible();
     await expect(canvas.getByText("user@example.com")).toBeVisible();
   },
 };
@@ -42,7 +42,9 @@ export const NoMethods: Story = {
   args: { signIn: [] },
   play: async ({ canvas }) => {
     await expect(
-      await canvas.findByText("계정 열쇠를 다른 기기에 넣으면 포럼과 방이 그대로 열립니다."),
+      await canvas.findByText(
+        "다른 기기에서 복구 코드를 입력하면 포럼과 방을 계속 이용할 수 있어요.",
+      ),
     ).toBeVisible();
   },
 };

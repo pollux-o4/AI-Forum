@@ -12,7 +12,7 @@ import {
 import { AskCard } from "./AskCard";
 
 const meta = {
-  title: "방/부탁 카드",
+  title: "방/요청 카드",
   component: AskCard,
   args: {
     ask: opinionAsk,
@@ -38,21 +38,21 @@ type Story = StoryObj<typeof meta>;
 export const Gathering: Story = {
   name: "의견 모으는 중",
   play: async ({ args, canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole("button", { name: "기다리지 않고 진행" }));
+    await userEvent.click(canvas.getByRole("button", { name: "바로 진행" }));
     await expect(args.onAct).toHaveBeenCalledWith({ kind: "skip", ask: opinionAsk.seq });
   },
 };
 
 export const Working: Story = {
-  name: "일하는 중",
+  name: "작업 중",
   args: { ask: workAsk, waits: [] },
   play: async ({ args, canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole("button", { name: "확인했어요" }));
+    await userEvent.click(canvas.getByRole("button", { name: "확인" }));
     await expect(args.onAct).toHaveBeenCalledWith({ kind: "confirm", ask: workAsk.seq });
   },
 };
 
 export const Closed: Story = {
-  name: "끝남",
+  name: "완료",
   args: { ask: closedAsk, waits: [] },
 };

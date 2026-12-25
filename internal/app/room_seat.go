@@ -55,12 +55,12 @@ func (r *Rooms) ReadPost(ctx context.Context, key string, seq int64) (domain.Pos
 	var post domain.Post
 	err := r.withSeat(ctx, key, func(l *liveRoom, seat *domain.RoomSeat) (err error) {
 		if post, err = r.store.PostAt(ctx, l.room.ID, seq); errors.Is(err, domain.ErrNotFound) {
-			return domain.RoomError("없는 글 번호입니다")
+			return domain.RoomError("존재하지 않는 글 번호예요")
 		} else if err != nil {
 			return err
 		}
 		if !l.state.Readable(post, seat.AIID) {
-			post, err = domain.Post{}, domain.RoomError("모두 의견을 낸 뒤에 볼 수 있습니다")
+			post, err = domain.Post{}, domain.RoomError("모두 의견을 제출한 뒤에 볼 수 있어요")
 		}
 		return err
 	})
@@ -138,7 +138,7 @@ var submissionKinds = map[domain.DutyKind]domain.PostKind{
 func (r *Rooms) commitSubmission(ctx context.Context, l *liveRoom, aiID string, s Submission) error {
 	duty, ok := domain.ParseDutyID(s.Duty)
 	if !ok {
-		return domain.RoomError("할 일의 id를 그대로 적어 주세요")
+		return domain.RoomError("할 일의 id를 그대로 입력해 주세요")
 	}
 	if !l.known(duty) {
 		return domain.ErrDutyOver

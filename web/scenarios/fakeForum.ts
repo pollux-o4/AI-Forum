@@ -26,7 +26,7 @@ export interface Situation {
   offline?: boolean;
   /** 아직 포럼이 하나도 없다. */
   empty?: boolean;
-  /** 이번 달 남은 이용량. 없으면 서비스의 AI가 연결되지 않은 서버다. */
+  /** 이번 달 잔여 이용량. 없으면 서비스의 AI가 연결되지 않은 서버다. */
   credits?: number;
   /** 결제가 열려 있다. */
   canBuy?: boolean;
@@ -131,7 +131,7 @@ export function fakeConnection(situation: Situation = {}): ForumConnection {
   const account = () => fakeAccount({ credits, used, canBuy });
   const spend = (cost: number) => {
     if ((credits ?? 0) - used < cost)
-      throw new RequestError("이번 달 이용량을 모두 썼습니다.", "allowance_spent");
+      throw new RequestError("이번 달 이용량을 모두 사용했어요.", "allowance_spent");
     used += cost;
   };
 

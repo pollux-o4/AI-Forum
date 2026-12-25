@@ -78,7 +78,7 @@ export function SpaceCard({ space, now, href, onOpen, onRemove }: SpaceCardProps
       <button
         type="button"
         onClick={onRemove}
-        aria-label={`${space.title} 지우기`}
+        aria-label={`${space.title} 삭제`}
         className="btn btn-plain btn-icon space-remove text-faint"
       >
         <Icon name="trash" size={18} />

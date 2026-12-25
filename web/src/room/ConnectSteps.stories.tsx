@@ -16,7 +16,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Waiting: Story = {
-  name: "들어오기를 기다리는 중",
+  name: "연결 대기 중",
 };
 
 export const Joined: Story = {

@@ -22,7 +22,7 @@ func openMergeStore(t *testing.T, count int) (*Store, []string) {
 	now := time.Now().UTC()
 	bp := domain.DefaultStandardForumBlueprint()
 	if err := store.SaveSession(ctx, domain.ForumSession{
-		ID: "s", SchemaVersion: domain.SchemaVersion, Topic: "합치기", Blueprint: bp,
+		ID: "s", SchemaVersion: domain.SchemaVersion, Topic: "통합", Blueprint: bp,
 		CurrentStage: bp.Phases[0].Stage, ControlMode: domain.ModeManualIntervention,
 		VenueTheme: domain.DefaultVenueTheme(), Status: domain.StatusDraft,
 		Participants: sampleParticipants(), CreatedAt: now, UpdatedAt: now,

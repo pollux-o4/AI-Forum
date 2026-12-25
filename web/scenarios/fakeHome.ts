@@ -129,7 +129,7 @@ export function fakeHome(situation: HomeSituation = {}): {
 
   const spend = (cost: number) => {
     if (situation.credits !== undefined && situation.credits - used < cost) {
-      throw new RequestError("이번 달 이용량을 모두 썼습니다.", "allowance_spent");
+      throw new RequestError("이번 달 이용량을 모두 사용했어요.", "allowance_spent");
     }
     used += cost;
   };

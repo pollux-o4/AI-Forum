@@ -14,7 +14,7 @@ type Story = StoryObj<typeof meta>;
 export const Unfolded: Story = {
   name: "펼침",
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole("button", { name: "답변 더 보기" }));
+    await userEvent.click(canvas.getByRole("button", { name: "답변 전체 보기" }));
     await expect(canvas.getByRole("button", { name: "접기" })).toBeVisible();
   },
 };

@@ -132,7 +132,7 @@ export function createSessionActions(deps: SessionActionDeps) {
       const session = latest.current.snapshot?.session;
       if (!session) return;
       if (session.status === "completed") {
-        setNotice("이미 끝난 포럼입니다.");
+        setNotice("이미 종료된 포럼이에요.");
         return;
       }
       const speaksNow =
@@ -142,7 +142,7 @@ export function createSessionActions(deps: SessionActionDeps) {
         return speaksNow ? thenStep(id, next) : next;
       });
       if (sent && session.status === "paused") {
-        setNotice("일시정지 중입니다. 재개하면 바로 발언합니다.");
+        setNotice("일시정지 중이에요. 재개하면 바로 발언해요.");
       }
     },
 

@@ -3,7 +3,7 @@ import { expect, fn } from "storybook/test";
 import { FirstAsks } from "./FirstAsks";
 
 const meta = {
-  title: "방/첫 부탁 추천",
+  title: "방/첫 요청 추천",
   component: FirstAsks,
   args: {
     together: true,

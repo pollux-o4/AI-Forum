@@ -16,10 +16,10 @@ var _ app.RoomPlayer = RoomPlayer{}
 
 // exampleViews give each example AI its own angle, by the name the screen gives it.
 var exampleViews = map[string]string{
-	"번쩍이": "한 번에 끝내는 쪽이 낫습니다. 오늘 안에 됩니다.",
+	"번쩍이": "한 번에 완료하는 방식이 효율적입니다. 오늘 안에 가능합니다.",
 }
 
-const exampleView = "작게 시작하는 쪽이 안전합니다. 되돌리기 쉽습니다."
+const exampleView = "단계적으로 시작 방식이 안전합니다. 복구도 쉽습니다."
 
 // Play implements app.RoomPlayer.
 func (RoomPlayer) Play(ctx context.Context, b domain.Briefing) (app.Submission, error) {
@@ -33,10 +33,10 @@ func (RoomPlayer) Play(ctx context.Context, b domain.Briefing) (app.Submission, 
 	case domain.DutyRebut:
 		return app.Submission{Pass: true}, nil
 	case domain.DutyOrganize:
-		return app.Submission{Gist: "두 의견을 표로 견주었습니다.", Brief: exampleBrief(task.AIs)}, nil
+		return app.Submission{Gist: "두 의견을 표로 비교했습니다.", Brief: exampleBrief(task.AIs)}, nil
 	default:
 		return app.Submission{
-			Gist:     "예시로 끝냈습니다. 내 AI를 부르면 실제로 하고 결과를 가져옵니다.",
+			Gist:     "예시로 완료했습니다. 내 AI를 초대하면 실제로 수행하고 결과를 보고합니다.",
 			Evidence: []string{"예시 결과"},
 		}, nil
 	}
@@ -49,17 +49,17 @@ func exampleBrief(ais []domain.RoomAI) *domain.Brief {
 		}}
 	}
 	jobs := make([]domain.JobPlan, 0, 2)
-	for i, title := range []string{"필요한 것 알아보기", "일정에 넣기"} {
+	for i, title := range []string{"필요 사항 조사", "일정 등록"} {
 		if i < len(ais) {
 			jobs = append(jobs, domain.JobPlan{To: ais[i].ID, Title: title, DoneWhen: "확인할 수 있는 링크나 화면이 있다"})
 		}
 	}
 	return &domain.Brief{
 		DecisionDraft: domain.DecisionDraft{
-			Criteria: []domain.Criterion{{ID: "safe", Name: "되돌리기 쉬움", Weight: 3}, {ID: "fast", Name: "빠르기", Weight: 2}},
+			Criteria: []domain.Criterion{{ID: "safe", Name: "복구 용이성", Weight: 3}, {ID: "fast", Name: "속도", Weight: 2}},
 			Options: []domain.Option{
-				option("small", "작게 시작하기", "한 번 해 보고 넓힙니다.", 5, 3),
-				option("now", "한 번에 끝내기", "오늘 안에 모두 끝냅니다.", 2, 5),
+				option("small", "단계적 시작", "일부만 시도한 뒤 확대합니다.", 5, 3),
+				option("now", "일괄 완료", "오늘 안에 모두 완료합니다.", 2, 5),
 			},
 		},
 		Jobs: map[string][]domain.JobPlan{"small": jobs, "now": jobs},

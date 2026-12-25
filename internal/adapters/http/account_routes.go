@@ -149,10 +149,10 @@ func (h *apiHandler) handleBillingEvent(w http.ResponseWriter, r *http.Request) 
 	if err != nil {
 		var tooBig *http.MaxBytesError
 		if errors.As(err, &tooBig) {
-			writeCoded(w, http.StatusRequestEntityTooLarge, "too_large", "요청이 너무 큽니다.")
+			writeCoded(w, http.StatusRequestEntityTooLarge, "too_large", "요청이 너무 커요.")
 			return
 		}
-		writeCoded(w, http.StatusBadRequest, "invalid_request", "요청 본문을 읽지 못했습니다.")
+		writeCoded(w, http.StatusBadRequest, "invalid_request", "요청 내용을 확인하지 못했어요.")
 		return
 	}
 	if err := h.opts.Accounts.ApplyEvent(r.Context(), r.Header, body); err != nil {

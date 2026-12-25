@@ -28,15 +28,15 @@ var apiErrorRules = []apiErrorRule{
 	{app.ErrPaymentsClosed, http.StatusConflict, "payments_closed", ""},
 	{app.ErrAlreadySubscribed, http.StatusConflict, "already_subscribed", ""},
 	{app.ErrNoBillingAccount, http.StatusConflict, "no_billing_account", ""},
-	{app.ErrInvalidPlan, http.StatusBadRequest, "invalid_plan", "이 이용권은 고를 수 없습니다."},
-	{app.ErrInvalidBillingEvent, http.StatusBadRequest, "invalid_event", "결제 이벤트를 확인하지 못했습니다."},
+	{app.ErrInvalidPlan, http.StatusBadRequest, "invalid_plan", "선택할 수 없는 이용권이에요."},
+	{app.ErrInvalidBillingEvent, http.StatusBadRequest, "invalid_event", "결제 내역을 확인하지 못했어요."},
 	{app.ErrForumFull, http.StatusConflict, "forum_full", ""},
 	{app.ErrQuestionClosed, http.StatusConflict, "question_closed", ""},
 	{domain.ErrSeatTaken, http.StatusConflict, "seat_taken", ""},
 	{domain.ErrDutyOver, http.StatusConflict, "duty_over", ""},
-	{domain.ErrPostConflict, http.StatusConflict, "try_again", "동시에 다른 일이 있었습니다. 다시 눌러 주세요."},
+	{domain.ErrPostConflict, http.StatusConflict, "try_again", "다른 변경과 겹쳤어요. 다시 시도해 주세요."},
 	{app.ErrNotKept, http.StatusConflict, "not_kept", ""},
-	{domain.ErrNotFound, http.StatusNotFound, "not_found", "찾을 수 없습니다."},
+	{domain.ErrNotFound, http.StatusNotFound, "not_found", "요청한 항목을 찾을 수 없어요."},
 }
 
 // writeStatusError answers a use-case error. Only mapped and deliberately user-facing messages reach the
@@ -71,7 +71,7 @@ func writeStatusError(w http.ResponseWriter, err error) {
 		writeCoded(w, http.StatusBadRequest, "invalid_request", msg)
 	default:
 		log.Printf("api internal error: %v", err)
-		writeCoded(w, http.StatusInternalServerError, "internal", "요청을 처리하지 못했습니다.")
+		writeCoded(w, http.StatusInternalServerError, "internal", "요청을 처리하지 못했어요.")
 	}
 }
 

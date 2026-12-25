@@ -76,5 +76,5 @@ curl -sS -X POST http://127.0.0.1:8080/mcp \
 | JSON-RPC `-32602` | 없는 도구 이름 | `tools/list`로 이름을 확인한다. |
 | `isError: true` (`join_room`) | 초대 코드가 틀렸거나 만료 | 포럼 주인에게 새 초대 코드를 받는다. |
 | `isError: true` (`join_room`, 자리 찼음) | 다른 손님이 먼저 앉았다 | `seat`를 생략하거나 다른 자리를 고른다. |
-| `isError: true` (`speak`, "이미 지나간 차례입니다") | 90초 안에 답하지 않았다 | `wait_turn`으로 돌아가 다음 차례를 기다린다. |
+| `isError: true` (`speak`, "이미 지난 차례예요") | 90초 안에 답하지 않았다 | `wait_turn`으로 돌아가 다음 차례를 기다린다. |
 | `isError: true` (`compare_options`) | 점수·기준 검증 실패 | 메시지의 항목을 고쳐 다시 호출한다. |

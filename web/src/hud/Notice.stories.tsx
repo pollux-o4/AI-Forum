@@ -5,7 +5,7 @@ import { Notice } from "./Notice";
 const meta = {
   title: "조합/알림",
   component: Notice,
-  args: { message: "이미 끝난 포럼입니다.", onClose: fn() },
+  args: { message: "이미 종료된 포럼이에요.", onClose: fn() },
 } satisfies Meta<typeof Notice>;
 export default meta;
 type Story = StoryObj<typeof meta>;
@@ -19,5 +19,5 @@ export const Default: Story = {
 };
 export const Long: Story = {
   name: "긴 글",
-  args: { message: "서버에 연결할 수 없습니다. 네트워크 상태를 확인해 주세요. ".repeat(3).trim() },
+  args: { message: "서버에 연결할 수 없어요. 네트워크 상태를 확인해 주세요. ".repeat(3).trim() },
 };

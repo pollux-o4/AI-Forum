@@ -33,10 +33,10 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const PickRecipient: Story = {
-  name: "받는 AI를 고르면 단추가 맡기기로 바뀐다",
+  name: "받는 AI를 고르면 버튼이 요청으로 바뀐다",
   play: async ({ args, canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole("radio", { name: pickle.name }));
-    const button = canvas.getByRole("button", { name: "맡기기" });
+    const button = canvas.getByRole("button", { name: "요청" });
     await userEvent.type(canvas.getByRole("textbox"), "시간표 확인해 줘");
     await userEvent.click(button);
     await expect(args.onSend).toHaveBeenCalledWith("시간표 확인해 줘", pickle.id);
@@ -50,7 +50,7 @@ export const SendFailsKeepsText: Story = {
   play: async ({ args, canvas, userEvent }) => {
     const input = canvas.getByRole("textbox");
     await userEvent.type(input, "주말 계획 짜 줘");
-    await userEvent.click(canvas.getByRole("button", { name: "묻기" }));
+    await userEvent.click(canvas.getByRole("button", { name: "논의 시작" }));
     await expect(args.onSend).toHaveBeenCalledWith("주말 계획 짜 줘", undefined);
     await expect(input).toHaveValue("주말 계획 짜 줘");
   },
@@ -70,7 +70,7 @@ export const TypingWhileSending: Story = {
   play: async ({ canvas, userEvent }) => {
     const input = canvas.getByRole("textbox");
     await userEvent.type(input, "첫 번째");
-    await userEvent.click(canvas.getByRole("button", { name: "묻기" }));
+    await userEvent.click(canvas.getByRole("button", { name: "논의 시작" }));
     await userEvent.type(input, " 그리고 두 번째");
     answer(true);
     await new Promise((resolve) => setTimeout(resolve));

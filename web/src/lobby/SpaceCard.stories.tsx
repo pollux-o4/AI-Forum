@@ -25,7 +25,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const WaitingRoom: Story = {
-  name: "내 답을 기다리는 AI 방",
+  name: "답변이 필요한 AI 방",
   args: { space: sampleSpaces[0], href: "/room/room-trip" },
 };
 

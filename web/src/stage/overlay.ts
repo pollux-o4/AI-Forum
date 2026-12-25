@@ -117,7 +117,7 @@ export class StageOverlay {
     const name = node.firstElementChild?.textContent ?? "";
     node.setAttribute(
       "aria-label",
-      `${name}, ${status}. Enter로 정보 보기, 방향키로 옮기기, Home으로 제자리.`,
+      `${name}, ${status}. Enter로 정보 보기, 방향키로 이동, Home으로 원래 자리.`,
     );
   }
 

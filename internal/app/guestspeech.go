@@ -11,10 +11,10 @@ import (
 func buildSpeech(s GuestSpeech, stage domain.Stage, speakerID string) (domain.SpeechTurn, error) {
 	body := strings.TrimSpace(s.Body)
 	if body == "" {
-		return domain.SpeechTurn{}, errors.New("발언 내용(body)을 적어 주세요")
+		return domain.SpeechTurn{}, errors.New("발언 내용(body)을 입력해 주세요")
 	}
 	if utf8.RuneCountInString(body) > guestBodyMaxRunes {
-		return domain.SpeechTurn{}, fmt.Errorf("발언은 %d자 이하로 적어 주세요", guestBodyMaxRunes)
+		return domain.SpeechTurn{}, fmt.Errorf("발언은 %d자 이하로 입력해 주세요", guestBodyMaxRunes)
 	}
 	summary := strings.TrimSpace(s.Summary)
 	if summary == "" {

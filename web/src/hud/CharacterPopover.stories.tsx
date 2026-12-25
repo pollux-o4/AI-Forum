@@ -39,11 +39,11 @@ export const Default: Story = { name: "기본" };
 export const Disabled: Story = { name: "지시할 수 없음", args: { disabled: true } };
 export const Alone: Story = { name: "상대가 없음", args: { opponents: [] } };
 export const Rebut: Story = {
-  name: "상대를 골라 반론시키기",
+  name: "상대를 골라 반론 요청",
   play: async ({ args, canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole("combobox", { name: "반론할 상대" }));
+    await userEvent.click(canvas.getByRole("combobox", { name: "반론 대상" }));
     await userEvent.click(await canvas.findByRole("option", { name: "강태윤에게" }));
-    await userEvent.click(canvas.getByRole("button", { name: "반론시키기" }));
+    await userEvent.click(canvas.getByRole("button", { name: "반론 요청" }));
     await expect(args.onCommand).toHaveBeenCalledWith({
       kind: "rebut",
       actorId: participant.id,

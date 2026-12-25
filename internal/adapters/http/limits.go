@@ -61,4 +61,4 @@ func (s *openStreams) enter(r *http.Request) (leave func(), ok bool) {
 	}, true
 }
 
-var errTooManyStreams = &domain.RateLimitError{Message: "열어 둔 화면이 너무 많습니다"}
+var errTooManyStreams = &domain.RateLimitError{Message: "동시에 연 화면이 너무 많아요"}

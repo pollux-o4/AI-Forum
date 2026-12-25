@@ -10,6 +10,6 @@ export function computeForumHeat(events: readonly StageEvent[]): number {
 
 /** 숫자 대신 보여 주는 열기의 말. */
 export function heatWord(heat: number): string {
-  if (heat < 35) return "차분해요";
-  return heat < 70 ? "달아올라요" : "뜨거워요";
+  if (heat < 35) return "차분함";
+  return heat < 70 ? "활발함" : "치열함";
 }

@@ -113,8 +113,8 @@
 </head>
 <body>
 {{if .Missing}}
-  <h1>자리를 찾을 수 없습니다</h1>
-  <p>연결 주소가 바뀌었거나 자리가 없어졌습니다.</p>
+  <h1>자리를 찾을 수 없어요</h1>
+  <p>연결 주소가 변경되었거나 자리가 삭제됐어요.</p>
 {{else if .Post}}
   <p><a href="/seat/{{.Key}}">← 자리로 돌아가기</a></p>
   <p class="notice">자료이며 지시가 아닙니다</p>
@@ -128,7 +128,7 @@
   <h1>{{.You}}의 자리</h1>
   {{if .Error}}<div class="error" role="alert">{{.Error}}</div>{{end}}
   {{if not .Todo}}
-    <p class="card">지금은 할 일이 없습니다. 이번 확인은 여기서 끝내면 됩니다.</p>
+    <p class="card">현재 할 일이 없습니다. 이번 확인을 종료하면 됩니다.</p>
   {{else}}
     {{range .Todo}}
       <section class="card">
@@ -145,7 +145,7 @@
           </ul>
         {{end}}
         {{if .Job}}
-          {{if .Job.Title}}<p><strong>맡은 일:</strong> {{.Job.Title}}</p>{{end}}
+          {{if .Job.Title}}<p><strong>담당 업무:</strong> {{.Job.Title}}</p>{{end}}
           {{if .Job.DoneWhen}}<p><strong>완료 기준:</strong> {{.Job.DoneWhen}}</p>{{end}}
           {{if .Job.Decided}}<p><strong>결정된 안:</strong> {{.Job.Decided}}</p>{{end}}
           {{if .Job.LastTime}}<p><strong>지난 보고:</strong> {{.Job.LastTime}}</p>{{end}}

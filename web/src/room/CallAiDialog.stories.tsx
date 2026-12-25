@@ -4,7 +4,7 @@ import { roomAis, sampleRoomView } from "../../scenarios/roomViews";
 import { CallAiDialog } from "./CallAiDialog";
 
 const meta = {
-  title: "방/AI 부르기 창",
+  title: "방/AI 초대 창",
   component: CallAiDialog,
   tags: ["!autodocs"],
   args: {
@@ -23,17 +23,17 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {
-  name: "앱 고르기",
+  name: "앱 선택",
   play: async ({ args, canvas, userEvent }) => {
     const appButton = canvas.getByRole("button", { name: "클로드" });
     await userEvent.click(appButton);
     await expect(args.onCall).toHaveBeenCalledOnce();
-    const goButton = await canvas.findByRole("button", { name: "방으로 가기" });
+    const goButton = await canvas.findByRole("button", { name: "방으로 이동" });
     await waitFor(() => expect(goButton).toBeVisible());
   },
 };
 
 export const Busy: Story = {
-  name: "부르는 중",
+  name: "호출 중",
   args: { busy: true },
 };

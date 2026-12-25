@@ -19,7 +19,7 @@ export const Default: Story = {
   name: "AI 연사",
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole("radio", { name: "예시 대본" }));
-    await expect(canvas.getByText(/실제 분석이 아닙니다/)).toBeVisible();
+    await expect(canvas.getByText(/실제 분석이 아니에요/)).toBeVisible();
   },
 };
 export const DemoOnly: Story = { name: "예시 대본만 가능", args: { hosted: false } };

@@ -12,7 +12,7 @@ export function ReadMore({ onRead }: { onRead: () => Promise<string | null> }) {
       onClick={() => void onRead().then(setBody)}
       className="btn btn-plain -ml-3 self-start"
     >
-      자세히
+      자세히 보기
     </button>
   );
 }

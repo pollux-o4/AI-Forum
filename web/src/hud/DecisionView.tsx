@@ -62,8 +62,8 @@ export function DecisionView({ decision }: { decision: Decision }) {
         <p className="mt-2 text-[0.9375rem] leading-relaxed text-muted">{best.summary}</p>
         {tied.length > 0 ? (
           <p className="mt-3 text-[0.9375rem] leading-relaxed font-medium">
-            ‘{tied.map(optionTitle).join("’, ‘")}’ 안과 점수가 같습니다. 더 중요하게 보는 기준으로
-            고르세요.
+            ‘{tied.map(optionTitle).join("’, ‘")}’ 안과 점수가 같아요. 더 중요한 기준으로
+            선택하세요.
           </p>
         ) : null}
       </section>
@@ -80,7 +80,7 @@ export function DecisionView({ decision }: { decision: Decision }) {
             />
             {option.dominated_by ? (
               <p className="hint mt-1">
-                모든 기준에서 ‘{optionTitle(option.dominated_by)}’보다 낫지 않습니다.
+                모든 기준에서 ‘{optionTitle(option.dominated_by)}’보다 우수하지 않아요.
               </p>
             ) : null}
           </div>
@@ -92,8 +92,8 @@ export function DecisionView({ decision }: { decision: Decision }) {
         {flips.length === 0 ? (
           <p className="hint mt-2">
             {tied.length > 0
-              ? "점수가 같아, 기준의 비중이 조금만 달라져도 바뀔 수 있습니다."
-              : "기준 하나의 비중을 바꿔서는 추천이 달라지지 않습니다."}
+              ? "점수가 같아서 기준 비중이 조금만 달라져도 추천이 바뀔 수 있어요."
+              : "기준 하나의 비중만 변경해서는 추천이 바뀌지 않아요."}
           </p>
         ) : (
           <ul className="mt-3 flex flex-col gap-3 text-[0.9375rem] leading-relaxed text-muted">
@@ -106,7 +106,7 @@ export function DecisionView({ decision }: { decision: Decision }) {
                   <span className="whitespace-nowrap tabular-nums">
                     ({percent(flip.from_share)} → {percent(flip.to_share)})
                   </span>{" "}
-                  ‘{optionTitle(flip.option_id)}’ 쪽이 낫습니다.
+                  ‘{optionTitle(flip.option_id)}’ 안이 더 적합해요.
                 </li>
               );
             })}
@@ -116,7 +116,7 @@ export function DecisionView({ decision }: { decision: Decision }) {
 
       {caveats.length > 0 ? (
         <section className="rounded-3xl bg-fill p-5">
-          <h3 className="title">확인이 필요한 점</h3>
+          <h3 className="title">확인 필요 사항</h3>
           <ul className="mt-3 flex flex-col gap-2 text-[0.9375rem] leading-relaxed text-muted">
             {caveats.map((caveat) => (
               <li key={caveat}>{caveat}</li>

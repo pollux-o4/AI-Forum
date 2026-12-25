@@ -5,15 +5,15 @@ import { Composer } from "../ui/Composer";
 import { ReadMore } from "./ReadMore";
 
 const STATUS: Record<Exclude<Job["status"], "assigned">, { label: string; tone: string }> = {
-  blocked: { label: "도움이 필요해요", tone: "text-alert" },
-  reported: { label: "확인해 주세요", tone: "text-accent" },
-  done: { label: "끝남", tone: "text-good" },
+  blocked: { label: "도움 필요", tone: "text-alert" },
+  reported: { label: "확인 요청", tone: "text-accent" },
+  done: { label: "완료", tone: "text-good" },
 };
 const WAITING: Record<AiState, string> = {
-  new: "연결을 기다리는 중",
-  resting: "맡음",
-  called: "부르는 중",
-  working: "일하는 중",
+  new: "연결 대기 중",
+  resting: "배정 완료",
+  called: "호출 중",
+  working: "작업 중",
 };
 
 interface JobRowProps {
@@ -51,7 +51,7 @@ export function JobRow(props: JobRowProps) {
   const others = ais.filter((ai) => ai.id !== job.to);
   const status =
     job.status === "assigned"
-      ? { label: owner ? WAITING[owner.state] : "맡음", tone: "text-muted" }
+      ? { label: owner ? WAITING[owner.state] : "배정 완료", tone: "text-muted" }
       : STATUS[job.status];
   const stuck = job.status === "blocked";
   const { report } = job;
@@ -80,7 +80,7 @@ export function JobRow(props: JobRowProps) {
         <div className="flex flex-wrap gap-2 empty:hidden">
           {job.status === "reported" || stuck ? (
             <button type="button" onClick={() => setAsking("redo")} className="btn">
-              다시 부탁
+              재요청
             </button>
           ) : null}
           {others.length > 0 && (stuck || job.status === "assigned") ? (
@@ -90,14 +90,14 @@ export function JobRow(props: JobRowProps) {
               className={`btn ${stuck ? "" : "btn-plain"}`}
               aria-expanded={asking === "hand"}
             >
-              다른 AI에게
+              담당 변경
             </button>
           ) : null}
         </div>
         {asking === "redo" ? (
           <Composer
-            label="다시 부탁할 내용"
-            placeholder={stuck ? "어떻게 하면 될까요?" : "무엇을 고치면 될까요?"}
+            label="재요청 내용"
+            placeholder={stuck ? "해결 방법" : "수정할 내용"}
             submitLabel="보내기"
             busy={busy}
             onSubmit={async (reason) => {
@@ -108,7 +108,7 @@ export function JobRow(props: JobRowProps) {
           />
         ) : null}
         {asking === "hand" ? (
-          <ul aria-label="넘길 AI" className="flex flex-wrap gap-2">
+          <ul aria-label="새 담당 AI" className="flex flex-wrap gap-2">
             {others.map((ai) => (
               <li key={ai.id}>
                 <button

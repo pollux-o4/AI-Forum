@@ -42,7 +42,7 @@ export function RoomBar(props: RoomBarProps) {
     >
       {rooms.length > 0 ? (
         <Select
-          label="방 고르기"
+          label="방 선택"
           options={[
             ...rooms.map(({ id, title }) => ({ id, label: title })),
             { id: NEW_ROOM, label: "+ 새 방 만들기" },

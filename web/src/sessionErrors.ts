@@ -25,10 +25,10 @@ export function toIntervention(command: StageCommand): {
 
 const ERROR_NOTICES: readonly (readonly [RegExp, string])[] = [
   [/[가-힣]/, ""],
-  [/websocket/i, "실시간 연결이 잠시 불안정합니다. 자동으로 다시 연결합니다."],
-  [/not found|404/i, "요청한 포럼이나 항목을 찾을 수 없습니다."],
-  [/fetch|network/i, "서버에 연결할 수 없습니다. 네트워크 상태를 확인해 주세요."],
-  [/completed/i, "이미 끝난 포럼입니다."],
+  [/websocket/i, "실시간 연결이 불안정해요. 자동으로 다시 연결해요."],
+  [/not found|404/i, "요청한 포럼이나 항목을 찾을 수 없어요."],
+  [/fetch|network/i, "서버에 연결할 수 없어요. 네트워크 상태를 확인해 주세요."],
+  [/completed/i, "이미 종료된 포럼이에요."],
   [/invalid|required|400/i, "입력 내용을 다시 확인해 주세요."],
 ];
 
@@ -36,6 +36,6 @@ const ERROR_NOTICES: readonly (readonly [RegExp, string])[] = [
 export function formatKoreanError(err: unknown): string {
   const raw = (err instanceof Error ? err.message : String(err ?? "")).trim();
   const match = ERROR_NOTICES.find(([pattern]) => pattern.test(raw));
-  if (!match) return "요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.";
+  if (!match) return "요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.";
   return match[1] || raw;
 }

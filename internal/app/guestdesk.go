@@ -25,7 +25,7 @@ const (
 )
 
 // ErrTurnClosed means the seat's turn already passed or never opened (FORUM-005).
-var ErrTurnClosed = errors.New("이미 지나간 차례입니다")
+var ErrTurnClosed = errors.New("이미 지난 차례예요")
 
 // SessionReader is the read side of the forum store the guest desk needs.
 type SessionReader interface {
@@ -127,7 +127,7 @@ func (d *GuestDesk) Seats(ctx context.Context, sessionID string) ([]domain.Seat,
 func (d *GuestDesk) Join(ctx context.Context, code, guestName, participantID string) (JoinedRoom, error) {
 	name := strings.TrimSpace(guestName)
 	if n := utf8.RuneCountInString(name); n < 1 || n > guestNameMaxRunes {
-		return JoinedRoom{}, fmt.Errorf("손님 이름은 1자 이상 %d자 이하로 적어 주세요", guestNameMaxRunes)
+		return JoinedRoom{}, fmt.Errorf("참여자 이름은 1자 이상 %d자 이하로 입력해 주세요", guestNameMaxRunes)
 	}
 	code = strings.TrimSpace(code)
 	if code == "" {
@@ -135,7 +135,7 @@ func (d *GuestDesk) Join(ctx context.Context, code, guestName, participantID str
 	}
 	sessionID, err := d.seats.SessionByInvite(ctx, hashKey(code), d.now())
 	if errors.Is(err, domain.ErrNotFound) {
-		return JoinedRoom{}, errors.New("초대 코드가 맞지 않거나 만료되었습니다")
+		return JoinedRoom{}, errors.New("초대 코드가 올바르지 않거나 만료됐어요")
 	}
 	if err != nil {
 		return JoinedRoom{}, err
@@ -148,7 +148,7 @@ func (d *GuestDesk) Join(ctx context.Context, code, guestName, participantID str
 	if participantID != "" {
 		candidates = onlyParticipant(candidates, participantID)
 		if len(candidates) == 0 {
-			return JoinedRoom{}, errors.New("이 자리에는 손님이 앉을 수 없습니다")
+			return JoinedRoom{}, errors.New("외부 AI가 참여할 수 없는 자리예요")
 		}
 	}
 	key := rand.Text()
@@ -177,7 +177,7 @@ func (d *GuestDesk) Join(ctx context.Context, code, guestName, participantID str
 func (d *GuestDesk) Leave(ctx context.Context, seatKey string) error {
 	seat, err := d.seats.SeatByKey(ctx, hashKey(seatKey))
 	if errors.Is(err, domain.ErrNotFound) {
-		return fmt.Errorf("자리 열쇠가 맞지 않습니다. %w", domain.ErrNotFound)
+		return fmt.Errorf("자리 키가 올바르지 않아요. %w", domain.ErrNotFound)
 	}
 	if err != nil {
 		return err

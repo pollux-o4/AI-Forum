@@ -102,7 +102,7 @@ func expertTools() []toolSpec {
 							"summary": map[string]any{"type": "string"},
 						}),
 					},
-					"caveats": map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "확인이 필요한 점"},
+					"caveats": map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "확인 필요 사항"},
 				}),
 			},
 			run: compare,

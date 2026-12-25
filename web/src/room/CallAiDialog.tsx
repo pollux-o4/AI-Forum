@@ -32,11 +32,11 @@ export function CallAiDialog({ ais, busy, origin, onCall, onClose }: CallAiDialo
     return (
       <Dialog
         key="made"
-        title={`${ai.name} 부르기`}
+        title={`${ai.name} 초대`}
         onClose={onClose}
         actions={
           <button type="button" onClick={onClose} className="btn btn-primary max-sm:w-full">
-            방으로 가기
+            방으로 이동
           </button>
         }
       >
@@ -51,7 +51,7 @@ export function CallAiDialog({ ais, busy, origin, onCall, onClose }: CallAiDialo
     );
   }
   return (
-    <Dialog title="어떤 AI를 부를까요?" onClose={onClose}>
+    <Dialog title="초대할 AI 선택" onClose={onClose}>
       <ul className="flex flex-col gap-2">
         {GUIDES.map((guide) => (
           <li key={guide.id}>
@@ -82,12 +82,12 @@ export function CallAiDialog({ ais, busy, origin, onCall, onClose }: CallAiDialo
             className="field flex-1"
           />
           <button type="submit" disabled={busy || !name.trim()} className="btn btn-primary">
-            부르기
+            초대
           </button>
         </form>
       ) : null}
       <p className="hint mt-4">
-        내 AI가 하는 일이라 이용량을 쓰지 않습니다. 비밀번호나 로그인 정보는 받지 않습니다.
+        내 AI를 이용하므로 이용량은 차감되지 않아요. 비밀번호나 로그인 정보는 수집하지 않아요.
       </p>
     </Dialog>
   );

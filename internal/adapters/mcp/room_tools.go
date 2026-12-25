@@ -11,8 +11,8 @@ import (
 )
 
 const (
-	errSeatGone     = "연결 주소가 바뀌었거나 자리가 없어졌습니다. 방 주인에게 새 연결 문장을 받아 주세요"
-	errRoomInternal = "잠시 뒤 다시 해 주세요"
+	errSeatGone     = "연결 주소가 변경되었거나 자리가 삭제됐어요. 방 개설자에게 새 연결 문장을 요청해 주세요"
+	errRoomInternal = "잠시 후 다시 시도해 주세요"
 )
 
 func roomSeatTools(rooms RoomSeats) []toolSpec {

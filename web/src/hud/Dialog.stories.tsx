@@ -22,7 +22,7 @@ export const WithActions: Story = {
     eyebrow: "토론 결과",
     actions: (
       <button type="button" className="btn btn-primary">
-        파일로 저장
+        파일 저장
       </button>
     ),
   },

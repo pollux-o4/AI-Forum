@@ -23,7 +23,7 @@ type CallMeter interface {
 // ErrForumFull reports that a hosted forum reached its speech limit.
 //
 //nolint:staticcheck // ST1005: 사용자에게 그대로 보이는 한국어 문장이라 마침표로 끝난다.
-var ErrForumFull = errors.New("이 포럼에서 나눌 수 있는 발언을 모두 마쳤습니다. 새 포럼에서 이어 가세요.")
+var ErrForumFull = errors.New("이 포럼의 발언 한도에 도달했어요. 새 포럼에서 계속해 주세요.")
 
 // admit is the only way into generating speeches: it charges a hosted forum once, when it first
 // starts, and keeps it within its speech limit (FORUM-006). A draft forum becomes running.

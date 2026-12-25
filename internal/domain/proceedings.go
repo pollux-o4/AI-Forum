@@ -51,8 +51,8 @@ func (fp ForumProceedings) ToMarkdown() string {
 	if fp.Decision != nil {
 		b.WriteString(fp.Decision.ToMarkdown()[len("# "+fp.Decision.Topic)+2:] + "\n")
 	}
-	bullets(&b, "함께 따져 본 질문", fp.Frame.CoreQuestions, plain)
-	bullets(&b, "서로 부딪힌 가치", fp.Frame.TensionAxes, plain)
+	bullets(&b, "핵심 질문", fp.Frame.CoreQuestions, plain)
+	bullets(&b, "대립한 가치", fp.Frame.TensionAxes, plain)
 	bullets(&b, "근거", fp.KeyEvidence, func(ev Evidence) string {
 		if ev.SourceRef == "" {
 			return ev.Summary
@@ -62,15 +62,15 @@ func (fp ForumProceedings) ToMarkdown() string {
 	bullets(&b, "주요 쟁점", fp.Issues, func(iss Issue) string {
 		return strings.TrimSuffix("**"+iss.Title+"**: "+iss.Description, ": ")
 	})
-	bullets(&b, "합의한 점", fp.Agreements, plain)
-	bullets(&b, "더 이야기할 점", fp.OpenTradeoffs, plain)
-	bullets(&b, "질문과 답", fp.TopQA, func(qa QaBoardItem) string {
+	bullets(&b, "합의 사항", fp.Agreements, plain)
+	bullets(&b, "추가 논의 사항", fp.OpenTradeoffs, plain)
+	bullets(&b, "질의응답", fp.TopQA, func(qa QaBoardItem) string {
 		if qa.Answer == nil {
 			return "**" + qa.Prompt + "**"
 		}
 		return "**" + qa.Prompt + "** " + qa.Answer.ElevatedSynthesis
 	})
-	bullets(&b, "이어서 이야기할 주제", fp.SpinOffSeedTopic, plain)
+	bullets(&b, "후속 주제", fp.SpinOffSeedTopic, plain)
 	return strings.TrimRight(b.String(), "\n") + "\n"
 }
 

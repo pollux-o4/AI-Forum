@@ -34,10 +34,10 @@ export async function launch(db: string, env?: NodeJS.ProcessEnv) {
 
 /** 로비에서 질문을 적어 포럼을 연다. */
 export async function askFromLobby(page: Page, topic: string) {
-  await page.getByLabel("결정할 일").fill(topic);
+  await page.getByLabel("결정할 주제").fill(topic);
   await page.getByRole("button", { name: "시작", exact: true }).click();
   await page.getByRole("button", { name: "토론 시작" }).click();
-  await expect(page.getByRole("combobox", { name: "포럼 고르기" })).toHaveText(topic);
+  await expect(page.getByRole("combobox", { name: "포럼 선택" })).toHaveText(topic);
 }
 
 /** 사용자가 보는 이름으로만 화면을 가리킨다. */

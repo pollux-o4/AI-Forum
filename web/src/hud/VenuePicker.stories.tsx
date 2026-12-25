@@ -3,7 +3,7 @@ import { expect, fn } from "storybook/test";
 import { VenuePicker } from "./VenuePicker";
 
 const meta = {
-  title: "조합/무대 고르기",
+  title: "조합/무대 선택",
   component: VenuePicker,
   args: {
     value: "hd2d_hall",

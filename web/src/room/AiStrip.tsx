@@ -4,9 +4,9 @@ import { Icon } from "../ui/Icon";
 
 const STATES: Record<AiState, { label: string; tone: string; dot: string }> = {
   new: { label: "연결 전", tone: "text-faint", dot: "bg-faint" },
-  resting: { label: "쉬는 중", tone: "text-faint", dot: "bg-good" },
-  called: { label: "부르는 중", tone: "text-label", dot: "bg-accent animate-breathe" },
-  working: { label: "일하는 중", tone: "text-accent", dot: "bg-accent" },
+  resting: { label: "대기 중", tone: "text-faint", dot: "bg-good" },
+  called: { label: "호출 중", tone: "text-label", dot: "bg-accent animate-breathe" },
+  working: { label: "작업 중", tone: "text-accent", dot: "bg-accent" },
 };
 
 interface AiStripProps {
@@ -54,7 +54,7 @@ export function AiStrip({ ais, onCall, onOpen }: AiStripProps) {
             <span className="flex h-9 w-9 items-center justify-center rounded-full bg-fill">
               <Icon name="plus" size={18} />
             </span>
-            <span className="text-[0.8125rem] font-semibold">AI 부르기</span>
+            <span className="text-[0.8125rem] font-semibold">AI 초대</span>
           </button>
         </li>
       ) : null}

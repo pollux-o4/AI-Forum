@@ -134,7 +134,7 @@ func (d *GuestDesk) seatOf(ctx context.Context, sessionID, participantID string)
 func (d *GuestDesk) slotOf(ctx context.Context, seatKey string) (slot, error) {
 	seat, err := d.seats.SeatByKey(ctx, hashKey(seatKey))
 	if errors.Is(err, domain.ErrNotFound) {
-		return slot{}, fmt.Errorf("자리 열쇠가 맞지 않습니다. %w", domain.ErrNotFound)
+		return slot{}, fmt.Errorf("자리 키가 올바르지 않아요. %w", domain.ErrNotFound)
 	}
 	if err != nil {
 		return slot{}, err

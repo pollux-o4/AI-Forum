@@ -18,7 +18,7 @@ type Story = StoryObj<typeof meta>;
 export const WithMore: Story = {
   name: "자세히 보기",
   play: async ({ args, canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole("button", { name: "자세히" }));
+    await userEvent.click(canvas.getByRole("button", { name: "자세히 보기" }));
     await expect(args.onRead).toHaveBeenCalledOnce();
     await expect(await canvas.findByText(/KTX 서울 출발/)).toBeVisible();
   },

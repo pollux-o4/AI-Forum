@@ -20,8 +20,8 @@ interface InterventionBarProps {
 }
 
 const WAYS = [
-  { id: "user_speech", label: "직접 발언", placeholder: "무대에서 하고 싶은 말" },
-  { id: "inject_issue", label: "쟁점 던지기", placeholder: "연사들이 다툴 쟁점" },
+  { id: "user_speech", label: "직접 발언", placeholder: "발언 내용" },
+  { id: "inject_issue", label: "쟁점 제시", placeholder: "토론할 쟁점" },
 ] as const;
 
 const VENUES = VENUE_CATALOG.map(({ id, shortName, accent }) => ({
@@ -40,9 +40,9 @@ function StepIn({ disabled, onIntervene }: Pick<InterventionBarProps, "disabled"
   const placeholder = WAYS.find((item) => item.id === way)?.placeholder ?? "";
   return (
     <section className="card flex flex-col gap-3">
-      <h2 className="title">토론에 끼어들기</h2>
+      <h2 className="title">토론 참여</h2>
       <Segmented
-        label="끼어드는 방식"
+        label="참여 방식"
         options={WAYS}
         value={way}
         onChange={setWay}
@@ -79,7 +79,7 @@ function ToneSlider({
   const reading =
     draft === 0
       ? "보통"
-      : `${Math.abs(draft) > MAX / 2 ? "아주" : "조금"} ${draft > 0 ? "열띠게" : "차분하게"}`;
+      : `${Math.abs(draft) > MAX / 2 ? "매우" : "조금"} ${draft > 0 ? "활발하게" : "차분하게"}`;
   const fill = {
     "--from": `${Math.min(50, percent(draft))}%`,
     "--to": `${Math.max(50, percent(draft))}%`,
@@ -108,7 +108,7 @@ function ToneSlider({
       />
       <div aria-hidden="true" className="hint mt-1 flex justify-between">
         <span>차분하게</span>
-        <span>열띠게</span>
+        <span>활발하게</span>
       </div>
     </section>
   );
@@ -119,28 +119,28 @@ export function InterventionBar(props: InterventionBarProps) {
   const additions = [
     {
       icon: "guest",
-      label: "연사 더 부르기",
-      detail: "새로운 관점을 가진 연사를 부릅니다",
+      label: "연사 추가",
+      detail: "새로운 관점의 연사를 초대해요",
       run: () => onIntervene("summon_guest"),
     },
     {
       icon: "present",
       label: "발표 추가",
-      detail: "근거를 보충하는 순서를 넣습니다",
+      detail: "근거를 보충하는 순서를 추가해요",
       run: () => onInsertPhase("presentation", "보충 발표"),
     },
     {
       icon: "panel",
-      label: "토론 한 번 더",
-      detail: "한 번 더 맞붙는 순서를 넣습니다",
-      run: () => onInsertPhase("panel", "두 번째 토론"),
+      label: "토론 추가",
+      detail: "토론 순서를 한 번 더 추가해요",
+      run: () => onInsertPhase("panel", "추가 토론"),
     },
   ] as const;
   return (
     <div className="flex flex-col gap-3">
       <StepIn disabled={disabled} onIntervene={onIntervene} />
       <ToneSlider level={props.toneLevel} disabled={disabled} onCommit={props.onToneCommit} />
-      <section aria-label="순서 더하기" className="card row-divided py-1! sm:py-2!">
+      <section aria-label="순서 추가" className="card row-divided py-1! sm:py-2!">
         {additions.map((item) => (
           <div key={item.label} className="flex items-center gap-3.5 py-3">
             <span className="text-accent">

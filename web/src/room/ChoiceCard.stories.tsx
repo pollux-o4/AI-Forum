@@ -18,9 +18,9 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const AcceptRecommended: Story = {
-  name: "이대로 진행",
+  name: "추천안으로 진행",
   play: async ({ args, canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole("button", { name: "이대로 진행" }));
+    await userEvent.click(canvas.getByRole("button", { name: "추천안으로 진행" }));
     await expect(args.onChoose).toHaveBeenCalledWith("gangneung");
   },
 };

@@ -45,7 +45,7 @@ func (h *apiHandler) handleSignInStart(w http.ResponseWriter, r *http.Request) {
 	callback := publicURL(r) + "/api/auth/callback"
 	startURL, err := h.opts.Identity.StartURL(r.URL.Query().Get("method"), callback, challenge)
 	if err != nil {
-		writeCoded(w, http.StatusBadRequest, "invalid_method", "지원하지 않는 로그인 방법입니다.")
+		writeCoded(w, http.StatusBadRequest, "invalid_method", "지원하지 않는 로그인 방법이에요.")
 		return
 	}
 

@@ -37,7 +37,7 @@ export function SpaceList(props: SpaceListProps) {
     <section aria-labelledby="spaces" className="flex flex-col gap-4">
       <div className="flex min-h-11 flex-wrap items-center justify-between gap-3">
         <h2 id="spaces" className="text-xl font-bold tracking-[-0.02em]">
-          {newcomer ? "먼저 둘러보세요" : "이어서 하기"}
+          {newcomer ? "예시 포럼" : "최근 항목"}
         </h2>
         {kinds.length > 1 ? (
           <div className="w-full sm:w-80">
@@ -78,7 +78,7 @@ export function SpaceList(props: SpaceListProps) {
               </a>
             </h3>
             <p className="text-sm leading-relaxed text-muted">
-              쓰던 AI들을 한방에 불러 의논시키고 일을 맡깁니다.
+              이용 중인 AI를 초대해 함께 논의하고 업무를 요청해요.
             </p>
           </div>
         </li>

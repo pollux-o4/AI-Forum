@@ -27,11 +27,11 @@ export function ChoiceCard({ decision, plans, busy, nameOf, onChoose }: ChoiceCa
       ) : null}
       {tied.length > 0 ? (
         <p className="mt-1 text-[0.9375rem] leading-relaxed text-muted">
-          점수가 같은 안이 {tied.length}개 더 있습니다.
+          동점인 안이 {tied.length}개 더 있어요.
         </p>
       ) : null}
       {jobs.length > 0 ? (
-        <ul aria-label="진행하면 할 일" className="mt-3 flex flex-col gap-1 text-sm text-muted">
+        <ul aria-label="진행할 업무" className="mt-3 flex flex-col gap-1 text-sm text-muted">
           {jobs.map((job) => (
             <li key={`${job.to}-${job.title}`}>
               <b className="font-semibold text-label">{nameOf(job.to)}</b> {job.title}
@@ -46,7 +46,7 @@ export function ChoiceCard({ decision, plans, busy, nameOf, onChoose }: ChoiceCa
           onClick={() => onChoose(best.id)}
           className="btn btn-primary max-sm:flex-1"
         >
-          이대로 진행
+          추천안으로 진행
         </button>
         <button type="button" onClick={() => setComparing(true)} className="btn">
           다른 안과 비교
@@ -55,10 +55,10 @@ export function ChoiceCard({ decision, plans, busy, nameOf, onChoose }: ChoiceCa
       {comparing ? (
         <Dialog
           title={decision.topic}
-          eyebrow="누르면 그 안으로 진행합니다"
+          eyebrow="선택하면 바로 진행해요"
           onClose={() => setComparing(false)}
         >
-          <ul aria-label="고를 수 있는 안" className="mb-6 flex flex-col gap-2">
+          <ul aria-label="선택 가능한 안" className="mb-6 flex flex-col gap-2">
             {options.map((option) => (
               <li key={option.id}>
                 <button

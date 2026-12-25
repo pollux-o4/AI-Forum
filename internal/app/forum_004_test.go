@@ -218,7 +218,7 @@ func Test_forum_004_gherkin(t *testing.T) {
 			},
 			"빠진 관점을 알려 준다": func([]string) {
 				for _, c := range result.Decision.Caveats {
-					if strings.Contains(c, "빠진 관점") {
+					if strings.Contains(c, "제외된 관점") {
 						return
 					}
 				}

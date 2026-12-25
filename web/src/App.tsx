@@ -40,7 +40,7 @@ const ProceedingsModal = lazy(() =>
 );
 
 const SYNC_NOTICES: Partial<Record<SyncConnectionState, string>> = {
-  reconnecting: "다시 연결하는 중",
+  reconnecting: "재연결 중",
   offline: "연결 끊김",
 };
 const HINT_KEY = "ai-forum:hint-seen";
@@ -135,13 +135,13 @@ export function App({ connect = connectToServer }: { connect?: () => ForumConnec
         {empty ? (
           <section className="flex flex-col items-center gap-4 py-10 text-center">
             <h1 className="text-2xl font-bold tracking-[-0.025em]">
-              {forum.missing ? "볼 수 없는 포럼입니다" : "아직 연 포럼이 없습니다"}
+              {forum.missing ? "포럼을 찾을 수 없어요" : "진행한 포럼이 없어요"}
             </h1>
             {forum.missing ? (
-              <p className="text-muted">지웠거나 주소가 잘못되었을 수 있습니다.</p>
+              <p className="text-muted">삭제되었거나 주소가 정확하지 않아요.</p>
             ) : null}
             <a href={LOBBY} className="btn btn-primary min-h-12 px-7 text-base">
-              로비로 가기
+              로비로 이동
             </a>
           </section>
         ) : null}
@@ -167,7 +167,7 @@ export function App({ connect = connectToServer }: { connect?: () => ForumConnec
                   onClick={stage.resetPlacement}
                   className="btn material animate-rise absolute top-3 left-3"
                 >
-                  자리 되돌리기
+                  자리 초기화
                 </button>
               ) : null}
             </div>

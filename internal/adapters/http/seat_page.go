@@ -115,7 +115,7 @@ func (h *apiHandler) handleSeatGet(w http.ResponseWriter, r *http.Request) {
 	briefing, err := h.opts.Rooms.Check(r.Context(), key)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
-			renderSeatPage(w, http.StatusNotFound, seatPageData{Title: "자리를 찾을 수 없습니다", Missing: true})
+			renderSeatPage(w, http.StatusNotFound, seatPageData{Title: "자리를 찾을 수 없어요", Missing: true})
 			return
 		}
 		writeStatusError(w, err)
@@ -135,7 +135,7 @@ func (h *apiHandler) handleSeatReadPost(w http.ResponseWriter, r *http.Request) 
 	post, err := h.opts.Rooms.ReadPost(r.Context(), key, seq)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
-			renderSeatPage(w, http.StatusNotFound, seatPageData{Title: "자리를 찾을 수 없습니다", Missing: true})
+			renderSeatPage(w, http.StatusNotFound, seatPageData{Title: "자리를 찾을 수 없어요", Missing: true})
 			return
 		}
 		var roomErr domain.RoomError
@@ -188,7 +188,7 @@ func (h *apiHandler) handleSeatPost(w http.ResponseWriter, r *http.Request) {
 	}
 	if _, err := h.opts.Rooms.Submit(r.Context(), key, sub); err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
-			renderSeatPage(w, http.StatusNotFound, seatPageData{Title: "자리를 찾을 수 없습니다", Missing: true})
+			renderSeatPage(w, http.StatusNotFound, seatPageData{Title: "자리를 찾을 수 없어요", Missing: true})
 			return
 		}
 		var roomErr domain.RoomError
@@ -206,7 +206,7 @@ func (h *apiHandler) renderSeatRejection(w http.ResponseWriter, r *http.Request,
 	briefing, err := h.opts.Rooms.Check(r.Context(), key)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
-			renderSeatPage(w, http.StatusNotFound, seatPageData{Title: "자리를 찾을 수 없습니다", Missing: true})
+			renderSeatPage(w, http.StatusNotFound, seatPageData{Title: "자리를 찾을 수 없어요", Missing: true})
 			return
 		}
 		writeStatusError(w, err)
@@ -248,13 +248,13 @@ func renderSeatPage(w http.ResponseWriter, status int, data seatPageData) {
 func dutyLabel(k domain.DutyKind) string {
 	switch k {
 	case domain.DutyOpinion:
-		return "의견 내기"
+		return "의견 제출"
 	case domain.DutyRebut:
-		return "반박·보완하기"
+		return "반박·보완"
 	case domain.DutyOrganize:
-		return "정리하기"
+		return "의견 정리"
 	case domain.DutyJob:
-		return "맡은 일 보고"
+		return "담당 업무 보고"
 	default:
 		return string(k)
 	}

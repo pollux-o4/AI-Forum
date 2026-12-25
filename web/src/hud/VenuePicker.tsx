@@ -10,7 +10,7 @@ export function VenuePicker({
 }) {
   return (
     <fieldset>
-      <legend className="title">무대 고르기</legend>
+      <legend className="title">무대 선택</legend>
       <div className="mt-3 grid gap-2 sm:grid-cols-3">
         {VENUE_CATALOG.map((venue) => (
           <label

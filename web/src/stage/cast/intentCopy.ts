@@ -4,10 +4,10 @@ import type { DropIntent } from "./blocking";
 type Copy = readonly [before: string, after: string];
 
 const COPY: Record<DropIntent["kind"], (rival: string) => Copy> = {
-  give_floor: () => ["놓으면 발언권을 줍니다", "발언권을 주었습니다."],
-  rebut: (rival) => [`놓으면 ${rival}에게 반론합니다`, `${rival}에게 반론을 요청했습니다.`],
-  go_home: () => ["놓으면 제자리로 돌아갑니다", "원래 자리로 돌아갑니다."],
-  stand: () => ["놓으면 여기에 섭니다", "자리를 옮겼습니다."],
+  give_floor: () => ["놓으면 발언권 부여", "발언권을 부여했어요."],
+  rebut: (rival) => [`놓으면 ${rival}에게 반론`, `${rival}에게 반론을 요청했어요.`],
+  go_home: () => ["놓으면 원래 자리로 이동", "원래 자리로 이동했어요."],
+  stand: () => ["놓으면 여기로 이동", "자리를 이동했어요."],
 };
 
 export function describeIntent(

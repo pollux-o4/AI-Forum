@@ -32,7 +32,7 @@ const (
 
 var (
 	// ErrDutyOver means the work was finished, handed over or stopped before this answer arrived.
-	ErrDutyOver = errors.New("이미 끝났거나 넘어간 일입니다")
+	ErrDutyOver = errors.New("이미 완료되었거나 변경된 업무예요")
 	// ErrPostConflict means another post took this number first.
 	ErrPostConflict = errors.New("room changed at the same time")
 )

@@ -251,7 +251,7 @@ func TestForum006UnexpectedErrorsHideTheirDetail(t *testing.T) {
 	if got.status != http.StatusInternalServerError {
 		t.Fatalf("want 500, got %d %s", got.status, got.body)
 	}
-	if strings.Contains(string(got.body), "database") || !strings.Contains(string(got.body), "요청을 처리하지 못했습니다.") {
+	if strings.Contains(string(got.body), "database") || !strings.Contains(string(got.body), "요청을 처리하지 못했어요.") {
 		t.Fatalf("500 must hide internal text, got %s", got.body)
 	}
 }

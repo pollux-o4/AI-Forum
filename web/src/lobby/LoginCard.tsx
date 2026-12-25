@@ -17,10 +17,10 @@ interface LoginCardProps {
 function SignedIn({ account, back, busy, onSignOut }: LoginCardProps & { account: Account }) {
   return (
     <>
-      <h1 className="login-title">로그인되어 있습니다</h1>
+      <h1 className="login-title">로그인 상태예요</h1>
       <p className="text-base leading-relaxed text-muted">
         {account.email ? <b className="font-semibold text-label">{account.email}</b> : "이 계정"}에
-        포럼과 방이 보관됩니다. 다른 기기에서도 같은 방법으로 로그인하면 이어집니다.
+        포럼과 방을 저장하고 있어요. 다른 기기에서도 같은 방법으로 로그인하면 계속 이용할 수 있어요.
       </p>
       <a href={back} className="btn btn-primary min-h-12 text-base">
         계속하기
@@ -43,11 +43,11 @@ function SignIn({
   const methods = account.sign_in;
   return (
     <>
-      <h1 className="login-title">어디서든 이어서 쓰세요</h1>
+      <h1 className="login-title">모든 기기에서 계속 이용하세요</h1>
       <p className="text-base leading-relaxed text-muted">
         {methods.length > 0
-          ? "지금까지 만든 포럼과 방이 그대로 따라옵니다. 이미 쓰던 계정이 있으면 함께 열립니다."
-          : "계정 열쇠를 다른 기기에 넣으면 포럼과 방이 그대로 열립니다."}
+          ? "현재 포럼과 방이 그대로 유지돼요. 기존 계정이 있으면 함께 통합돼요."
+          : "다른 기기에서 복구 코드를 입력하면 포럼과 방을 계속 이용할 수 있어요."}
       </p>
       {methods.length > 0 ? <SignInButtons methods={methods} back={back} /> : keys}
       <a href={back} className="btn btn-plain min-h-12 text-base">
@@ -56,9 +56,9 @@ function SignIn({
       {methods.length > 0 ? (
         <>
           <p className="hint">
-            이메일과 계정 구분 번호만 받습니다. 로그인하지 않아도 모든 무료 기능을 쓸 수 있습니다.
+            이메일과 계정 식별 번호만 수집해요. 로그인하지 않아도 모든 무료 기능을 이용할 수 있어요.
           </p>
-          <Fold title="계정 열쇠로 열기">{keys}</Fold>
+          <Fold title="복구 코드로 로그인">{keys}</Fold>
         </>
       ) : null}
     </>

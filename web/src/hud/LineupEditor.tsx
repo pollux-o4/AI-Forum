@@ -59,18 +59,18 @@ export function LineupEditor({
                 perspective: { ...p.perspective, lens: event.target.value },
               }))
             }
-            placeholder="어떤 관점으로 말하나요?"
+            placeholder="연사의 관점"
             aria-label="관점"
             className="field"
           />
           <button
             type="button"
-            aria-label={`${participant.name || "이름 없는 연사"} 빼기`}
+            aria-label={`${participant.name || "이름 미입력 연사"} 제외`}
             onClick={() => onChange(participants.filter((p) => p.id !== participant.id))}
             className="btn btn-plain sm:w-11 sm:px-0"
           >
             <Icon name="close" />
-            <span className="sm:hidden">빼기</span>
+            <span className="sm:hidden">제외</span>
           </button>
         </div>
       ))}

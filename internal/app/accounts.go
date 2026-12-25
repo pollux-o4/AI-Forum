@@ -14,12 +14,12 @@ import (
 // ErrPaymentsClosed means no payment provider is configured yet (ADR-0016).
 //
 //nolint:staticcheck // ST1005: 사용자에게 그대로 보이는 한국어 문장이라 마침표로 끝난다.
-var ErrPaymentsClosed = errors.New("아직 결제를 열지 않았습니다.")
+var ErrPaymentsClosed = errors.New("결제 기능은 준비 중이에요.")
 
 // ErrAlreadySubscribed keeps one account from paying for two subscriptions.
 //
 //nolint:staticcheck // ST1005: 사용자에게 그대로 보이는 한국어 문장이라 마침표로 끝난다.
-var ErrAlreadySubscribed = errors.New("이미 구독 중입니다. 지금 구독을 해지한 뒤 다시 골라 주세요.")
+var ErrAlreadySubscribed = errors.New("이미 구독 중이에요. 현재 구독을 해지한 뒤 다시 선택해 주세요.")
 
 // ErrInvalidPlan means the requested plan is free or does not exist.
 var ErrInvalidPlan = errors.New("invalid plan")
@@ -30,7 +30,7 @@ var ErrInvalidBillingEvent = errors.New("invalid billing event")
 // ErrNoBillingAccount means the account has never been billed, so it has no portal to open.
 //
 //nolint:staticcheck // ST1005: 사용자에게 그대로 보이는 한국어 문장이라 마침표로 끝난다.
-var ErrNoBillingAccount = errors.New("결제 계정이 아직 없습니다.")
+var ErrNoBillingAccount = errors.New("등록된 결제 계정이 없어요.")
 
 // Accounts owns free and paid accounts, their access keys and their monthly credits (DATA-003).
 type Accounts struct {

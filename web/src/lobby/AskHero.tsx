@@ -14,14 +14,14 @@ export function AskHero({ starters, onAsk, autoFocus }: AskHeroProps) {
   return (
     <section className="mx-auto flex w-full max-w-2xl flex-col items-center gap-4 pt-10 pb-12 text-center sm:pt-20 sm:pb-20">
       <h1 className="text-[2rem] leading-tight font-bold tracking-[-0.03em] sm:text-5xl">
-        무엇을 결정하고 싶나요?
+        어떤 결정이 필요하세요?
       </h1>
       <p className="text-base text-balance text-muted sm:text-lg">
-        관점이 다른 AI들이 토론하고, 추천안을 정리해 드립니다.
+        관점이 다른 AI가 토론하고 추천안을 정리해요.
       </p>
       <div className="hero-composer mt-3 w-full text-left">
         <Composer
-          label="결정할 일"
+          label="결정할 주제"
           placeholder="예: 전세로 살까, 집을 살까?"
           submitLabel="시작"
           autoFocus={autoFocus}
@@ -31,7 +31,7 @@ export function AskHero({ starters, onAsk, autoFocus }: AskHeroProps) {
           }}
         />
       </div>
-      <ul aria-label="이런 고민으로 시작해 보세요" className="flex flex-wrap justify-center gap-2">
+      <ul aria-label="추천 주제" className="flex flex-wrap justify-center gap-2">
         {starters.map((starter) => (
           <li key={starter.id}>
             <button type="button" onClick={() => onAsk(starter)} className="btn text-muted">

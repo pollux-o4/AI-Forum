@@ -17,7 +17,7 @@ export const Default: Story = {
 export const WithActions: Story = {
   name: "오른쪽 할 일과 연결 알림",
   args: {
-    syncNotice: "다시 연결하는 중",
+    syncNotice: "재연결 중",
     actions: (
       <button type="button" className="btn">
         로그인

@@ -16,7 +16,7 @@ function HeatMeter({ heat }: { heat: number }) {
   return (
     <div
       className="flex shrink-0 items-center gap-1.5 text-[0.8125rem] text-muted"
-      title="토론 열기"
+      title="토론 온도"
     >
       <span className="text-accent">
         <Icon name="flame" filled size={16} />
@@ -24,7 +24,7 @@ function HeatMeter({ heat }: { heat: number }) {
       {/* biome-ignore lint/a11y/useSemanticElements: 기본 meter는 transform 전환을 줄 수 없다. */}
       <div
         role="meter"
-        aria-label="토론 열기"
+        aria-label="토론 온도"
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={heat}
@@ -53,7 +53,7 @@ export function TimelineBar({ blueprint, currentPhaseIndex, events }: TimelineBa
       className={`flex shrink-0 flex-wrap items-start justify-between gap-x-6 gap-y-2 px-1 ${blueprint ? "" : "invisible"}`}
     >
       <p aria-hidden="true" className="text-sm font-semibold sm:hidden">
-        {current ? current.title : "모든 순서를 마쳤어요"}
+        {current ? current.title : "모든 순서를 완료했어요"}
         {current ? (
           <span className="ml-1.5 font-medium text-faint tabular-nums">
             {currentPhaseIndex + 1}/{phases.length}
@@ -79,7 +79,7 @@ export function TimelineBar({ blueprint, currentPhaseIndex, events }: TimelineBa
                 className={`mt-1.5 block truncate text-[0.8125rem] max-sm:sr-only ${active ? "font-semibold text-accent" : done ? "text-muted" : "text-faint"}`}
               >
                 {phase.title}
-                {done ? <span className="sr-only"> 마침</span> : null}
+                {done ? <span className="sr-only"> 완료</span> : null}
               </span>
             </li>
           );

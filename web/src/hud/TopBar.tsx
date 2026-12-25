@@ -7,7 +7,7 @@ import { Select } from "../ui/Select";
 interface TopBarProps {
   sessions: readonly ForumSpace[];
   activeSessionId: string | null;
-  /** 이번 달 남은 이용량. 서비스의 AI가 없으면 넘기지 않는다. */
+  /** 이번 달 잔여 이용량. 서비스의 AI가 없으면 넘기지 않는다. */
   creditsLeft?: number;
   onOpenPlans: () => void;
   syncNotice?: string;
@@ -52,7 +52,7 @@ export function TopBar(props: TopBarProps) {
     >
       {sessions.length > 0 ? (
         <Select
-          label="포럼 고르기"
+          label="포럼 선택"
           options={sessions.map(({ id, title }) => ({ id, label: title }))}
           value={props.activeSessionId ?? ""}
           onChange={props.onSelectSession}

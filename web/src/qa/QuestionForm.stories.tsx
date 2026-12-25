@@ -14,7 +14,7 @@ export const Default: Story = { name: "기본" };
 export const Disagree: Story = {
   name: "다른 의견 남기기",
   play: async ({ args, canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole("radio", { name: "다른 의견" }));
+    await userEvent.click(canvas.getByRole("radio", { name: "반대 의견" }));
     await userEvent.type(canvas.getByRole("textbox"), "돈이 전부는 아니에요{Enter}");
     await expect(args.onSubmit).toHaveBeenCalledWith({
       kind: "counter_opinion",
@@ -24,7 +24,7 @@ export const Disagree: Story = {
 };
 const onAdd = fn();
 export const Contribute: Story = {
-  name: "의견 보태기",
+  name: "의견 추가",
   render: () => <ContributionForm busy={false} onAdd={onAdd} />,
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole("button", { name: "대안" }));

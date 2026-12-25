@@ -32,7 +32,7 @@ export const Spent: Story = {
   name: "이용량을 다 썼을 때",
   args: { account: fakeAccount({ credits: 0, canBuy: true }), blocked: true },
   play: async ({ args, canvas, userEvent }) => {
-    await waitFor(() => expect(canvas.getByText("계속되는 것")).toBeVisible());
+    await waitFor(() => expect(canvas.getByText("계속 이용 가능")).toBeVisible());
     await userEvent.click(canvas.getByRole("button", { name: "Pro 구독" }));
     await expect(args.onBuy).toHaveBeenCalledWith("pro");
   },
@@ -45,7 +45,7 @@ export const NoHostedAi: Story = {
   name: "AI가 연결되지 않은 서버",
   args: { account: fakeAccount({}) },
   play: async ({ canvas }) => {
-    await expect(canvas.queryByText("이번 달 남은 이용량")).toBeNull();
+    await expect(canvas.queryByText("이번 달 잔여 이용량")).toBeNull();
     await expect(canvas.getByText("https://forum.example/mcp")).toBeInTheDocument();
   },
 };

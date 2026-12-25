@@ -41,7 +41,7 @@ const MaxParticipants = 12
 // so multi-agent discussions do not collapse into repetitive agreement (FORUM-003).
 func ValidateLineupDiversity(participants []Participant) error {
 	if len(participants) > MaxParticipants {
-		return fmt.Errorf("연사는 %d명까지 앉을 수 있습니다. (invalid)", MaxParticipants)
+		return fmt.Errorf("연사는 %d명까지 참여할 수 있어요. (invalid)", MaxParticipants)
 	}
 	lenses := make(map[string]struct{})
 	seenIDs := make(map[string]struct{})

@@ -31,9 +31,9 @@ func (Completer) Complete(ctx context.Context, prompt domain.Prompt) (domain.Com
 type choices [3]struct{ title, summary string }
 
 var anyChoices = choices{
-	{"작게 해 보고 넓히기", "일부만 먼저 해 보고, 괜찮으면 넓힙니다."},
-	{"한 번에 바꾸기", "마음먹은 김에 전부 바꿉니다."},
-	{"지금처럼 지내기", "그대로 두고 조금 더 지켜봅니다."},
+	{"단계적 확대", "일부만 먼저 시도하고, 효과가 확인되면 확대합니다."},
+	{"전면 전환", "처음부터 전체를 변경합니다."},
+	{"현상 유지", "현재 상태를 유지하며 상황을 확인합니다."},
 }
 
 // choicesFor finds the curated topic the prompt is about; any other topic gets the general answers.
@@ -67,8 +67,8 @@ func demoDraft(ways choices) domain.DecisionDraft {
 		Criteria: []domain.Criterion{
 			{ID: effect, Name: "효과", Weight: 3},
 			{ID: cost, Name: "비용", Weight: 2},
-			{ID: reverse, Name: "되돌리기 쉬움", Weight: 2},
-			{ID: speed, Name: "빠르기", Weight: 2},
+			{ID: reverse, Name: "복구 용이성", Weight: 2},
+			{ID: speed, Name: "속도", Weight: 2},
 		},
 		Options: []domain.Option{
 			{
@@ -76,10 +76,10 @@ func demoDraft(ways choices) domain.DecisionDraft {
 				Title:   ways[0].title,
 				Summary: ways[0].summary,
 				Scores: score(4, 4, 5, 3, [4]string{
-					"확인하고 나아가므로 큰 변화는 조금 늦게 온다",
-					"처음에 드는 돈과 힘이 적다",
-					"마음이 바뀌어도 쉽게 돌아올 수 있다",
-					"단계를 나누어 시간이 더 걸린다",
+					"확인하며 진행하므로 큰 변화는 다소 늦다",
+					"초기 비용과 부담이 적다",
+					"결정을 변경해도 쉽게 복구할 수 있다",
+					"단계별로 진행해 시간이 더 필요하다",
 				}),
 			},
 			{
@@ -87,10 +87,10 @@ func demoDraft(ways choices) domain.DecisionDraft {
 				Title:   ways[1].title,
 				Summary: ways[1].summary,
 				Scores: score(5, 2, 1, 4, [4]string{
-					"달라지는 것이 가장 크다",
-					"돈과 힘이 한꺼번에 든다",
-					"아니다 싶어도 되돌리기 어렵다",
-					"한 번에 끝나 결과가 빨리 보인다",
+					"변화가 가장 크다",
+					"비용과 부담이 한 번에 발생한다",
+					"문제가 있어도 복구하기 어렵다",
+					"한 번에 완료되어 결과를 빨리 확인한다",
 				}),
 			},
 			{
@@ -98,16 +98,16 @@ func demoDraft(ways choices) domain.DecisionDraft {
 				Title:   ways[2].title,
 				Summary: ways[2].summary,
 				Scores: score(2, 5, 4, 5, [4]string{
-					"아쉬운 점이 그대로 남는다",
-					"새로 드는 돈이 거의 없다",
-					"되돌릴 일은 없지만 기회가 지나갈 수 있다",
-					"따로 준비할 것이 없다",
+					"기존 문제가 그대로 남는다",
+					"추가 비용이 거의 없다",
+					"복구할 일은 없지만 기회를 놓칠 수 있다",
+					"별도 준비가 필요 없다",
 				}),
 			},
 		},
 		Caveats: []string{
-			"예시 대본으로 만든 결과입니다. 실제 분석이 아닙니다.",
-			"내 사정에 맞는 금액과 조건은 직접 확인해 주세요.",
+			"예시 대본으로 작성한 결과입니다. 실제 분석이 아닙니다.",
+			"실제 금액과 조건은 직접 확인해 주세요.",
 		},
 	}
 }

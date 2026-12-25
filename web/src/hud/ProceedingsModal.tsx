@@ -44,28 +44,28 @@ export function ProceedingsModal(props: ProceedingsModalProps) {
       onClose={props.onClose}
       actions={
         <button type="button" onClick={props.onDownloadMarkdown} className="btn btn-primary">
-          파일로 저장
+          파일 저장
         </button>
       }
     >
       <div className="flex flex-col gap-3">
         {proceedings.decision ? <DecisionView decision={proceedings.decision} /> : null}
-        <Section title="함께 따져 본 질문" items={proceedings.frame.core_questions} keyOf={self}>
+        <Section title="핵심 질문" items={proceedings.frame.core_questions} keyOf={self}>
           {self}
         </Section>
         <Section
-          title="합의한 점"
+          title="합의 사항"
           items={proceedings.agreements}
           keyOf={self}
-          empty="합의한 내용이 없습니다."
+          empty="합의 사항이 없어요."
         >
           {self}
         </Section>
         <Section
-          title="더 이야기할 점"
+          title="추가 논의 사항"
           items={proceedings.open_tradeoffs}
           keyOf={self}
-          empty="남은 쟁점이 없습니다."
+          empty="추가로 논의할 사항이 없어요."
         >
           {(tradeoff) => (
             <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between">
@@ -96,7 +96,7 @@ export function ProceedingsModal(props: ProceedingsModalProps) {
             </>
           )}
         </Section>
-        <Section title="추천을 많이 받은 질문" items={proceedings.top_qa} keyOf={(item) => item.id}>
+        <Section title="추천이 많은 질문" items={proceedings.top_qa} keyOf={(item) => item.id}>
           {(item) => (
             <>
               <strong className="font-medium text-label">

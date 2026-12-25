@@ -26,7 +26,7 @@ type fakeRooms struct {
 
 func (f *fakeRooms) Join(_ context.Context, code, name, _ string) (app.JoinedRoom, error) {
 	if code != "좋은코드" {
-		return app.JoinedRoom{}, errors.New("초대 코드가 맞지 않거나 만료되었습니다.")
+		return app.JoinedRoom{}, errors.New("초대 코드가 올바르지 않거나 만료됐어요.")
 	}
 	return app.JoinedRoom{SeatKey: "key-" + name, SessionID: "s", Topic: "주제"}, nil
 }

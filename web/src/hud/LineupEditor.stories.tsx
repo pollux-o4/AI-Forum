@@ -4,7 +4,7 @@ import { expect, fn } from "storybook/test";
 import { DEFAULT_PARTICIPANTS, LineupEditor } from "./LineupEditor";
 
 const meta = {
-  title: "조합/참여자 고르기",
+  title: "조합/참여자 구성",
   component: LineupEditor,
   render: function Stateful(props) {
     const [participants, setParticipants] = useState([...props.participants]);
@@ -18,11 +18,11 @@ type Story = StoryObj<typeof meta>;
 export const Default: Story = { name: "기본" };
 export const Empty: Story = { name: "아무도 없음", args: { participants: [] } };
 export const AddAndRemove: Story = {
-  name: "더하고 빼기",
+  name: "추가와 제외",
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole("button", { name: "연사 추가" }));
     await expect(canvas.getAllByRole("textbox", { name: "이름" })).toHaveLength(3);
-    await userEvent.click(canvas.getByRole("button", { name: "박도윤 빼기" }));
+    await userEvent.click(canvas.getByRole("button", { name: "박도윤 제외" }));
     await expect(canvas.queryByDisplayValue("박도윤")).toBeNull();
   },
 };

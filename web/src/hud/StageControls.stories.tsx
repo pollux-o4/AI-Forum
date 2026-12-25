@@ -48,7 +48,7 @@ export const Speaking: Story = {
 };
 export const Paused: Story = { name: "일시정지", args: { status: "paused" } };
 export const Auto: Story = { name: "자동 진행", args: { mode: "auto_mode" } };
-export const Replaying: Story = { name: "다시 보는 중", args: { replaying: true } };
+export const Replaying: Story = { name: "다시 보기", args: { replaying: true } };
 export const Completed: Story = {
   name: "종료 → 토론 결과 보기",
   args: { status: "completed" },

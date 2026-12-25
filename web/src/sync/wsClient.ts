@@ -57,13 +57,13 @@ export class SessionSyncClient {
     try {
       msg = JSON.parse(raw) as WsMessage;
     } catch {
-      this.options.onError?.("실시간 메시지를 해석하지 못했습니다.");
+      this.options.onError?.("실시간 메시지를 확인하지 못했어요.");
       return;
     }
 
     if (msg.type === "error") {
       const payload = msg.payload as { error?: string } | undefined;
-      this.options.onError?.(payload?.error ?? "실시간 동기화 중 오류가 발생했습니다.");
+      this.options.onError?.(payload?.error ?? "실시간 동기화 중 오류가 발생했어요.");
       return;
     }
 

@@ -40,7 +40,7 @@ test("forum_006 주소를 받은 사람은 구경만 한다", async ({ forum, br
   await forum.start();
   const visitor = await (await browser.newContext()).newPage();
   await visitor.goto(forum.page.url());
-  await expect(visitor.getByText("구경하는 중입니다", { exact: false })).toBeVisible();
+  await expect(visitor.getByText("관람 중이에요", { exact: false })).toBeVisible();
   const seen = visitor.getByRole("region", { name: "청중 질문" }).getByRole("listitem");
   await expect(seen).toHaveCount(count);
   await expect(visitor.getByRole("button", { name: "다음 발언" })).toHaveCount(0);
@@ -52,13 +52,13 @@ test("forum_006 열쇠로 다른 기기에서 내 포럼을 이어 본다", asyn
   await page.goto(appUrl);
   await askFromLobby(page, topic);
   await page.getByRole("link", { name: "계정", exact: true }).click();
-  await page.getByRole("button", { name: "이 기기의 계정 열쇠 만들기" }).click();
+  await page.getByRole("button", { name: "복구 코드 발급" }).click();
   const key = await page.locator("p.select-all").innerText();
 
   const other = await (await browser.newContext()).newPage();
   await other.goto(`${appUrl}/login`);
-  await other.getByLabel("가진 열쇠로 계정 열기").fill(key);
-  await other.getByRole("button", { name: "열기", exact: true }).click();
+  await other.getByLabel("복구 코드 입력").fill(key);
+  await other.getByRole("button", { name: "로그인", exact: true }).click();
   await other.getByRole("link", { name: topic }).click();
-  await expect(other.getByRole("combobox", { name: "포럼 고르기" })).toHaveText(topic);
+  await expect(other.getByRole("combobox", { name: "포럼 선택" })).toHaveText(topic);
 });

@@ -9,7 +9,7 @@ export function AnswerView({ answer, speaker }: { answer: HigherOrderAnswer; spe
   const [open, setOpen] = useState(false);
   const details = [
     ["통념 점검", answer.convention_audit],
-    ["얻는 것과 잃는 것", answer.tradeoff_analysis],
+    ["장단점", answer.tradeoff_analysis],
   ] as const;
   const folds = answer.elevated_synthesis.length > FOLD_LENGTH || details.some(([, text]) => text);
   return (
@@ -33,7 +33,7 @@ export function AnswerView({ answer, speaker }: { answer: HigherOrderAnswer; spe
           onClick={() => setOpen(!open)}
           className="btn btn-plain -mb-2 -ml-3"
         >
-          {open ? "접기" : "답변 더 보기"}
+          {open ? "접기" : "답변 전체 보기"}
           <span
             className={`transition-transform duration-300 ease-soft ${open ? "rotate-180" : ""}`}
           >

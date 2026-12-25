@@ -42,7 +42,7 @@ func TestCompleterDrivesDecideToAHonestTradeOff(t *testing.T) {
 	if len(dec.Flips) == 0 {
 		t.Fatal("demo table must have at least one flip")
 	}
-	if !strings.HasPrefix(dec.Caveats[0], "예시 대본으로 만든 결과입니다. 실제 분석이 아닙니다.") {
+	if !strings.HasPrefix(dec.Caveats[0], "예시 대본으로 작성한 결과입니다. 실제 분석이 아닙니다.") {
 		t.Fatalf("first caveat must disclose the demo: %q", dec.Caveats[0])
 	}
 

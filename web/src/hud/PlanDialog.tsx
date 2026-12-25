@@ -27,7 +27,7 @@ function Meter({ account, blocked }: Pick<PlanDialogProps, "account" | "blocked"
   return (
     <section className="rounded-3xl bg-fill p-5">
       <div className="flex items-baseline justify-between gap-3">
-        <h3 className="title">이번 달 남은 이용량</h3>
+        <h3 className="title">이번 달 잔여 이용량</h3>
         <span className="text-lg font-bold tabular-nums">
           {allowance.left}
           <span className="text-sm font-medium text-faint"> / {credits}</span>
@@ -42,20 +42,20 @@ function Meter({ account, blocked }: Pick<PlanDialogProps, "account" | "blocked"
       {blocked ? (
         <ul className="mt-4 flex flex-col gap-1.5 text-[0.9375rem] leading-relaxed text-muted">
           <li>
-            <b className="font-semibold text-label">잠시 멈추는 것</b> 새 AI 분석과 AI 포럼 시작
+            <b className="font-semibold text-label">일시 중단</b> 새 AI 분석과 AI 포럼 시작
           </li>
           <li>
-            <b className="font-semibold text-label">계속되는 것</b> 시작한 포럼, 지난 결과, 예시
-            포럼, 내 AI로 쓰기
+            <b className="font-semibold text-label">계속 이용 가능</b> 진행 중인 포럼, 지난 결과,
+            예시 포럼, 내 AI 연결
           </li>
           <li>
-            <b className="font-semibold text-label">다시 차는 날</b> {renewalDay(account)}
+            <b className="font-semibold text-label">충전일</b> {renewalDay(account)}
           </li>
         </ul>
       ) : (
         <p className="hint mt-3">
-          {describeCredits(allowance.left, costs)}을 할 수 있습니다. {renewalDay(account)}에 다시
-          찹니다.
+          {describeCredits(allowance.left, costs)}을 이용할 수 있어요. {renewalDay(account)}에
+          충전돼요.
         </p>
       )}
     </section>
@@ -80,7 +80,7 @@ function PlanCard({ plan, account, busy, onBuy }: { plan: Plan } & PlanDialogPro
         <li>{MODELS[plan.engine]}</li>
       </ul>
       {current ? (
-        <p className="py-2 text-sm font-semibold text-accent">지금 쓰는 이용권</p>
+        <p className="py-2 text-sm font-semibold text-accent">현재 이용권</p>
       ) : account.can_buy && !subscribed ? (
         <button
           type="button"
@@ -102,7 +102,7 @@ export function PlanDialog(props: PlanDialogProps) {
   const paid = account.allowance.plan.id !== "free";
   return (
     <Dialog
-      title={blocked ? "이번 달 이용량이 모자랍니다" : "이용량과 이용권"}
+      title={blocked ? "이번 달 이용량이 부족해요" : "이용량과 이용권"}
       onClose={props.onClose}
     >
       <div className="flex flex-col gap-3">
@@ -110,15 +110,15 @@ export function PlanDialog(props: PlanDialogProps) {
           <Meter account={account} blocked={blocked} />
         ) : (
           <p className="rounded-3xl bg-fill p-5 text-[0.9375rem] leading-relaxed text-muted">
-            이 서버에는 아직 AI가 연결되지 않았습니다. 예시 포럼을 보거나, 내 AI를 연결해 쓸 수
-            있습니다.
+            이 서버에는 아직 AI가 연결되지 않았어요. 예시 포럼을 보거나 내 AI를 연결해 이용할 수
+            있어요.
           </p>
         )}
         <section className="rounded-3xl bg-fill p-5">
-          <h3 className="title">내 AI로 무료로 쓰기</h3>
+          <h3 className="title">내 AI로 무료 이용</h3>
           <p className="mt-1 mb-3 text-[0.9375rem] leading-relaxed text-muted">
-            주소로 MCP를 연결할 수 있는 AI 앱에 아래 주소를 추가하고 “전문가들을 불러 비교해 줘”라고
-            말해 보세요. 이용량을 쓰지 않습니다.
+            MCP 주소 연결을 지원하는 AI 앱에 아래 주소를 추가하고 “전문가 의견을 비교해 줘”라고
+            요청하세요. 이용량은 차감되지 않아요.
           </p>
           <CopyField label="MCP 주소" value={props.mcpUrl} />
         </section>
@@ -130,12 +130,12 @@ export function PlanDialog(props: PlanDialogProps) {
           </ul>
           {account.can_buy ? null : (
             <p className="hint mt-3 px-1">
-              유료 이용권은 준비 중입니다. 금액과 이용량은 바뀔 수 있습니다.
+              유료 이용권은 준비 중이에요. 금액과 이용량은 변경될 수 있어요.
             </p>
           )}
           {paid && account.can_buy ? (
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2 px-1">
-              <p className="hint">다른 이용권으로 바꾸려면 지금 구독을 해지한 뒤 다시 고르세요.</p>
+              <p className="hint">이용권을 변경하려면 현재 구독을 해지한 뒤 다시 선택하세요.</p>
               <button type="button" onClick={onManage} className="btn">
                 결제 수단·해지 관리
               </button>
@@ -143,9 +143,9 @@ export function PlanDialog(props: PlanDialogProps) {
           ) : null}
         </section>
         <section className="flex flex-wrap items-center justify-between gap-3 rounded-3xl bg-fill p-5">
-          <h3 className="title">다른 기기에서 이어 쓰기</h3>
+          <h3 className="title">다른 기기에서 이용</h3>
           <a href={props.accountHref} className="btn">
-            {account.kept ? "내 계정" : account.sign_in.length > 0 ? "로그인" : "계정 열쇠"}
+            {account.kept ? "내 계정" : account.sign_in.length > 0 ? "로그인" : "복구 코드"}
           </a>
         </section>
       </div>

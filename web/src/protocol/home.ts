@@ -66,20 +66,20 @@ export const KIND_LABELS: Record<SpaceKind, string> = {
 const FORUM_STATES: Record<SessionStatus, (stage: ForumStage) => string> = {
   draft: () => "시작 전",
   running: (stage) => `진행 중 · ${STAGE_LABELS[stage]}`,
-  paused: (stage) => `멈춤 · ${STAGE_LABELS[stage]}`,
-  completed: () => "결과 나옴",
+  paused: (stage) => `일시정지 ·  ${STAGE_LABELS[stage]}`,
+  completed: () => "완료",
 };
 
 /** 열어 보지 않고도 지금 어떤지 아는 한 마디. */
 export function describeState(space: Space): string {
-  if (space.yours) return `내 답을 기다려요 · ${space.yours}개`;
+  if (space.yours) return `답변 필요 · ${space.yours}개`;
   switch (space.kind) {
     case "forum":
       return FORUM_STATES[space.status](space.stage);
     case "room":
-      if (!space.ais?.length) return "AI를 불러 주세요";
-      return space.open ? `${space.open}개 진행 중` : "쉬는 중";
+      if (!space.ais?.length) return "AI 초대 필요";
+      return space.open ? `${space.open}개 진행 중` : "대기 중";
     case "analysis":
-      return space.pick ? `추천: ${space.pick}` : "결과 나옴";
+      return space.pick ? `추천: ${space.pick}` : "완료";
   }
 }

@@ -11,7 +11,7 @@ import {
 import { JobRow } from "./JobRow";
 
 const meta = {
-  title: "방/맡은 일",
+  title: "방/담당 업무",
   component: JobRow,
   args: {
     job: reportedJob,
@@ -27,19 +27,19 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const ReportedRedo: Story = {
-  name: "보고 후 다시 부탁",
+  name: "보고 후 재요청",
   play: async ({ args, canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole("button", { name: "다시 부탁" }));
+    await userEvent.click(canvas.getByRole("button", { name: "재요청" }));
     await userEvent.type(canvas.getByRole("textbox"), "주차되는 곳으로 바꿔 줘{Enter}");
     await expect(args.onRedo).toHaveBeenCalledWith("주차되는 곳으로 바꿔 줘");
   },
 };
 
 export const BlockedHandOff: Story = {
-  name: "막힌 일 다른 AI에게 넘기기",
+  name: "막힌 일의 담당 변경",
   args: { job: blockedJob, name: pickle.name },
   play: async ({ args, canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole("button", { name: "다른 AI에게" }));
+    await userEvent.click(canvas.getByRole("button", { name: "담당 변경" }));
     await userEvent.click(canvas.getByRole("button", { name: muse.name }));
     await expect(args.onHandOff).toHaveBeenCalledWith(muse.id);
   },
@@ -51,7 +51,7 @@ export const Assigned: Story = {
 };
 
 export const Done: Story = {
-  name: "끝남",
+  name: "완료",
   args: {
     job: { ...assignedJob, status: "done", gist: "역 근처 식당 3곳을 정리했습니다." },
     name: muse.name,

@@ -20,8 +20,8 @@ export function ConnectSteps({ name, app, accessKey, origin, state }: ConnectSte
     <div className="flex flex-col gap-4">
       {isLocalOrigin(origin) ? (
         <p className="rounded-2xl bg-alert/10 px-4 py-3 text-sm leading-relaxed text-alert">
-          지금 주소는 이 컴퓨터에서만 열립니다. 클라우드에서 도는 AI를 부르려면 먼저 인터넷에 올려야
-          합니다.
+          현재 주소는 이 컴퓨터에서만 접속할 수 있어요. 클라우드 AI를 초대하려면 먼저 인터넷에
+          배포해야 해요.
         </p>
       ) : null}
       {before ? (
@@ -36,11 +36,12 @@ export function ConnectSteps({ name, app, accessKey, origin, state }: ConnectSte
         </p>
         <CopyField label="연결 문장" value={sentence} />
         <p className="hint">
-          다른 사람에게 보이지 마세요. 창을 닫으면 다시 볼 수 없지만, 언제든 새로 만들 수 있습니다.
+          다른 사람에게 공유하지 마세요. 창을 닫으면 다시 표시되지 않지만, 언제든 재발급할 수
+          있어요.
         </p>
         {fallback && !joined ? (
-          <Fold title="연결이 안 되나요?">
-            <CopyField label="브라우저로 여는 문장" value={fallback} />
+          <Fold title="연결 문제 해결">
+            <CopyField label="브라우저용 문장" value={fallback} />
           </Fold>
         ) : null}
       </div>
@@ -53,12 +54,12 @@ export function ConnectSteps({ name, app, accessKey, origin, state }: ConnectSte
         {joined ? (
           <>
             <Icon name="check" size={18} />
-            {name} 들어왔습니다
+            {name} 연결 완료
           </>
         ) : (
           <>
             <span className="animate-breathe h-2 w-2 rounded-full bg-accent" />
-            들어오기를 기다리는 중
+            연결 대기 중
           </>
         )}
       </p>

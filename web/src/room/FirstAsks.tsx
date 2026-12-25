@@ -15,7 +15,7 @@ const ALONE = ["오늘 일정 정리해 줘", "읽지 않은 메일 요약해 �
 export function FirstAsks({ together, onPick }: FirstAsksProps) {
   return (
     <section className="m-auto flex w-full max-w-sm flex-col gap-3 py-8 text-center">
-      <h2 className="title">{together ? "무엇을 함께 정해 볼까요?" : "무엇을 맡겨 볼까요?"}</h2>
+      <h2 className="title">{together ? "함께 논의할 주제" : "요청할 업무"}</h2>
       <ul className="flex flex-col gap-2">
         {(together ? TOGETHER : ALONE).map((text) => (
           <li key={text}>
@@ -29,7 +29,7 @@ export function FirstAsks({ together, onPick }: FirstAsksProps) {
           </li>
         ))}
       </ul>
-      {together ? null : <p className="hint">AI가 둘이 되면 서로 의논하고 일을 나눕니다.</p>}
+      {together ? null : <p className="hint">AI가 두 개 이상이면 서로 논의하고 업무를 분담해요.</p>}
     </section>
   );
 }

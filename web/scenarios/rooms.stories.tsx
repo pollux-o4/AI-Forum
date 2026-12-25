@@ -23,7 +23,7 @@ export const ReadyToChoose: Story = {
   name: "고를 때가 되었다",
   args: { view: { ...sampleRoomView, asks: [chooseAsk] } },
   play: async ({ canvas }) => {
-    await expect(await canvas.findByRole("button", { name: "이대로 진행" })).toBeVisible();
+    await expect(await canvas.findByRole("button", { name: "추천안으로 진행" })).toBeVisible();
   },
 };
 
@@ -31,7 +31,7 @@ export const AiBlocked: Story = {
   name: "AI가 막혔다",
   args: { view: { ...sampleRoomView, asks: [workAsk] } },
   play: async ({ canvas }) => {
-    await expect(await canvas.findByText("도움이 필요해요")).toBeVisible();
+    await expect(await canvas.findByText("도움 필요")).toBeVisible();
   },
 };
 
@@ -39,7 +39,7 @@ export const NoRooms: Story = {
   name: "방이 하나도 없다",
   args: { empty: true },
   play: async ({ canvas }) => {
-    await expect(await canvas.findByRole("button", { name: "내 AI 부르기" })).toBeVisible();
+    await expect(await canvas.findByRole("button", { name: "내 AI 초대" })).toBeVisible();
   },
 };
 
@@ -47,6 +47,6 @@ export const Offline: Story = {
   name: "연결이 끊겼다",
   args: { view: sampleRoomView, offline: true },
   play: async ({ canvas }) => {
-    await expect(await canvas.findByText("다시 연결하는 중")).toBeInTheDocument();
+    await expect(await canvas.findByText("재연결 중")).toBeInTheDocument();
   },
 };

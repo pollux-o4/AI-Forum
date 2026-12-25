@@ -103,7 +103,7 @@ func DefaultStandardForumBlueprint() ForumBlueprint {
 			{
 				ID:               "opening-keynote",
 				Stage:            StageKeynote,
-				Title:            "여는 말",
+				Title:            "개회",
 				Purpose:          "논의의 큰 틀(핵심 질문·범위·세부 트랙·긴장 축) 설정",
 				ExecutionMode:    ExecSequential,
 				RequiredArtifact: ArtifactDiscussionFrame,
@@ -130,7 +130,7 @@ func DefaultStandardForumBlueprint() ForumBlueprint {
 			{
 				ID:               "audience-qa",
 				Stage:            StageQA,
-				Title:            "질문과 답",
+				Title:            "질의응답",
 				Purpose:          "청중 보드의 경험·대안 덧붙이기와 upvote 우선순위화로 걸러진 핵심 쟁점 답변",
 				ExecutionMode:    ExecBoardPrioritized,
 				RequiredArtifact: ArtifactQAAnswers,
