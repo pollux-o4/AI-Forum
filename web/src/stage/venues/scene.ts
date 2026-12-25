@@ -3,7 +3,7 @@ import type { PerfQualityTier } from "../../protocol/forum";
 import type { Point } from "../cast/blocking";
 import { Plate } from "../raster/plate";
 import { hash2, LayerBrush, type RGB } from "../raster/surface";
-import { bakeLayer, drawLayer, type Layer } from "../render/layer";
+import { bakeLayerInBands, drawLayer, type Layer } from "../render/layer";
 import { bakeHalo, bakeShafts, Spotlight } from "./air";
 import { type ActorView, CastPainter, drawArc } from "./castPainter";
 import { Crowd } from "./crowd";
@@ -57,34 +57,40 @@ interface BakedScene {
 export function* bakeScene(venue: Venue): Generator<void, VenueScene> {
   const { rig } = venue;
   const plate = new Plate();
-  venue.paintSet(plate);
+  yield* venue.paintSet(plate);
   yield;
-  const set = bakeLayer(plate, rig);
+  const set = yield* bakeLayerInBands(plate, rig);
   yield;
-  const bake = (paint: (plate: Plate) => void): Layer => {
+  function* bake(paint: (plate: Plate) => void): Generator<void, Layer> {
     plate.clear();
     paint(plate);
-    return bakeLayer(plate, rig);
-  };
-  const board = bake(venue.paintBoard);
-  const podium = bake(venue.paintPodium);
-  const desk = bake(venue.paintDesk);
-  yield;
-  const front = bake(venue.paintFront);
-  yield;
+    const layer = yield* bakeLayerInBands(plate, rig);
+    yield;
+    return layer;
+  }
+  const board = yield* bake(venue.paintBoard);
+  const podium = yield* bake(venue.paintPodium);
+  const desk = yield* bake(venue.paintDesk);
+  const front = yield* bake(venue.paintFront);
   const swayers: SwayLayer[] = [];
   for (const swayer of venue.swayers) {
     swayers.push(new SwayLayer(swayer, rig));
     yield;
   }
+  const shafts = bakeShafts(venue.shafts);
+  yield;
+  const halos = venue.halos.map((halo) => ({ halo, image: bakeHalo(halo) }));
+  yield;
+  const cast = new CastPainter(venue.id, venue.castRig, desk, podium);
+  yield;
   return new VenueScene(venue, {
     set,
     board,
     front,
     swayers,
-    shafts: bakeShafts(venue.shafts),
-    halos: venue.halos.map((halo) => ({ halo, image: bakeHalo(halo) })),
-    cast: new CastPainter(venue.id, venue.castRig, desk, podium),
+    shafts,
+    halos,
+    cast,
   });
 }
 

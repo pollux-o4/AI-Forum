@@ -68,7 +68,8 @@ export interface Venue {
   castRig: Rig;
   swayers: readonly Swayer[];
   /** 배경과 바닥 한 장. 비어 있는 픽셀이 없어야 한다. */
-  paintSet(plate: Plate): void;
+  /** 넓은 그림이라 몇 번에 나눠 그린다. */
+  paintSet(plate: Plate): Generator<void, void>;
   /** 배경에서 움직이는 것보다 앞에 걸린 전광판. */
   paintBoard(plate: Plate): void;
   paintPodium(plate: Plate): void;

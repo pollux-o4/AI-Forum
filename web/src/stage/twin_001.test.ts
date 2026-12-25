@@ -2,7 +2,6 @@ import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
   type CharacterActionState,
-  DEFAULT_BLUEPRINT,
   FORUM_STAGES,
   type ForumStage,
   type Participant,
@@ -18,6 +17,7 @@ import { assignMarks } from "./cast/blocking";
 import { deriveCharacterStates } from "./cast/reactions";
 import { lightPlate, type Rig } from "./raster/light";
 import { blotch, Plate } from "./raster/plate";
+import { finish } from "./raster/steps";
 import { makeRamp } from "./raster/surface";
 import { StageMood } from "./render/mood";
 import { VENUES } from "./venues";
@@ -51,11 +51,11 @@ function makeSnapshot(
       blueprint: {
         id: "bp-1",
         name: "Default",
-        phases: DEFAULT_BLUEPRINT.map((item, i) => ({
+        phases: FORUM_STAGES.map((item, i) => ({
           id: `phase-${i + 1}`,
-          stage: item.stage,
-          title: item.label,
-          purpose: item.purpose,
+          stage: item,
+          title: item,
+          purpose: item,
           execution_mode: "sequential",
           required_artifact: "discussion_frame",
           allow_dynamic_next: false,
@@ -178,7 +178,7 @@ describe("twin_001: stage character states and seat spacing", () => {
 describe("twin_001: lit stage", () => {
   const paintSet = (id: keyof typeof VENUES) => {
     const plate = new Plate();
-    VENUES[id].paintSet(plate);
+    finish(VENUES[id].paintSet(plate));
     return plate;
   };
 

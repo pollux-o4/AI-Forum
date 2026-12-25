@@ -63,7 +63,7 @@ function paintCandelabra(p: Plate, x: number): void {
   }
 }
 
-export function paintSet(p: Plate): void {
+export function* paintSet(p: Plate): Generator<void, void> {
   stoneWall(
     p,
     { x: 0, y: 0, w: LOGICAL_W, h: 150 },
@@ -71,9 +71,12 @@ export function paintSet(p: Plate): void {
     { w: 24, h: 11, seed: 11 },
   );
   paintSky(p);
+  yield;
   paintWindow(p);
+  yield;
   paintLoft(p);
   paintOrgan(p);
+  yield;
   // 창 아래 나무 징두리벽.
   p.rect(0, 131, LOGICAL_W, 20, { ramp: WOOD, tone: 0.2, z: 0.6 }, (x, y, o) => {
     const inX = x % 30;
@@ -85,6 +88,7 @@ export function paintSet(p: Plate): void {
   p.ledge(0, 129, LOGICAL_W, 3, { ramp: WOOD, tone: 0.42, z: 0.58 });
   column(p, 110, 14, 150, 8, { ramp: STONE, tone: 0.34, z: 0.55 });
   column(p, 370, 14, 150, 8, { ramp: STONE, tone: 0.34, z: 0.55 });
+  yield;
   // 널이 소실점으로 모이는 마루.
   ground(
     p,

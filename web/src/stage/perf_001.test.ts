@@ -1,7 +1,11 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { runFeature } from "../testGherkin";
+import { lightInBands } from "./raster/light";
+import { Plate } from "./raster/plate";
+import { finish } from "./raster/steps";
 import { FramePerfMonitor } from "./render/perfMonitor";
+import { VENUES } from "./venues";
 
 describe("perf_001: FramePerfMonitor", () => {
   it("stays in full tier for any constant frame interval in 1..16.7ms", async () => {
@@ -15,6 +19,14 @@ describe("perf_001: FramePerfMonitor", () => {
       }),
     );
   });
+});
+
+it("perf_001: 무대 전체의 빛 계산은 여러 조각으로 나뉜다", () => {
+  const { paintSet, rig } = VENUES.hd2d_hall;
+  const plate = new Plate();
+  finish(paintSet(plate));
+  const steps = [...lightInBands(plate, rig)].length + 1;
+  expect(plate.h / steps).toBeLessThanOrEqual(45);
 });
 
 const feed = (monitor: FramePerfMonitor, ms: string, count: string) => {

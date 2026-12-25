@@ -8,9 +8,11 @@ import { pane, SILL } from "./layout";
 import { BRICK, CLAY, IRON, LEAF, SEA, TILE } from "./palette";
 import { pot } from "./plants";
 
-export function paintSet(p: Plate): void {
+export function* paintSet(p: Plate): Generator<void, void> {
   paintView(p);
+  yield;
   paintGlasshouse(p);
+  yield;
   stoneWall(
     p,
     { x: 0, y: SILL, w: LOGICAL_W, h: 22 },
@@ -18,6 +20,7 @@ export function paintSet(p: Plate): void {
     { w: 14, h: 6, seed: 5, joints: 0.7 },
   );
   p.ledge(0, SILL - 3, LOGICAL_W, 4, { ramp: BRICK, tone: 0.5, z: 0.58 });
+  yield;
   // 원근이 있는 모자이크 타일 바닥.
   ground(
     p,

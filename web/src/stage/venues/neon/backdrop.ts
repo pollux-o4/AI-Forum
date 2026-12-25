@@ -15,8 +15,9 @@ import {
 } from "./palette";
 import { paintShops } from "./shops";
 
-export function paintSet(p: Plate): void {
+export function* paintSet(p: Plate): Generator<void, void> {
   paintCity(p);
+  yield;
   // 골목 끝 난간과 담.
   stoneWall(
     p,
@@ -26,7 +27,9 @@ export function paintSet(p: Plate): void {
   );
   p.ledge(84, 123, 312, 4, { ramp: CONCRETE, tone: 0.32, z: 0.68 });
   paintBridge(p);
+  yield;
   paintShops(p);
+  yield;
   // 젖은 아스팔트: 줄눈 사이 웅덩이에 네온이 세로로 번진다.
   ground(
     p,

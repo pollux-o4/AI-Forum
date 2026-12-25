@@ -20,12 +20,13 @@ const giveWay = () =>
 async function bake(id: VenueTheme): Promise<VenueScene> {
   const steps = bakeScene(VENUES[id]);
   for (;;) {
+    // 첫 조각도 따로 떼어, 화면을 그리는 일에 얹히지 않게 한다.
+    await giveWay();
     const step = steps.next();
     if (step.done) {
       ready.set(id, step.value);
       return step.value;
     }
-    await giveWay();
   }
 }
 
@@ -34,9 +35,12 @@ export function readyScene(id: VenueTheme): VenueScene | null {
 }
 
 export function prepareScene(id: VenueTheme): Promise<VenueScene> {
+  const done = ready.get(id);
+  if (done) return Promise.resolve(done);
   let scene = pending.get(id);
   if (!scene) {
-    scene = bake(id);
+    // 실패한 굽기를 붙들지 않아야 다음에 다시 시도한다.
+    scene = bake(id).finally(() => pending.delete(id));
     pending.set(id, scene);
   }
   return scene;
