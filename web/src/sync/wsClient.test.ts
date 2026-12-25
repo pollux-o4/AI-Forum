@@ -174,6 +174,55 @@ describe("sync and mapping contracts", () => {
     );
   });
 
+  it("data_001: newer socket state wins over boot snapshot and older boot never overwrites socket", async () => {
+    await fc.assert(
+      fc.property(
+        fc.integer({ min: 1, max: 20 }),
+        fc.integer({ min: 1, max: 20 }),
+        (bootSeq, delta) => {
+          const socketSeq = bootSeq + delta;
+          const bootSnap = makeSnapshot({
+            session: makeSession({ topic: "boot", updated_at: "2026-12-21T00:00:01Z" }),
+            stage_events: [makeStageEvent(`evt-${bootSeq}`, bootSeq)],
+          });
+          const socketSnap = makeSnapshot({
+            session: makeSession({ topic: "socket", updated_at: "2026-12-21T00:00:02Z" }),
+            stage_events: [
+              makeStageEvent(`evt-${bootSeq}`, bootSeq),
+              makeStageEvent(`evt-${socketSeq}`, socketSeq),
+            ],
+          });
+          const ws = new MockWebSocket("ws://localhost:8080/ws/sessions/sess-1");
+          const client = new SessionSyncClient({
+            sessionId: "sess-1",
+            baseUrl: "http://localhost:8080",
+            webSocketFactory: () => ws,
+          });
+
+          client.applySnapshot(bootSnap);
+          client.connect();
+          ws.emitOpen();
+          ws.emitMessage({
+            type: "snapshot",
+            session_id: "sess-1",
+            schema_version: PROTOCOL_SCHEMA_VERSION,
+            payload: socketSnap,
+            timestamp: socketSnap.session.updated_at,
+          });
+          expect(client.getSnapshot()?.session.topic).toBe("socket");
+          expect(client.getSnapshot()?.stage_events?.map((e) => e.seq)).toEqual([
+            bootSeq,
+            socketSeq,
+          ]);
+
+          client.applySnapshot(bootSnap);
+          expect(client.getSnapshot()?.session.topic).toBe("socket");
+          client.dispose();
+        },
+      ),
+    );
+  });
+
   it("propagates REST JSON error messages", async () => {
     const fetchMock = vi.fn<typeof fetch>(
       async () =>

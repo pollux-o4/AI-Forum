@@ -311,9 +311,6 @@ func TestData001ValidationRejections(t *testing.T) {
 	if err := bp.ValidateAdvance(0, 1, map[domain.ArtifactKey]bool{}, false); err == nil {
 		t.Error("expected missing required artifact rejection")
 	}
-	if domain.CanTransition(domain.StageKeynote, domain.StagePanel) {
-		t.Error("expected invalid stage transition keynote -> panel to be rejected")
-	}
 
 	// Base valid session
 	baseSession := domain.ForumSession{

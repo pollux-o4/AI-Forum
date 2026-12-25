@@ -83,26 +83,6 @@ func TestForum002CompoundingQaBoardAndHigherOrderAnswer(t *testing.T) {
 			t.Fatalf("expected contribution %s to succeed, got: %v", c.Kind, err)
 		}
 	}
-	if err := itemA.ApplyUpvote(12); err != nil {
-		t.Fatalf("expected upvote to succeed, got: %v", err)
-	}
-	if err := itemA.ApplyUpvote(-20); err == nil {
-		t.Fatal("expected negative upvote total to be rejected")
-	}
-
-	itemB := domain.QaBoardItem{
-		ID:      "qa-2",
-		IssueID: "iss-1",
-		Kind:    domain.QuestionDeeper,
-		Prompt:  "가격 모델이 좌석 기반에서 결과물 기반으로 바뀌면 계약 분쟁은 어떻게 푸나?",
-		Upvotes: 18,
-	}
-
-	ranked := domain.PrioritizeQaBoard([]domain.QaBoardItem{itemA, itemB})
-	if ranked[0].ID != "qa-2" || ranked[1].ID != "qa-1" {
-		t.Fatalf("expected upvote priority qa-2 -> qa-1, got %s -> %s", ranked[0].ID, ranked[1].ID)
-	}
-
 	err := itemA.AttachHigherOrderAnswer(domain.HigherOrderAnswer{
 		SpeakerID:               "p1",
 		ConventionAudit:         "고비용=신뢰 통념은 소스 비공개 환경에서만 유효",

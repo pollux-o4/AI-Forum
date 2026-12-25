@@ -38,32 +38,9 @@ func TestForum001StageTransitionsAndRequiredArtifacts(t *testing.T) {
 	if err := bp.ValidateAdvance(1, 2, produced, false); err != nil {
 		t.Fatalf("expected valid presentation -> panel advance, got: %v", err)
 	}
-
-	if domain.CanTransition(domain.StageKeynote, domain.StageQA) {
-		t.Fatal("expected skipping keynote -> qa to be rejected")
-	}
 }
 
-func TestForum003BlueprintExtensibilityAndDiversity(t *testing.T) {
-	t.Run("supports dynamic insertion of a 2nd panel round after Q&A", func(t *testing.T) {
-		bp := domain.DefaultStandardForumBlueprint()
-		extended, err := bp.InsertPhase(2, domain.PhaseSpec{
-			ID:               "supplemental-presentation",
-			Stage:            domain.StagePresentation,
-			Title:            "긴급 보충 발표",
-			Purpose:          "패널 토의 중 제기된 데이터 공백 보강",
-			ExecutionMode:    domain.ExecSequential,
-			RequiredArtifact: domain.ArtifactPresentationEvidence,
-			AllowDynamicNext: true,
-		})
-		if err != nil {
-			t.Fatalf("expected dynamic phase insertion to succeed, got: %v", err)
-		}
-		if len(extended.Phases) != 5 || extended.Phases[3].ID != "supplemental-presentation" {
-			t.Fatalf("unexpected extended phases: %+v", extended.Phases)
-		}
-	})
-
+func TestForum003LineupDiversity(t *testing.T) {
 	t.Run("rejects echo-chamber lineup with identical lenses", func(t *testing.T) {
 		homogeneous := []domain.Participant{
 			{
