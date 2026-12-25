@@ -12,6 +12,7 @@ const meta = {
     onMakeKey: fn(async () => "EXAMPLEKEY7Q2M"),
     onRestore: fn(async () => true),
     onSignOut: fn(),
+    onDelete: fn(),
   },
 } satisfies Meta<typeof LoginCard>;
 export default meta;

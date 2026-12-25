@@ -137,6 +137,7 @@ export function fakeHome(situation: HomeSituation = {}): {
   const client: HomeClient = {
     getAccount: async () => account(),
     signOut: async () => "",
+    deleteAccount: async () => "",
     createAccountKey: async () => ({ key: "EXAMPLEKEY7Q2M" }),
     restoreAccount: async () => account(),
     checkout: async () => ({ url: "#checkout" }),

@@ -281,3 +281,46 @@ ORDER BY created_at DESC, id DESC LIMIT ?`,
 func (s *Store) DeleteAnalysis(ctx context.Context, ownerID, id string) error {
 	return deleteOne(ctx, s.db, `DELETE FROM analyses WHERE id = ? AND owner_id = ?`, id, ownerID)
 }
+
+// spentByDeleted owns the credits of deleted accounts: how much was spent, no longer by whom.
+const spentByDeleted = "acct-deleted"
+
+// DeleteAccount removes the account, or returns domain.ErrNotFound. The schema takes what belongs to
+// the account; forums are older than accounts and have no such rule, so they are named here.
+func (s *Store) DeleteAccount(ctx context.Context, accountID string) error {
+	var forums []string
+	err := inTx(ctx, s.db, func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx, `
+INSERT INTO accounts (id, plan, anchor, billing_ref, created_at)
+SELECT ?, ?, anchor, '', created_at FROM accounts WHERE id = ?
+ON CONFLICT (id) DO NOTHING`, spentByDeleted, string(domain.PlanFree), accountID); err != nil {
+			return fmt.Errorf("open account for spent credits: %w", err)
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE credit_ledger SET account_id = ? WHERE account_id = ?`, spentByDeleted, accountID); err != nil {
+			return fmt.Errorf("keep spent credits: %w", err)
+		}
+		rows, err := tx.QueryContext(ctx, `DELETE FROM sessions WHERE owner_id = ? RETURNING id`, accountID)
+		if err != nil {
+			return fmt.Errorf("delete forums: %w", err)
+		}
+		defer func() { _ = rows.Close() }()
+		for rows.Next() {
+			var id string
+			if err := rows.Scan(&id); err != nil {
+				return fmt.Errorf("scan deleted forum: %w", err)
+			}
+			forums = append(forums, id)
+		}
+		if err := rows.Err(); err != nil {
+			return fmt.Errorf("delete forums: %w", err)
+		}
+		return deleteOne(ctx, tx, `DELETE FROM accounts WHERE id = ?`, accountID)
+	})
+	if err != nil {
+		return err
+	}
+	for _, id := range forums {
+		s.timeline.delete(id)
+	}
+	return nil
+}

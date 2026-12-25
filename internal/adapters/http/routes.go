@@ -37,6 +37,8 @@ type HandlerOptions struct {
 	Guests   Inviter
 	Rooms    *app.Rooms
 	Lobby    *app.Lobby
+	// Removal opens DELETE /api/account (FORUM-011).
+	Removal  *app.AccountRemoval
 	RoomMCP  http.Handler            // where a room's AIs connect, at /mcp/room/{key}
 	Identity domain.IdentityProvider // nil: no sign-in buttons
 	// HostedReady says a model provider is configured, so "engine": "hosted" is honoured.

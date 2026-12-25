@@ -105,6 +105,7 @@ func serve(ctx context.Context, addr, dbPath string, pace time.Duration, freePoo
 		Guests:      guests,
 		Rooms:       rooms,
 		Lobby:       app.NewLobby(orch, rooms, analyst),
+		Removal:     app.NewAccountRemoval(store, orch, rooms),
 		RoomMCP:     mcp.NewRoomServer(rooms, mcp.WithRateLimiter(mcpCalls)),
 		Identity:    signIn,
 		HostedReady: pool != nil,

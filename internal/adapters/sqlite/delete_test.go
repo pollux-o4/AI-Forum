@@ -51,6 +51,44 @@ func TestForum010DeletingLeavesNothingBehind(t *testing.T) {
 	}
 }
 
+// FORUM-011 invariant: a deleted account is named nowhere, others keep theirs, and the credits it
+// spent still count.
+func TestForum011DeletingAnAccountLeavesNothingBehind(t *testing.T) {
+	s := newAccountStore(t)
+	named := map[string]string{}
+	for _, column := range []string{"account_id", "owner_id"} {
+		for _, table := range tablesWith(t, s, column) {
+			named[table] = column
+		}
+	}
+	exec(t, s, "PRAGMA foreign_keys = OFF")
+	for _, id := range []string{"gone", "stays"} {
+		fillRow(t, s, "accounts", "id", id)
+		for table, column := range named {
+			fillRow(t, s, table, column, id)
+		}
+	}
+	exec(t, s, "PRAGMA foreign_keys = ON")
+	if err := s.DeleteAccount(t.Context(), "gone"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.DeleteAccount(t.Context(), "gone"); err != domain.ErrNotFound { //nolint:errorlint // the port promises this very value.
+		t.Fatalf("second delete: want ErrNotFound, got %v", err)
+	}
+	named["accounts"] = "id"
+	for table, column := range named {
+		if got := count(t, s, table, column, "gone"); got != 0 {
+			t.Errorf("%s keeps %d rows of the deleted account", table, got)
+		}
+		if count(t, s, table, column, "stays") != 1 {
+			t.Errorf("%s lost a row of another account", table)
+		}
+	}
+	if count(t, s, "credit_ledger", "account_id", spentByDeleted) != 1 {
+		t.Error("spent credits must still count against the free pool")
+	}
+}
+
 func exec(t *testing.T, s *Store, query string, args ...any) {
 	t.Helper()
 	if _, err := s.db.ExecContext(t.Context(), query, args...); err != nil {

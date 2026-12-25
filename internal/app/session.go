@@ -260,6 +260,15 @@ func (o *Orchestrator) Delete(ctx context.Context, sessionID string) error {
 	return nil
 }
 
+// DeleteAll removes every forum of the account.
+func (o *Orchestrator) DeleteAll(ctx context.Context, ownerID string) error {
+	spaces, err := o.Spaces(ctx, ownerID)
+	if err != nil {
+		return err
+	}
+	return deleteEach(spaces, func(id string) error { return o.Delete(ctx, id) })
+}
+
 // GetProceedingsMarkdown returns the Korean Markdown export for a session's proceedings.
 func (o *Orchestrator) GetProceedingsMarkdown(ctx context.Context, sessionID string) (string, error) {
 	if err := o.ensureStore(); err != nil {

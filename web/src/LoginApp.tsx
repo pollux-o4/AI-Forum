@@ -1,15 +1,19 @@
-import { useEffect, useMemo } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { Notice } from "./hud/Notice";
 import { LoginCard } from "./lobby/LoginCard";
 import { takePreloaded } from "./preloaded";
 import type { Account } from "./protocol/account";
-import { backFrom, LOBBY } from "./screens";
+import { backFrom, DELETE_ACCOUNT, LOBBY } from "./screens";
 import type { AccountClient } from "./sync/accountClient";
 import { createHomeClient } from "./sync/homeClient";
 import { AppBar } from "./ui/AppBar";
 import { useAccount } from "./useAccount";
 import { useNotice } from "./useNotice";
 import { useTitle } from "./useTitle";
+
+const DeleteAccountDialog = lazy(() =>
+  import("./lobby/DeleteAccountDialog").then((m) => ({ default: m.DeleteAccountDialog })),
+);
 
 export interface LoginConnection {
   client: AccountClient;
@@ -30,7 +34,9 @@ const connectToAccount = (): LoginConnection => ({
 export function LoginApp({ connect = connectToAccount }: { connect?: () => LoginConnection }) {
   const { client, boot, back, go } = useMemo(connect, [connect]);
   const { notice, setNotice, report } = useNotice();
-  const { account, working, applyAccount, refresh, attempt } = useAccount(client, report);
+  const { account, working, applyAccount, refresh, attempt, manage } = useAccount(client, report);
+
+  const [deleting, setDeleting] = useState(window.location.hash === DELETE_ACCOUNT);
 
   useTitle("로그인");
   useEffect(() => {
@@ -55,8 +61,22 @@ export function LoginApp({ connect = connectToAccount }: { connect?: () => Login
           onSignOut={async () => {
             if ((await attempt(client.signOut)) !== null) go(LOBBY);
           }}
+          onDelete={() => setDeleting(true)}
         />
       </main>
+      <Suspense fallback={null}>
+        {deleting && account ? (
+          <DeleteAccountDialog
+            account={account}
+            busy={working}
+            onDelete={async () => {
+              if ((await attempt(client.deleteAccount)) !== null) go(`${LOBBY}?deleted=1`);
+            }}
+            onManage={() => void manage()}
+            onClose={() => setDeleting(false)}
+          />
+        ) : null}
+      </Suspense>
     </div>
   );
 }

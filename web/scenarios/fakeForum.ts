@@ -144,6 +144,7 @@ export function fakeConnection(situation: Situation = {}): ForumConnection {
         snapshot: now,
       })),
     signOut: () => reply("signOut", () => ""),
+    deleteAccount: () => reply("deleteAccount", () => ""),
     createAccountKey: () => reply("createAccountKey", () => ({ key: "EXAMPLEKEY7Q2M" })),
     restoreAccount: () => reply("restoreAccount", account),
     checkout: () => reply("checkout", () => ({ url: "#" })),

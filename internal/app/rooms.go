@@ -140,6 +140,15 @@ func (r *Rooms) Delete(ctx context.Context, ownerID, roomID string) error {
 	})
 }
 
+// DeleteAll removes every room of the account.
+func (r *Rooms) DeleteAll(ctx context.Context, ownerID string) error {
+	spaces, err := r.Spaces(ctx, ownerID)
+	if err != nil {
+		return err
+	}
+	return deleteEach(spaces, func(id string) error { return r.Delete(ctx, ownerID, id) })
+}
+
 // View returns what the owner's screen shows.
 func (r *Rooms) View(ctx context.Context, ownerID, roomID string) (RoomView, error) {
 	var view RoomView

@@ -109,15 +109,7 @@ func (h *apiHandler) handleSignOut(w http.ResponseWriter, r *http.Request) {
 		writeCoded(w, http.StatusConflict, "not_kept", err.Error())
 		return
 	}
-	http.SetCookie(w, &http.Cookie{
-		Name:     accountCookie,
-		Value:    "",
-		Path:     "/",
-		MaxAge:   -1,
-		HttpOnly: true,
-		SameSite: http.SameSiteLaxMode,
-		Secure:   isHTTPS(r),
-	})
+	clearAccountCookie(w, r)
 	w.WriteHeader(http.StatusNoContent)
 }
 

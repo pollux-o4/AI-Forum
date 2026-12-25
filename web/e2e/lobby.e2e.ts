@@ -26,3 +26,20 @@ test("forum_010 로비에서 방을 만들고 로고로 돌아와 이어 가고 
   await expect(page.getByRole("link", { name: "내 AI 방 만들기" })).toBeVisible();
   await expect(page.getByText("답변 필요")).toHaveCount(0);
 });
+
+test("forum_011 계정을 삭제하면 만든 것이 사라지고 새로 시작한다", async ({ page, appUrl }) => {
+  await page.goto(`${appUrl}/room`);
+  await page.getByRole("button", { name: "예시 체험" }).click();
+  await expect(page.getByRole("textbox", { name: "요청 내용" })).toBeVisible();
+  const room = page.url();
+
+  await page.goto(`${appUrl}/login#delete`);
+  const dialog = page.getByRole("dialog", { name: "계정 삭제" });
+  await dialog.getByRole("checkbox").check();
+  await dialog.getByRole("button", { name: "계정 삭제" }).click();
+  await expect(page.getByText("계정을 삭제했어요.")).toBeVisible();
+  await expect(page).toHaveURL(`${appUrl}/`);
+
+  await page.goto(room);
+  await expect(page.getByRole("button", { name: "예시 체험" })).toBeVisible();
+});

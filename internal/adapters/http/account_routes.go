@@ -31,6 +31,9 @@ type accountView struct {
 
 func (h *apiHandler) registerAccountRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/account", h.handleGetAccount)
+	if h.opts.Removal != nil {
+		mux.HandleFunc("DELETE /api/account", h.handleDeleteAccount)
+	}
 	mux.HandleFunc("POST /api/account/keys", h.handleNewKey)
 	mux.HandleFunc("POST /api/account/restore", h.handleRestore)
 	mux.HandleFunc("POST /api/account/checkout", h.handleCheckout)
@@ -74,6 +77,20 @@ func (h *apiHandler) handleGetAccount(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.writeAccount(w, r, account)
+}
+
+// handleDeleteAccount also clears the cookie, so the next visit starts as a new person.
+func (h *apiHandler) handleDeleteAccount(w http.ResponseWriter, r *http.Request) {
+	account, ok := signedInAccount(w, r)
+	if !ok {
+		return
+	}
+	if err := h.opts.Removal.Remove(r.Context(), account); err != nil {
+		writeStatusError(w, err)
+		return
+	}
+	clearAccountCookie(w, r)
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (h *apiHandler) handleNewKey(w http.ResponseWriter, r *http.Request) {

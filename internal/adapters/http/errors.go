@@ -35,6 +35,7 @@ var apiErrorRules = []apiErrorRule{
 	{domain.ErrSeatTaken, http.StatusConflict, "seat_taken", ""},
 	{domain.ErrDutyOver, http.StatusConflict, "duty_over", ""},
 	{domain.ErrPostConflict, http.StatusConflict, "try_again", "다른 변경과 겹쳤어요. 다시 시도해 주세요."},
+	{app.ErrStillSubscribed, http.StatusConflict, "still_subscribed", ""},
 	{app.ErrNotKept, http.StatusConflict, "not_kept", ""},
 	{domain.ErrNotFound, http.StatusNotFound, "not_found", "요청한 항목을 찾을 수 없어요."},
 }

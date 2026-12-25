@@ -79,8 +79,12 @@ func (rs *readStmts) close() {
 	}
 }
 
+type execer interface {
+	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
+}
+
 // deleteOne runs a DELETE that names one row, or returns domain.ErrNotFound when there is none.
-func deleteOne(ctx context.Context, db *sql.DB, query string, args ...any) error {
+func deleteOne(ctx context.Context, db execer, query string, args ...any) error {
 	res, err := db.ExecContext(ctx, query, args...)
 	if err != nil {
 		return fmt.Errorf("delete: %w", err)

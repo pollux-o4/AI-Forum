@@ -12,6 +12,7 @@ interface LoginCardProps {
   onMakeKey: () => Promise<string | null>;
   onRestore: (key: string) => Promise<boolean>;
   onSignOut: () => void;
+  onDelete: () => void;
 }
 
 function SignedIn({ account, back, busy, onSignOut }: LoginCardProps & { account: Account }) {
@@ -82,6 +83,15 @@ export function LoginCard(props: LoginCardProps) {
           <SignedIn {...props} account={account} />
         ) : account ? (
           <SignIn {...props} account={account} />
+        ) : null}
+        {account ? (
+          <button
+            type="button"
+            onClick={props.onDelete}
+            className="btn btn-plain self-center text-sm text-muted"
+          >
+            계정 삭제
+          </button>
         ) : null}
       </div>
     </div>

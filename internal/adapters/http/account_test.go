@@ -71,6 +71,7 @@ func newAccountServer(t *testing.T, billing domain.BillingGateway, guests httpad
 		Guests:      guests,
 		Rooms:       rooms,
 		Lobby:       app.NewLobby(orch, rooms),
+		Removal:     app.NewAccountRemoval(store, orch, rooms),
 	})
 	srv := httptest.NewServer(handler)
 	t.Cleanup(srv.Close)
@@ -174,6 +175,21 @@ func TestCost002AccountsCannotBeOpenedWithoutEnd(t *testing.T) {
 		}
 	}
 	t.Fatal("계정을 끝없이 열 수 있다")
+}
+
+// FORUM-011. 지운 열쇠는 브라우저에서도 사라지고, 다시 오면 새 사람이다.
+func TestForum011DeletedAccountStartsOver(t *testing.T) {
+	t.Parallel()
+	s := newAccountServer(t, nil, nil)
+	c := visitor(t)
+	old := cookieValue(s.do(t, c, http.MethodGet, "/api/account", nil, nil).header)
+	gone := s.do(t, c, http.MethodDelete, "/api/account", nil, nil)
+	if gone.status != http.StatusNoContent || cookieValue(gone.header) != "" {
+		t.Fatalf("delete: want 204 and a cleared key, got %d %v", gone.status, gone.header)
+	}
+	if fresh := cookieValue(s.do(t, c, http.MethodGet, "/api/account", nil, nil).header); fresh == "" || fresh == old {
+		t.Fatal("the next visit must open another account")
+	}
 }
 
 func TestForum006OnlyTheOpenerChangesAForum(t *testing.T) {

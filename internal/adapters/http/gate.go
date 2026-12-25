@@ -200,14 +200,19 @@ func accountKey(r *http.Request) string {
 
 // setAccountCookie keeps the key in an HttpOnly cookie; scripts on the page cannot read it.
 func setAccountCookie(w http.ResponseWriter, r *http.Request, key string) {
-	secure := r.TLS != nil || strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https")
+	writeAccountCookie(w, r, key, accountCookieAge)
+}
+
+func clearAccountCookie(w http.ResponseWriter, r *http.Request) { writeAccountCookie(w, r, "", -1) }
+
+func writeAccountCookie(w http.ResponseWriter, r *http.Request, key string, maxAge int) {
 	http.SetCookie(w, &http.Cookie{
 		Name:     accountCookie,
 		Value:    key,
 		Path:     "/",
-		MaxAge:   accountCookieAge,
+		MaxAge:   maxAge,
 		HttpOnly: true,
 		SameSite: http.SameSiteLaxMode,
-		Secure:   secure,
+		Secure:   isHTTPS(r),
 	})
 }

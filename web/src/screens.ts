@@ -17,6 +17,12 @@ export const screenAt = (pathname: string) =>
 /** 새로 만들러 왔다는 표시. 로비는 적을 곳에, 방은 만들기 창에 데려간다. */
 export const NEW = "#new";
 
+/** 계정 삭제 창을 바로 연다. 약관과 방침이 `/login#delete`를 안내한다. */
+export const DELETE_ACCOUNT = "#delete";
+
+/** 사람이 답하는 곳. */
+export const SUPPORT_EMAIL = "oneulman@p-oneul.com";
+
 export const LOBBY = "/";
 export const forumHref = (id: string) => `/session/${encodeURIComponent(id)}`;
 export const roomHref = (id?: string) => (id ? `/room/${encodeURIComponent(id)}` : "/room");

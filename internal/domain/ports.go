@@ -130,6 +130,13 @@ type AccountStore interface {
 	DeleteAnalysis(ctx context.Context, ownerID, id string) error
 }
 
+// AccountDeleter ends an account (FORUM-011).
+type AccountDeleter interface {
+	// DeleteAccount removes the account and everything that names it, all or nothing. What it spent
+	// stays without an owner, so the daily free pool does not refill.
+	DeleteAccount(ctx context.Context, accountID string) error
+}
+
 // PlanChange is a verified event from the payment provider.
 type PlanChange struct {
 	AccountID       string
