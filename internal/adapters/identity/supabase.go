@@ -101,6 +101,10 @@ func (s *Supabase) StartURL(method, returnURL, challenge string) (string, error)
 		"code_challenge":        {challenge},
 		"code_challenge_method": {"s256"},
 	}
+	if method == "kakao" {
+		// Supabase appends "scopes" to its defaults. Override "scope" to omit account_email.
+		q.Set("scope", "profile_nickname")
+	}
 	return s.baseURL + "/auth/v1/authorize?" + q.Encode(), nil
 }
 

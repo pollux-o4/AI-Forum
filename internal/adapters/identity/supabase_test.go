@@ -45,6 +45,13 @@ func TestForum009FromEnvValidation(t *testing.T) {
 	if got := strings.Join(p.Methods(), ","); got != "kakao,google" {
 		t.Fatalf("default methods: want kakao,google, got %q", got)
 	}
+	google, err := p.StartURL("google", "http://localhost/cb", "chal")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(google, "scope=") || strings.Contains(google, "scopes=") {
+		t.Fatal("Google must use its default scopes")
+	}
 }
 
 func TestForum009StartURLAndExchange(t *testing.T) {
@@ -73,6 +80,10 @@ func TestForum009StartURLAndExchange(t *testing.T) {
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
+		if body.AuthCode == "no-email" {
+			_, _ = w.Write([]byte(`{"user":{"id":"kakao-user"}}`))
+			return
+		}
 		_, _ = w.Write([]byte(`{"access_token":"secret-token","user":{"id":"u-1","email":"jiwoo@example.com"}}`))
 	}))
 	t.Cleanup(srv.Close)
@@ -96,6 +107,13 @@ func TestForum009StartURLAndExchange(t *testing.T) {
 	u, err := url.Parse(rawStart)
 	if err != nil || u.Path != "/auth/v1/authorize" || u.Query().Get("code_challenge_method") != "s256" {
 		t.Fatalf("unexpected start URL: %q", rawStart)
+	}
+	if q := u.Query(); q.Get("scope") != "profile_nickname" || q.Has("scopes") {
+		t.Fatalf("Kakao should only request nickname: %s", rawStart)
+	}
+	withoutEmail, err := p.Exchange(t.Context(), "no-email", "ver")
+	if err != nil || withoutEmail.Subject != "kakao-user" || withoutEmail.Email != "" {
+		t.Fatalf("Kakao identity without email: %+v, %v", withoutEmail, err)
 	}
 
 	id, err := p.Exchange(t.Context(), "good", "ver")
