@@ -21,8 +21,8 @@ describe("perf_001: FramePerfMonitor", () => {
   });
 });
 
-it("perf_001: 무대 전체의 빛 계산은 여러 조각으로 나뉜다", () => {
-  const { paintSet, rig } = VENUES.hd2d_hall;
+it("perf_001: 무대 전체의 빛 계산은 여러 조각으로 나뉜다", async () => {
+  const { paintSet, rig } = await VENUES.hd2d_hall();
   const plate = new Plate();
   finish(paintSet(plate));
   const steps = [...lightInBands(plate, rig)].length + 1;

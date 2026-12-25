@@ -21,6 +21,7 @@ import { finish } from "./raster/steps";
 import { makeRamp } from "./raster/surface";
 import { StageMood } from "./render/mood";
 import { VENUES } from "./venues";
+import type { Venue } from "./venues/venue";
 
 const SPEAKER_ROLES: readonly ParticipantRole[] = [
   "keynote_speaker",
@@ -176,19 +177,20 @@ describe("twin_001: stage character states and seat spacing", () => {
 });
 
 describe("twin_001: lit stage", () => {
-  const paintSet = (id: keyof typeof VENUES) => {
+  const paint = ({ paintSet }: Venue) => {
     const plate = new Plate();
-    finish(VENUES[id].paintSet(plate));
+    finish(paintSet(plate));
     return plate;
   };
 
   it.each(Object.keys(VENUES) as (keyof typeof VENUES)[])(
     "%s fills every stage pixel and bakes the same picture twice",
-    (id) => {
-      const plate = paintSet(id);
+    async (id) => {
+      const venue = await VENUES[id]();
+      const { rig } = venue;
+      const plate = paint(venue);
       expect(plate.ramp.includes(0)).toBe(false);
-      const { rig } = VENUES[id];
-      const again = lightPlate(paintSet(id), rig).rgba;
+      const again = lightPlate(paint(venue), rig).rgba;
       expect(lightPlate(plate, rig).rgba.every((value, i) => value === again[i])).toBe(true);
     },
   );
@@ -229,9 +231,10 @@ describe("twin_001: lit stage", () => {
       z: fc.double({ min: 0, max: 1, noNaN: true }),
     });
     const scene = fc.array(blob, { maxLength: 5 });
+    const { rig } = await VENUES.cyber_neon();
     const paint = (plate: Plate, blobs: { x: number; y: number; r: number; z: number }[]) => {
       for (const { x, y, r, z } of blobs) plate.ball(x, y, r, r, { ramp, tone: 0.2, z });
-      return lightPlate(plate, VENUES.cyber_neon.rig);
+      return lightPlate(plate, rig);
     };
     await fc.assert(
       fc.property(scene, scene, (before, after) => {

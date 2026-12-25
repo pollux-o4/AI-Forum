@@ -18,7 +18,7 @@ const giveWay = () =>
   });
 
 async function bake(id: VenueTheme): Promise<VenueScene> {
-  const steps = bakeScene(VENUES[id]);
+  const steps = bakeScene(await VENUES[id]());
   for (;;) {
     // 첫 조각도 따로 떼어, 화면을 그리는 일에 얹히지 않게 한다.
     await giveWay();
