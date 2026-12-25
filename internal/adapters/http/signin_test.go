@@ -78,6 +78,9 @@ func (s *fakeAccountStore) SaveAnalysis(context.Context, domain.Analysis) error 
 func (s *fakeAccountStore) ListAnalyses(context.Context, string) ([]domain.Analysis, error) {
 	return nil, nil
 }
+func (s *fakeAccountStore) DeleteAnalysis(context.Context, string, string) error {
+	return domain.ErrNotFound
+}
 
 func (s *fakeAccountStore) AdoptIdentity(_ context.Context, currentID string, id domain.Identity, _ time.Time) (domain.Account, error) {
 	s.mu.Lock()

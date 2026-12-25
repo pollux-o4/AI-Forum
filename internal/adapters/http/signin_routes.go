@@ -162,7 +162,9 @@ func publicURL(r *http.Request) string {
 }
 
 func safeBack(raw string) string {
-	if !strings.HasPrefix(raw, "/") || strings.HasPrefix(raw, "//") || strings.HasPrefix(raw, `/\`) {
+	// Browsers drop tabs and newlines and read a backslash as a slash, so "/\t/evil" leaves the site.
+	u, err := url.Parse(raw)
+	if err != nil || u.Host != "" || !strings.HasPrefix(raw, "/") || strings.HasPrefix(raw, "//") || strings.Contains(raw, `\`) {
 		return "/"
 	}
 	return raw
