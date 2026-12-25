@@ -21,33 +21,9 @@ func DefaultContextBudget() ContextBudget {
 
 // BuildTurnContext constructs the minimal structured TurnContext for a speaker (COST-001).
 // During ExecBlindParallel (presentation), RecentTurns is strictly nil to prevent conformity bias.
-// During panel/qa, it supplies Frame, extracted Issues from summaries, bounded RecentTurns,
-// and the expert's ReusableTurnState.
+// During panel/qa, it supplies Frame, extracted Issues from summaries, RecentTurns bounded by the
+// budget, and the expert's ReusableTurnState.
 func BuildTurnContext(
-	session domain.ForumSession,
-	phase domain.PhaseSpec,
-	speaker domain.Participant,
-	state *domain.ReusableTurnState,
-	frame *domain.DiscussionFrame,
-	summaries []domain.IssueSummary,
-	history []domain.StageEvent,
-	intervention *domain.Intervention,
-) domain.TurnContext {
-	return BuildTurnContextWithBudget(
-		DefaultContextBudget(),
-		session,
-		phase,
-		speaker,
-		state,
-		frame,
-		summaries,
-		history,
-		intervention,
-	)
-}
-
-// BuildTurnContextWithBudget constructs a TurnContext using an explicit ContextBudget.
-func BuildTurnContextWithBudget(
 	budget ContextBudget,
 	session domain.ForumSession,
 	phase domain.PhaseSpec,

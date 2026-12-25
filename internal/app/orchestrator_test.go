@@ -130,10 +130,13 @@ func TestForum003BlindParallelDynamicPhaseInterventionAndSpinOff(t *testing.T) {
 	if _, err := orch.StepNext(ctx, "s-bp"); err != nil {
 		t.Fatalf("keynote: %v", err)
 	}
-	// Run blind parallel presentation
-	snap, err := orch.StepNext(ctx, "s-bp")
-	if err != nil {
-		t.Fatalf("presentation: %v", err)
+	// Both presentations are drafted blind, then spoken one at a time.
+	var snap domain.SessionSnapshot
+	for range 2 {
+		var err error
+		if snap, err = orch.StepNext(ctx, "s-bp"); err != nil {
+			t.Fatalf("presentation: %v", err)
+		}
 	}
 	if snap.Session.CurrentStage != domain.StagePanel {
 		t.Fatalf("expected panel, got %s", snap.Session.CurrentStage)
@@ -204,20 +207,12 @@ func TestForum003BlindParallelDynamicPhaseInterventionAndSpinOff(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetProceedingsMarkdown: %v", err)
 	}
-	if !strings.Contains(md, "# AI-Forum 회의록") {
+	if !strings.Contains(md, "## 주요 쟁점") {
 		t.Fatalf("expected markdown header, got %q", md)
 	}
 }
 
-func TestCost001ZeroPollingReusableTurnsAndContextCompression(t *testing.T) {
-	store := newMemStore()
-	driver := &recordingDriver{}
-	orch := NewOrchestrator(store, driver, nil, nil)
-
-	if orch.PollingCalls() != 0 {
-		t.Fatalf("expected 0 polling calls, got %d", orch.PollingCalls())
-	}
-
+func TestCost001ReusableTurnsAndContextCompression(t *testing.T) {
 	history := make([]domain.StageEvent, 8)
 	for i := range history {
 		history[i] = domain.StageEvent{
@@ -232,7 +227,7 @@ func TestCost001ZeroPollingReusableTurnsAndContextCompression(t *testing.T) {
 	blindPhase := domain.PhaseSpec{ID: "pres", Stage: domain.StagePresentation, ExecutionMode: domain.ExecBlindParallel}
 	state := &domain.ReusableTurnState{ParticipantID: "p-a", TurnThreadID: "t-1", TurnCount: 2}
 
-	ctxPanel := BuildTurnContext(session, panelPhase, testParticipants()[0], state, nil, nil, history, nil)
+	ctxPanel := BuildTurnContext(DefaultContextBudget(), session, panelPhase, testParticipants()[0], state, nil, nil, history, nil)
 	if len(ctxPanel.RecentTurns) != 4 {
 		t.Fatalf("expected 4 recent turns, got %d", len(ctxPanel.RecentTurns))
 	}
@@ -243,7 +238,7 @@ func TestCost001ZeroPollingReusableTurnsAndContextCompression(t *testing.T) {
 		t.Fatalf("expected reusable turn state preserved")
 	}
 
-	ctxBlind := BuildTurnContext(session, blindPhase, testParticipants()[0], state, nil, nil, history, nil)
+	ctxBlind := BuildTurnContext(DefaultContextBudget(), session, blindPhase, testParticipants()[0], state, nil, nil, history, nil)
 	if ctxBlind.RecentTurns != nil {
 		t.Fatalf("expected nil RecentTurns during blind parallel")
 	}
@@ -448,7 +443,7 @@ func TestForum001AutoLoopPacingAndCancel(t *testing.T) {
 	}
 
 	d := <-waited
-	if d != 500*time.Millisecond {
-		t.Fatalf("expected wait duration 500ms, got %v", d)
+	if d < 500*time.Millisecond {
+		t.Fatalf("한 박자보다 짧게 기다렸다: %v", d)
 	}
 }

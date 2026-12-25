@@ -110,7 +110,7 @@ func (o *Orchestrator) handleNominateSpeaker(_ context.Context, rt *sessionRunti
 }
 
 func (o *Orchestrator) handleInjectIssue(ctx context.Context, _ *sessionRuntime, session *domain.ForumSession, phase domain.PhaseSpec, iv domain.Intervention) error {
-	title := firstNonEmpty(iv.Content, "사용자 주입 쟁점")
+	title := firstNonEmpty(iv.Content, "새 쟁점")
 	summary := domain.IssueSummary{
 		ID:            o.nextID("sum"),
 		SessionID:     session.ID,
@@ -146,11 +146,11 @@ func (o *Orchestrator) handleInjectIssue(ctx context.Context, _ *sessionRuntime,
 func (o *Orchestrator) handleSummonGuest(ctx context.Context, _ *sessionRuntime, session *domain.ForumSession, _ domain.PhaseSpec, iv domain.Intervention) error {
 	guest := domain.Participant{
 		ID:   firstNonEmpty(iv.TargetID, o.nextID("guest")),
-		Name: payloadString(iv.Payload, "name", "초청 패널"),
+		Name: payloadString(iv.Payload, "name", "새 연사"),
 		Role: domain.RoleGuestPanelist,
 		Perspective: domain.Perspective{
 			Domain:           payloadString(iv.Payload, "domain", "cross-domain"),
-			Lens:             payloadString(iv.Payload, "lens", "외부 비판적 관점"),
+			Lens:             payloadString(iv.Payload, "lens", "밖에서 보는 비판적 관점"),
 			Stance:           firstNonEmpty(iv.Content, "counterpoint"),
 			ProvocationLevel: 70,
 		},

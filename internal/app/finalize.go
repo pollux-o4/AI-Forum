@@ -48,10 +48,10 @@ func (o *Orchestrator) finalizeSession(ctx context.Context, snap domain.SessionS
 		topQA = topQA[:5]
 	}
 
-	seeds := []string{session.Topic + " — 심화 후속 포럼"}
+	seeds := []string{session.Topic + " 더 깊이 이야기하기"}
 	for _, iss := range issues {
 		if strings.TrimSpace(iss.Title) != "" {
-			seeds = append(seeds, iss.Title+" 집중 토론")
+			seeds = append(seeds, iss.Title+"만 따로 이야기하기")
 			break
 		}
 	}

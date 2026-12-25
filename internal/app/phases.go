@@ -4,9 +4,7 @@ import (
 	"ai-forum/internal/domain"
 	"context"
 	"errors"
-	"slices"
 	"strings"
-	"sync"
 	"time"
 )
 
@@ -16,7 +14,7 @@ func (o *Orchestrator) stepKeynote(ctx context.Context, snap domain.SessionSnaps
 	now := time.Now().UTC()
 
 	if snap.Frame == nil {
-		req := BuildTurnContextWithBudget(o.budget, session, phase, speaker, o.getOrCreateTurnState(session.ID, speaker.ID), nil, snap.IssueSummaries, snap.StageEvents, nil)
+		req := BuildTurnContext(o.budget, session, phase, speaker, o.getOrCreateTurnState(session.ID, speaker.ID), nil, snap.IssueSummaries, snap.StageEvents, nil)
 		turn, err := o.generateTurnWithRetry(ctx, req)
 		if err != nil {
 			return domain.SessionSnapshot{}, err
@@ -34,9 +32,9 @@ func (o *Orchestrator) stepKeynote(ctx context.Context, snap domain.SessionSnaps
 			SchemaVersion: domain.SchemaVersion,
 			FramedBy:      framedBy,
 			CoreQuestions: []string{session.Topic},
-			ScopeAndRules: []string{"근거 중심 발화", "상호 관점 존중"},
+			ScopeAndRules: []string{"근거를 들어 말한다", "서로의 관점을 존중한다"},
 			Subtopics:     []string{turn.Summary},
-			TensionAxes:   []string{"효율성 vs 안전성"},
+			TensionAxes:   []string{"빠른 변화와 안전함"},
 			CreatedAt:     now,
 		}
 		if err := o.store.SaveDiscussionFrame(ctx, frame); err != nil {
@@ -52,7 +50,7 @@ func (o *Orchestrator) stepKeynote(ctx context.Context, snap domain.SessionSnaps
 			SpeakerID: speaker.ID,
 			Act:       domain.ActFrame,
 			Summary:   strings.Join(snap.Frame.CoreQuestions, " / "),
-			Body:      "개회 프레임 확정: " + strings.Join(snap.Frame.CoreQuestions, " / "),
+			Body:      "오늘은 이 질문들을 함께 풀어 보겠습니다. " + strings.Join(snap.Frame.CoreQuestions, " "),
 		}
 		if _, err := o.appendNextEvent(ctx, session, phase, turn); err != nil {
 			return domain.SessionSnapshot{}, err
@@ -62,107 +60,6 @@ func (o *Orchestrator) stepKeynote(ctx context.Context, snap domain.SessionSnaps
 	rt := o.runtimeFor(session.ID)
 	rt.mu.Lock()
 	rt.phaseProduced[domain.ArtifactDiscussionFrame] = true
-	rt.mu.Unlock()
-
-	if err := o.advancePhaseLocked(ctx, &session, false); err != nil {
-		return domain.SessionSnapshot{}, err
-	}
-	return o.store.LoadSessionSnapshot(ctx, session.ID)
-}
-
-func (o *Orchestrator) stepPresentation(ctx context.Context, snap domain.SessionSnapshot, phase domain.PhaseSpec) (domain.SessionSnapshot, error) {
-	session := snap.Session
-	presenters := make([]domain.Participant, 0)
-	for _, p := range session.Participants {
-		if p.Role == domain.RolePresenter {
-			presenters = append(presenters, p)
-		}
-	}
-	if len(presenters) == 0 {
-		for _, p := range session.Participants {
-			if p.Role == domain.RoleGuestPanelist {
-				presenters = append(presenters, p)
-			}
-		}
-	}
-	if len(presenters) == 0 {
-		return domain.SessionSnapshot{}, errors.New("no presenters available for presentation phase")
-	}
-
-	// 일부만 실패했다면 이미 발표한 연사는 다시 시키지 않는다.
-	presenters = slices.DeleteFunc(presenters, func(p domain.Participant) bool {
-		return slices.ContainsFunc(snap.StageEvents, func(ev domain.StageEvent) bool {
-			return ev.PhaseID == phase.ID && ev.SpeakerID == p.ID && ev.SpeechAct == domain.ActPresent
-		})
-	})
-
-	type presResult struct {
-		speaker domain.Participant
-		turn    domain.SpeechTurn
-		err     error
-	}
-	results := make([]presResult, len(presenters))
-	var wg sync.WaitGroup
-	for idx, p := range presenters {
-		wg.Go(func() {
-			// Blind parallel: RecentTurns is guaranteed nil by BuildTurnContextWithBudget.
-			req := BuildTurnContextWithBudget(o.budget, session, phase, p, o.getOrCreateTurnState(session.ID, p.ID), snap.Frame, nil, nil, nil)
-			turn, err := o.generateTurnWithRetry(ctx, req)
-			results[idx] = presResult{speaker: p, turn: turn, err: err}
-		})
-	}
-	wg.Wait()
-
-	now := time.Now().UTC()
-	var failed error
-	for _, res := range results {
-		if res.err != nil {
-			failed = errors.Join(failed, res.err)
-			continue
-		}
-		turn := res.turn
-		turn.Act = domain.ActPresent
-		if len(turn.Evidence) == 0 {
-			turn.Evidence = []domain.Evidence{{
-				ID:      o.nextID("evd"),
-				Summary: turn.Summary,
-			}}
-		}
-		if len(turn.NewIssues) == 0 {
-			turn.NewIssues = []domain.Issue{{
-				ID:          o.nextID("iss"),
-				Title:       res.speaker.Subtopic,
-				Description: turn.Summary,
-				RaisedBy:    res.speaker.ID,
-			}}
-		}
-		summary := domain.IssueSummary{
-			ID:            o.nextID("sum"),
-			SessionID:     session.ID,
-			SchemaVersion: domain.SchemaVersion,
-			SpeakerID:     res.speaker.ID,
-			Subtopic:      firstNonEmpty(res.speaker.Subtopic, session.Topic),
-			Summary:       turn.Summary,
-			Evidence:      turn.Evidence,
-			Issues:        turn.NewIssues,
-			CreatedAt:     now,
-		}
-		if err := o.store.SaveIssueSummary(ctx, summary); err != nil {
-			return domain.SessionSnapshot{}, err
-		}
-		if _, err := o.appendNextEvent(ctx, session, phase, turn); err != nil {
-			return domain.SessionSnapshot{}, err
-		}
-		o.updateTurnState(session.ID, res.speaker.ID, turn.Summary, turn.Summary)
-	}
-
-	if failed != nil {
-		return domain.SessionSnapshot{}, failed
-	}
-
-	rt := o.runtimeFor(session.ID)
-	rt.mu.Lock()
-	rt.phaseProduced[domain.ArtifactPresentationEvidence] = true
 	rt.mu.Unlock()
 
 	if err := o.advancePhaseLocked(ctx, &session, false); err != nil {
@@ -201,7 +98,7 @@ func (o *Orchestrator) stepPanel(ctx context.Context, snap domain.SessionSnapsho
 	}
 
 	iv, opponentID := o.prepareInterventionForTurn(session, snap.StageEvents, speaker, pending)
-	req := BuildTurnContextWithBudget(o.budget, session, phase, speaker, o.getOrCreateTurnState(session.ID, speaker.ID), snap.Frame, snap.IssueSummaries, snap.StageEvents, iv)
+	req := BuildTurnContext(o.budget, session, phase, speaker, o.getOrCreateTurnState(session.ID, speaker.ID), snap.Frame, snap.IssueSummaries, snap.StageEvents, iv)
 	turn, err := o.generateTurnWithRetry(ctx, req)
 	if err != nil {
 		o.restorePendingIntervention(o.runtimeFor(session.ID), pending)

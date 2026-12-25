@@ -5,6 +5,8 @@ import (
 	"context"
 	"errors"
 	"log"
+	"time"
+	"unicode/utf8"
 )
 
 func (o *Orchestrator) ensureAutoLoop(sessionID string) {
@@ -30,32 +32,69 @@ func (o *Orchestrator) ensureAutoLoop(sessionID string) {
 			case <-loopCtx.Done():
 				return
 			case <-wake:
-				for {
-					select {
-					case <-loopCtx.Done():
-						return
-					default:
-					}
-					sess, err := o.store.GetSession(loopCtx, sessionID)
-					if err != nil || sess.Status != domain.StatusRunning || sess.ControlMode != domain.ModeAuto {
-						break
-					}
-					if _, err := o.StepNext(loopCtx, sessionID); err != nil {
-						if !errors.Is(err, context.Canceled) {
-							log.Printf("auto mode stopped for %s: %v", sessionID, err)
-							o.publish(sessionID, domain.WsError, 0, map[string]string{"error": "발언을 만들지 못해 잠시 멈췄습니다. 자동 진행을 껐다 켜면 이어집니다."})
-						}
-						break
-					}
-					if o.pace > 0 {
-						if err := o.waitFunc(loopCtx, o.pace); err != nil {
-							return
-						}
-					}
-				}
+				o.autoPlay(loopCtx, sessionID)
 			}
 		}
 	}()
+}
+
+// autoPlay speaks turn after turn until the forum stops, leaving time to read each speech (FORUM-001).
+func (o *Orchestrator) autoPlay(ctx context.Context, sessionID string) {
+	for ctx.Err() == nil {
+		sess, err := o.store.GetSession(ctx, sessionID)
+		if err != nil || !playsAlone(sess) {
+			return
+		}
+		snap, err := o.StepNext(ctx, sessionID)
+		if err != nil {
+			if !errors.Is(err, context.Canceled) {
+				log.Printf("auto mode stopped for %s: %v", sessionID, err)
+				o.publish(sessionID, domain.WsError, 0, map[string]string{"error": "발언을 만들지 못해 잠시 멈췄습니다. 자동 진행을 껐다 켜면 이어집니다."})
+			}
+			return
+		}
+		if err := o.letRead(ctx, snap); err != nil {
+			return
+		}
+	}
+}
+
+func playsAlone(s domain.ForumSession) bool {
+	return s.Status == domain.StatusRunning && s.ControlMode == domain.ModeAuto
+}
+
+// letRead waits for the speech on screen, and starts over when another one replaced it meanwhile.
+func (o *Orchestrator) letRead(ctx context.Context, snap domain.SessionSnapshot) error {
+	session, shown := snap.Session, lastSpeech(snap)
+	for o.pace > 0 && playsAlone(session) {
+		if err := o.waitFunc(ctx, readingTime(o.pace, shown.Body)); err != nil {
+			return err
+		}
+		newer, err := o.store.ListStageEvents(ctx, session.ID, shown.Seq)
+		if err != nil || len(newer) == 0 {
+			return err
+		}
+		shown = newer[len(newer)-1]
+		if session, err = o.store.GetSession(ctx, session.ID); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func lastSpeech(snap domain.SessionSnapshot) domain.StageEvent {
+	if n := len(snap.StageEvents); n > 0 {
+		return snap.StageEvents[n-1]
+	}
+	return domain.StageEvent{}
+}
+
+// runesPerPace is how many letters are read in one pace: 12 per 0.9s, about 800 a minute.
+const runesPerPace = 12
+
+// readingTime grows with the speech, so short lines do not drag and long ones do not run away.
+func readingTime(pace time.Duration, speech string) time.Duration {
+	return pace + pace*time.Duration(utf8.RuneCountInString(speech))/runesPerPace
 }
 
 func (o *Orchestrator) wakeAutoLoop(sessionID string) {

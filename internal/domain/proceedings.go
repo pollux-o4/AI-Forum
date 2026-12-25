@@ -43,78 +43,46 @@ func (fp ForumProceedings) Validate() error {
 	return nil
 }
 
-// ToMarkdown exports ForumProceedings as structured Korean Markdown (FORUM-003).
+// ToMarkdown exports the result a reader keeps: the recommendation first, then what led to it (FORUM-003).
+// Sections without content are left out.
 func (fp ForumProceedings) ToMarkdown() string {
 	var b strings.Builder
-	b.WriteString("# AI-Forum 회의록: " + fp.Topic + "\n\n")
+	b.WriteString("# " + fp.Topic + "\n\n")
 	if fp.Decision != nil {
-		b.WriteString(strings.ReplaceAll(fp.Decision.ToMarkdown(), "\n## ", "\n### ")[len("# "+fp.Decision.Topic)+2:] + "\n")
+		b.WriteString(fp.Decision.ToMarkdown()[len("# "+fp.Decision.Topic)+2:] + "\n")
 	}
-	b.WriteString("## 1. 개회 프레임 (DiscussionFrame)\n")
-	if fp.Frame.FramedBy != "" {
-		b.WriteString("- 작성 주체: `" + string(fp.Frame.FramedBy) + "`\n")
-	}
-	for _, q := range fp.Frame.CoreQuestions {
-		b.WriteString("- 핵심 질문: " + q + "\n")
-	}
-	for _, axis := range fp.Frame.TensionAxes {
-		b.WriteString("- 긴장 축: " + axis + "\n")
-	}
-	b.WriteString("\n## 2. 핵심 근거 데이터\n")
-	if len(fp.KeyEvidence) == 0 {
-		b.WriteString("- (기록된 근거 없음)\n")
-	}
-	for _, ev := range fp.KeyEvidence {
-		b.WriteString("- **" + ev.ID + "**: " + ev.Summary)
-		if ev.SourceRef != "" {
-			b.WriteString(" (" + ev.SourceRef + ")")
+	bullets(&b, "함께 따져 본 질문", fp.Frame.CoreQuestions, plain)
+	bullets(&b, "서로 부딪힌 가치", fp.Frame.TensionAxes, plain)
+	bullets(&b, "근거", fp.KeyEvidence, func(ev Evidence) string {
+		if ev.SourceRef == "" {
+			return ev.Summary
 		}
-		b.WriteString("\n")
-	}
-	b.WriteString("\n## 3. 도출 쟁점\n")
-	if len(fp.Issues) == 0 {
-		b.WriteString("- (기록된 쟁점 없음)\n")
-	}
-	for _, iss := range fp.Issues {
-		b.WriteString("- **" + iss.Title + "** (`" + iss.ID + "`): " + iss.Description + "\n")
-	}
-	b.WriteString("\n## 4. 합의점\n")
-	if len(fp.Agreements) == 0 {
-		b.WriteString("- (기록된 합의 없음)\n")
-	}
-	for _, ag := range fp.Agreements {
-		b.WriteString("- " + ag + "\n")
-	}
-	b.WriteString("\n## 5. 미해결 트레이드오프\n")
-	if len(fp.OpenTradeoffs) == 0 {
-		b.WriteString("- (기록된 트레이드오프 없음)\n")
-	}
-	for _, tr := range fp.OpenTradeoffs {
-		b.WriteString("- " + tr + "\n")
-	}
-	b.WriteString("\n## 6. 상위 Q&A 및 고차원 답변\n")
-	if len(fp.TopQA) == 0 {
-		b.WriteString("- (기록된 Q&A 없음)\n")
-	}
-	for _, qa := range fp.TopQA {
-		b.WriteString("### Q. " + qa.Prompt + "\n")
-		if qa.Answer != nil {
-			if qa.Answer.ConventionAudit != "" {
-				b.WriteString("- **통념/휴리스틱 검증**: " + qa.Answer.ConventionAudit + "\n")
-			}
-			if qa.Answer.TradeoffAnalysis != "" {
-				b.WriteString("- **트레이드오프 분석**: " + qa.Answer.TradeoffAnalysis + "\n")
-			}
-			b.WriteString("- **고차원 종합 해법**: " + qa.Answer.ElevatedSynthesis + "\n")
+		return ev.Summary + " (" + ev.SourceRef + ")"
+	})
+	bullets(&b, "주요 쟁점", fp.Issues, func(iss Issue) string {
+		return strings.TrimSuffix("**"+iss.Title+"**: "+iss.Description, ": ")
+	})
+	bullets(&b, "합의한 점", fp.Agreements, plain)
+	bullets(&b, "더 이야기할 점", fp.OpenTradeoffs, plain)
+	bullets(&b, "질문과 답", fp.TopQA, func(qa QaBoardItem) string {
+		if qa.Answer == nil {
+			return "**" + qa.Prompt + "**"
 		}
-		b.WriteString("\n")
+		return "**" + qa.Prompt + "** " + qa.Answer.ElevatedSynthesis
+	})
+	bullets(&b, "이어서 이야기할 주제", fp.SpinOffSeedTopic, plain)
+	return strings.TrimRight(b.String(), "\n") + "\n"
+}
+
+func plain(s string) string { return s }
+
+func bullets[T any](b *strings.Builder, title string, items []T, line func(T) string) {
+	if len(items) == 0 {
+		return
 	}
-	b.WriteString("## 7. 후속 포럼(Spin-off) 씨앗 주제\n")
-	if len(fp.SpinOffSeedTopic) == 0 {
-		b.WriteString("- (제안된 후속 주제 없음)\n")
+	b.WriteString("## " + title + "\n\n")
+	for _, item := range items {
+		b.WriteString("- " + line(item) + "\n")
 	}
-	for _, seed := range fp.SpinOffSeedTopic {
-		b.WriteString("- " + seed + "\n")
-	}
-	return b.String()
+	b.WriteString("\n")
 }

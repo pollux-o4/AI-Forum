@@ -103,7 +103,7 @@ func DefaultStandardForumBlueprint() ForumBlueprint {
 			{
 				ID:               "opening-keynote",
 				Stage:            StageKeynote,
-				Title:            "개회 · 기조연설",
+				Title:            "여는 말",
 				Purpose:          "논의의 큰 틀(핵심 질문·범위·세부 트랙·긴장 축) 설정",
 				ExecutionMode:    ExecSequential,
 				RequiredArtifact: ArtifactDiscussionFrame,
@@ -121,7 +121,7 @@ func DefaultStandardForumBlueprint() ForumBlueprint {
 			{
 				ID:               "panel-debate",
 				Stage:            StagePanel,
-				Title:            "패널 토의",
+				Title:            "토론",
 				Purpose:          "발표자와 초청 패널이 핵심 쟁점에 대해 교차 반박·질의·수렴",
 				ExecutionMode:    ExecInteractiveBoard,
 				RequiredArtifact: ArtifactDebatePositions,
@@ -130,7 +130,7 @@ func DefaultStandardForumBlueprint() ForumBlueprint {
 			{
 				ID:               "audience-qa",
 				Stage:            StageQA,
-				Title:            "청중 질의응답",
+				Title:            "질문과 답",
 				Purpose:          "청중 보드의 경험·대안 덧붙이기와 upvote 우선순위화로 걸러진 핵심 쟁점 답변",
 				ExecutionMode:    ExecBoardPrioritized,
 				RequiredArtifact: ArtifactQAAnswers,
@@ -189,15 +189,4 @@ func (bp ForumBlueprint) ValidateAdvance(
 		return errors.New("missing required phase artifact: " + string(req))
 	}
 	return nil
-}
-
-// CanTransition reports whether advancing from `from` to `to` follows the default 4-stage progression.
-func CanTransition(from, to Stage) bool {
-	stages := OrderedStages()
-	for i := 0; i < len(stages)-1; i++ {
-		if stages[i] == from && stages[i+1] == to {
-			return true
-		}
-	}
-	return false
 }

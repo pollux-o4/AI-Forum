@@ -74,7 +74,7 @@ func (o *Orchestrator) stepPendingIntervention(ctx context.Context, snap domain.
 		ExecutionMode: domain.ExecInteractiveBoard,
 	}
 	iv, opponentID := o.prepareInterventionForTurn(session, snap.StageEvents, speaker, pending)
-	req := BuildTurnContextWithBudget(o.budget, session, genPhase, speaker, o.getOrCreateTurnState(session.ID, speaker.ID), snap.Frame, snap.IssueSummaries, snap.StageEvents, iv)
+	req := BuildTurnContext(o.budget, session, genPhase, speaker, o.getOrCreateTurnState(session.ID, speaker.ID), snap.Frame, snap.IssueSummaries, snap.StageEvents, iv)
 	turn, err := o.generateTurnWithRetry(ctx, req)
 	if err != nil {
 		o.restorePendingIntervention(o.runtimeFor(session.ID), pending)

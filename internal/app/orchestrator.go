@@ -38,6 +38,8 @@ type sessionRuntime struct {
 	phaseProduced       map[domain.ArtifactKey]bool
 	autoCancel          context.CancelFunc
 	autoWake            chan struct{}
+	// drafts holds presentations written together and not yet spoken, by draftKey.
+	drafts map[string]domain.SpeechTurn
 }
 
 // OrchestratorOption configures optional Orchestrator behavior.
@@ -134,11 +136,6 @@ func NewOrchestrator(
 	return o
 }
 
-// PollingCalls always returns 0 because the orchestrator is strictly event/channel-driven (COST-001).
-func (o *Orchestrator) PollingCalls() int {
-	return 0
-}
-
 func (o *Orchestrator) nextID(prefix string) string {
 	n := o.idSeq.Add(1)
 	return fmt.Sprintf("%s-%d-%d", prefix, time.Now().UTC().UnixNano(), n)
@@ -152,6 +149,7 @@ func (o *Orchestrator) runtimeFor(sessionID string) *sessionRuntime {
 		rt = &sessionRuntime{
 			turnStates:    make(map[string]*domain.ReusableTurnState),
 			phaseProduced: make(map[domain.ArtifactKey]bool),
+			drafts:        make(map[string]domain.SpeechTurn),
 			autoWake:      make(chan struct{}, 1),
 		}
 		o.runtimes[sessionID] = rt

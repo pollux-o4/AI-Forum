@@ -71,7 +71,7 @@ func (o *Orchestrator) speakAnswer(ctx context.Context, snap domain.SessionSnaps
 		Content:       target.Prompt,
 		Timestamp:     time.Now().UTC(),
 	}
-	req := BuildTurnContextWithBudget(o.budget, session, asked, speaker, o.getOrCreateTurnState(session.ID, speaker.ID), snap.Frame, snap.IssueSummaries, snap.StageEvents, question)
+	req := BuildTurnContext(o.budget, session, asked, speaker, o.getOrCreateTurnState(session.ID, speaker.ID), snap.Frame, snap.IssueSummaries, snap.StageEvents, question)
 	turn, err := o.generateTurnWithRetry(ctx, req)
 	if err != nil {
 		return err
