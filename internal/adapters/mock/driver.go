@@ -4,297 +4,205 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"unicode/utf8"
 
 	"ai-forum/internal/domain"
 )
 
-// Driver is a deterministic local implementation of domain.AgentDriver that produces
-// contrasting Korean forum speeches without calling external AI providers.
+// Driver speaks a scripted forum in everyday Korean without calling any model. It is the first thing
+// a visitor reads, so it states no figures and says what the speaker cares about (ADR-0015).
 type Driver struct{}
 
-// NewDriver constructs a mock AgentDriver without artificial latency.
-func NewDriver() *Driver {
-	return &Driver{}
-}
+// NewDriver constructs a scripted AgentDriver without artificial latency.
+func NewDriver() *Driver { return &Driver{} }
 
-// GenerateTurn implements domain.AgentDriver with stage-aware Korean debate content.
+// GenerateTurn implements domain.AgentDriver.
 func (d *Driver) GenerateTurn(ctx context.Context, req domain.TurnContext) (domain.SpeechTurn, error) {
 	if err := ctx.Err(); err != nil {
 		return domain.SpeechTurn{}, err
 	}
-
-	var turn domain.SpeechTurn
-	switch req.Phase.Stage {
-	case domain.StageKeynote:
-		turn = buildKeynoteTurn(req)
-	case domain.StagePresentation:
-		turn = buildPresentationTurn(req)
-	case domain.StagePanel:
-		turn = buildPanelTurn(req)
-	case domain.StageQA:
-		turn = buildQATurn(req)
-	default:
-		turn = buildPanelTurn(req)
+	build, ok := scripts[req.Phase.Stage]
+	if !ok {
+		build = panelTurn
 	}
-
-	if req.Intervention != nil {
-		applyIntervention(&turn, req)
+	turn := build(req)
+	if iv := req.Intervention; iv != nil {
+		answerIntervention(&turn, iv)
 	}
-
 	turn.SpeakerID = req.Speaker.ID
-	turn.TokenCount = estimateTokens(turn.Body)
+	turn.TokenCount = utf8.RuneCountInString(turn.Body)/2 + 20
 	return turn, nil
 }
 
-func buildKeynoteTurn(req domain.TurnContext) domain.SpeechTurn {
-	topic := strings.TrimSpace(req.Topic)
-	if topic == "" {
-		topic = "AI 시대 핵심 쟁점"
-	}
-	axes := "속도·혁신 vs 신뢰·운영 가능성"
-	if req.Frame != nil && len(req.Frame.TensionAxes) > 0 {
-		axes = strings.Join(req.Frame.TensionAxes, " / ")
-	}
-	summary := fmt.Sprintf("[%s] 기조 프레이밍: %s", req.Speaker.Name, axes)
-	body := fmt.Sprintf(
-		"오늘 포럼의 주제는 \"%s\"입니다. 저는 %s 관점에서 이 논의가 단순한 낙관·비관의 대립으로 흐르지 않도록 핵심 긴장 축을 정리하겠습니다. "+
-			"우리가 끝까지 붙들어야 할 축은 %s입니다. 이어지는 발표에서는 각 연사가 서로의 주장을 보지 않은 채 독립적인 근거와 쟁점을 제시해 주시길 바랍니다.",
-		topic,
-		safeLens(req.Speaker),
-		axes,
-	)
+var scripts = map[domain.Stage]func(domain.TurnContext) domain.SpeechTurn{
+	domain.StageKeynote:      keynoteTurn,
+	domain.StagePresentation: presentationTurn,
+	domain.StagePanel:        panelTurn,
+	domain.StageQA:           answerTurn,
+}
+
+func keynoteTurn(req domain.TurnContext) domain.SpeechTurn {
 	return domain.SpeechTurn{
-		Act:          domain.ActFrame,
-		Summary:      summary,
-		Body:         body,
-		InnerThought: "양측이 같은 용어를 다르게 쓰지 않도록 프레임 경계를 먼저 고정하자.",
+		Act:     domain.ActFrame,
+		Summary: "무엇을 정해야 하는지부터 맞춰 봅니다",
+		Body: fmt.Sprintf("오늘 함께 정할 것은 “%s”입니다. 무엇을 얻고 무엇을 내려놓는지 차례로 들어 보고, 마지막에 추천안을 정리하겠습니다.",
+			orElse(req.Topic, "오늘의 고민")),
+		InnerThought: "결론을 서두르지 말고, 서로 무엇을 아끼는지부터 듣자.",
 		Artifact:     domain.ArtifactDiscussionFrame,
 	}
 }
 
-func buildPresentationTurn(req domain.TurnContext) domain.SpeechTurn {
-	lens := safeLens(req.Speaker)
-	subtopic := strings.TrimSpace(req.Speaker.Subtopic)
-	if subtopic == "" {
-		subtopic = req.Topic
+func presentationTurn(req domain.TurnContext) domain.SpeechTurn {
+	id, lens, stance := req.Speaker.ID, lensOf(req.Speaker), stanceOf(req.Speaker)
+	subject := orElse(req.Speaker.Subtopic, req.Topic)
+	own := ownPart(id)
+	first, second := findings[own], findings[(own+1)%len(findings)]
+	evidence := []domain.Evidence{
+		{ID: "ev-" + id + "-1", Summary: first.evidence, SourceRef: "예시 대본"},
+		{ID: "ev-" + id + "-2", Summary: second.evidence, SourceRef: "예시 대본"},
 	}
-	speakerID := req.Speaker.ID
-	ev1 := domain.Evidence{
-		ID:        fmt.Sprintf("ev-%s-1", speakerID),
-		Summary:   fmt.Sprintf("%s 관점에서 관찰된 핵심 지표: 초기 전환 비용보다 반복 개선 속도가 3배 이상 빠르게 작용함", lens),
-		SourceRef: "mock://field-benchmark/2026",
+	issues := []domain.Issue{
+		{ID: "iss-" + id + "-1", Title: subject, Description: fmt.Sprintf("%s 쪽에서 가장 먼저 확인할 점입니다.", lens), RaisedBy: id},
+		{ID: "iss-" + id + "-2", Title: first.issue, Description: first.why, RaisedBy: id},
 	}
-	ev2 := domain.Evidence{
-		ID:        fmt.Sprintf("ev-%s-2", speakerID),
-		Summary:   fmt.Sprintf("%s 기준의 현장 제약: 실제 도입 단계에서 보안·운영·유통 비용이 의사결정의 절반 이상을 차지함", req.Speaker.Perspective.Domain),
-		SourceRef: "mock://case-study/enterprise-audit",
-	}
-	issue1 := domain.Issue{
-		ID:          fmt.Sprintf("iss-%s-1", speakerID),
-		Title:       fmt.Sprintf("%s의 지속 가능성", subtopic),
-		Description: fmt.Sprintf("%s 관점에서 볼 때 단기 성과가 장기 운영 비용을 상쇄할 수 있는가?", lens),
-		RaisedBy:    speakerID,
-	}
-	issue2 := domain.Issue{
-		ID:          fmt.Sprintf("iss-%s-2", speakerID),
-		Title:       "숨겨진 전환 비용과 신뢰 병목",
-		Description: fmt.Sprintf("%s 입장에서 기존 조직이 감수해야 할 실패 비용과 거버넌스 요구는 무엇인가?", req.Speaker.Perspective.Stance),
-		RaisedBy:    speakerID,
-	}
-	summary := fmt.Sprintf("[%s] %s — 근거 2건 및 핵심 쟁점 2건 제시", lens, subtopic)
-	body := fmt.Sprintf(
-		"저는 \"%s\"를 주제로 말씀드리겠습니다. %s 관점에서 제 핵심 입장은 분명합니다: %s. "+
-			"첫째, %s. 둘째, %s. "+
-			"따라서 이어지는 패널 토론에서는 '%s'와 '%s' 두 가지 쟁점을 정면으로 검증해야 합니다.",
-		subtopic,
-		lens,
-		safeStance(req.Speaker),
-		ev1.Summary,
-		ev2.Summary,
-		issue1.Title,
-		issue2.Title,
-	)
 	return domain.SpeechTurn{
-		Act:          domain.ActPresent,
-		Summary:      summary,
-		Body:         body,
-		InnerThought: fmt.Sprintf("다른 연사들이 %s 관점의 리스크를 과소평가할 가능성이 크다 — 수치로 먼저 쐐기를 박자.", lens),
-		Evidence:     []domain.Evidence{ev1, ev2},
-		NewIssues:    []domain.Issue{issue1, issue2},
-		IssueIDs:     []string{issue1.ID, issue2.ID},
+		Act:     domain.ActPresent,
+		Summary: stance,
+		Body: fmt.Sprintf("저는 %s 쪽에서 봤습니다. “%s.” 이게 제 생각입니다. %s. 그래서 “%s”부터 함께 확인하면 좋겠습니다.",
+			lens, stance, evidence[0].Summary, issues[0].Title),
+		InnerThought: "다른 분들은 이 점을 가볍게 볼지도 모른다. 먼저 짚어 두자.",
+		Evidence:     evidence,
+		NewIssues:    issues,
+		IssueIDs:     []string{issues[0].ID, issues[1].ID},
 		Artifact:     domain.ArtifactPresentationEvidence,
 	}
 }
 
-var panelActs = []domain.SpeechAct{
-	domain.ActClaim,
-	domain.ActRebuttal,
-	domain.ActEvidence,
-	domain.ActQuestion,
-	domain.ActSynthesis,
-	domain.ActConcession,
+// findings are what a presenter brings; neighbours in the list never say the same thing.
+var findings = []struct{ evidence, issue, why string }{
+	{"비슷한 고민을 한 사람들은 작게 먼저 해 본 것을 다행으로 여겼습니다", "작게 먼저 해 볼 방법", "큰 결정을 하기 전에 며칠이라도 겪어 볼 길을 찾습니다."},
+	{"시작할 때보다 반년 뒤에 느끼는 차이가 더 크다고들 합니다", "반년 뒤의 내 모습", "익숙해진 다음에도 만족할지 그려 봅니다."},
+	{"돌아올 길을 정해 둔 사람은 결과가 나빠도 덜 후회했습니다", "잘 안됐을 때 돌아올 길", "마음을 바꿔도 괜찮은 때가 언제까지인지 따져 봅니다."},
+	{"가까운 사람과 먼저 이야기한 경우에 다툼이 적었습니다", "함께 겪을 사람의 마음", "이 결정으로 하루가 달라질 사람이 누구인지 살핍니다."},
 }
 
-func buildPanelTurn(req domain.TurnContext) domain.SpeechTurn {
-	idx := len(req.RecentTurns)
-	act := panelActs[idx%len(panelActs)]
-	lens := safeLens(req.Speaker)
+// ownPart spreads speakers over the findings by their id, so the same speaker always brings the same one.
+func ownPart(id string) int {
+	sum := 0
+	for _, r := range id {
+		sum += int(r)
+	}
+	return sum % len(findings)
+}
 
-	var targetID string
-	for i := len(req.RecentTurns) - 1; i >= 0; i-- {
-		if req.RecentTurns[i].SpeakerID != "" && req.RecentTurns[i].SpeakerID != req.Speaker.ID {
-			targetID = req.RecentTurns[i].SpeakerID
-			break
+// line is one kind of panel remark; the list is the order of a round, answering the presentations first. "{쟁점}", "{관점}" and "{입장}" are filled in for the speaker.
+type line struct {
+	act                    domain.SpeechAct
+	summary, body, thought string
+}
+
+var panelLines = []line{
+	{domain.ActRebuttal, "잘 풀릴 때만 생각한 이야기입니다", "방금 말씀은 일이 잘 풀릴 때의 이야기 같습니다. {관점} 쪽에서 보면 “{쟁점}”에서 예상 못 한 일이 생겼을 때가 더 걱정입니다.", "빠뜨린 부분이 있다. 지금 짚어야 한다."},
+	{domain.ActQuestion, "잘 안되면 어떻게 하나요?", "하나만 여쭤볼게요. “{쟁점}”에서 생각대로 되지 않으면 언제, 어떻게 멈추실 건가요? 그 답이 있으면 저도 마음이 놓이겠습니다.", "멈출 때를 정해 두지 않으면 끌려가게 된다."},
+	{domain.ActEvidence, "겪어 본 사람들의 이야기를 보탭니다", "“{쟁점}”, 이건 겪어 본 사람들의 이야기가 도움이 됩니다. 처음에는 좋은 점만 보이다가, 익숙해진 뒤에야 진짜 불편을 알게 됐다고들 합니다.", "추측보다 겪은 이야기가 낫다."},
+	{domain.ActConcession, "그 말씀은 맞습니다. 다만 조건이 있습니다", "그 말씀은 맞습니다. 다만 {관점} 쪽에서 최소한 이것만은 지키자는 선을 먼저 정해 두면 좋겠습니다.", "받아들일 것은 받아들여야 다음 말도 들린다."},
+	{domain.ActClaim, "{쟁점}, 이렇게 봅니다", "“{쟁점}” 이야기를 해 볼게요. 제 생각은 “{입장}”입니다. 남들의 답보다 지금 내 사정에 맞는지가 먼저입니다.", "기준을 먼저 세워야 이야기가 흩어지지 않는다."},
+	{domain.ActSynthesis, "둘 중 하나가 아니라 순서의 문제입니다", "이야기를 모아 보면 하느냐 마느냐보다 순서가 중요해 보입니다. “{쟁점}”부터 작게 확인하고, 괜찮으면 넓혀 가면 됩니다.", "서로 다른 말을 하는 것 같아도 걱정하는 지점은 같다."},
+}
+
+func panelTurn(req domain.TurnContext) domain.SpeechTurn {
+	at := nextLine(req.RecentTurns)
+	said := panelLines[at]
+	turn := domain.SpeechTurn{Act: said.act, InnerThought: said.thought, Artifact: domain.ArtifactDebatePositions}
+	for i := len(req.RecentTurns) - 1; i >= 0 && turn.TargetID == ""; i-- {
+		if id := req.RecentTurns[i].SpeakerID; id != req.Speaker.ID {
+			turn.TargetID = id
 		}
 	}
-
-	var issueIDs []string
-	issueLabel := req.Topic
+	about := orElse(req.Topic, "오늘의 고민")
 	if len(req.KnownIssues) > 0 {
-		chosen := req.KnownIssues[idx%len(req.KnownIssues)]
-		issueIDs = []string{chosen.ID}
-		issueLabel = chosen.Title
+		issue := req.KnownIssues[at%len(req.KnownIssues)]
+		turn.IssueIDs, about = []string{issue.ID}, issue.Title
 	}
-
-	var summary, body, thought string
-	switch act {
-	case domain.ActClaim:
-		summary = fmt.Sprintf("[%s] 주장: %s의 핵심 전제 재정의", lens, issueLabel)
-		body = fmt.Sprintf("%s 쟁점을 %s 관점에서 다시 보겠습니다. %s. 단순히 속도를 비교할 것이 아니라 실제로 어떤 조직이 그 비용을 감당하는지 따져야 합니다.", issueLabel, lens, safeStance(req.Speaker))
-		thought = "상대방이 유리한 전제 위에서 프레임하지 못하도록 기준점을 먼저 옮겨 놓자."
-	case domain.ActRebuttal:
-		summary = fmt.Sprintf("[%s] 반박: %s의 전제 허점 지적", lens, issueLabel)
-		body = fmt.Sprintf("%s의 논리는 이상적인 초기 조건만 가정하고 있습니다. %s 쟁점에서는 오히려 예외 상황과 장애 대응이 성패를 가릅니다. %s 관점에서 그 수치는 현실보다 과대평가되어 있습니다.", previousSpeaker, issueLabel, lens)
-		thought = "저 수치에는 운영·유지보수 비용이 빠져 있다 — 반론 준비 중"
-	case domain.ActEvidence:
-		summary = fmt.Sprintf("[%s] 근거 제시: %s 현장 데이터 보강", lens, issueLabel)
-		body = fmt.Sprintf("%s에 대해 구체적인 운영 근거를 덧붙이겠습니다. %s 분야의 실제 사례를 보면 초기 2주간의 생산성 이득보다 6개월 이후의 유지보수·통합 비용이 더 큰 격차를 만들어 냅니다.", issueLabel, req.Speaker.Perspective.Domain)
-		thought = "추상적 논쟁으로 빠지지 않게 검증 가능한 시간축 데이터를 밀어 넣자."
-	case domain.ActQuestion:
-		summary = fmt.Sprintf("[%s] 질문: %s의 손익분기점 추궁", lens, issueLabel)
-		body = fmt.Sprintf("%s께 직접 묻겠습니다. %s 쟁점에서 지금 말씀하신 전략이 실패할 때의 복구 비용은 누가 감당합니까? 어느 지점을 손익분기점으로 보시는지 분명히 해 주시죠.", previousSpeaker, issueLabel)
-		thought = "답변이 모호하게 흘러가면 바로 후속 질문으로 책임 경계를 못 박자."
-	case domain.ActSynthesis:
-		summary = fmt.Sprintf("[%s] 종합: %s 상충 축의 조건부 합의안", lens, issueLabel)
-		body = fmt.Sprintf("양측의 주장을 %s 관점으로 종합해 보면, %s는 전면 대체냐 유지냐의 문제가 아니라 적용 구간과 책임 경계의 문제로 수렴합니다.", lens, issueLabel)
-		thought = "서로 다른 이야기를 하는 게 아니라 다른 리스크 구간을 보고 있다는 점을 짚자."
-	case domain.ActConcession:
-		summary = fmt.Sprintf("[%s] 일부 수용: %s의 타당성 인정 및 조건 제시", lens, issueLabel)
-		body = fmt.Sprintf("방금 %s께서 지적하신 부분은 일정 수준 타당합니다. 다만 %s 쟁점이 실제로 풀리려면 %s 관점의 최소 검증 기준이 반드시 전제되어야 합니다.", previousSpeaker, issueLabel, lens)
-		thought = "인정할 건 인정해야 다음 핵심 반론의 설득력이 높아진다."
-	}
-
-	return domain.SpeechTurn{
-		Act:          act,
-		Summary:      summary,
-		Body:         body,
-		InnerThought: thought,
-		IssueIDs:     issueIDs,
-		TargetID:     targetID,
-		Artifact:     domain.ArtifactDebatePositions,
-	}
+	fill := strings.NewReplacer("{쟁점}", about, "{관점}", lensOf(req.Speaker), "{입장}", stanceOf(req.Speaker))
+	turn.Summary, turn.Body = fill.Replace(said.summary), fill.Replace(said.body)
+	return turn
 }
 
-func buildQATurn(req domain.TurnContext) domain.SpeechTurn {
-	lens := safeLens(req.Speaker)
-	topic := strings.TrimSpace(req.Topic)
-	if topic == "" {
-		topic = "포럼 핵심 쟁점"
+// nextLine continues from the last remark on stage. The recent turns are a window of fixed size, so
+// counting them would repeat one line forever.
+func nextLine(recent []domain.SpeechTurn) int {
+	for i := len(recent) - 1; i >= 0; i-- {
+		for at, said := range panelLines {
+			if said.act == recent[i].Act {
+				return (at + 1) % len(panelLines)
+			}
+		}
 	}
-	summary := fmt.Sprintf("[%s] Q&A 종합 답변: %s 실행 프레임", lens, topic)
-	body := fmt.Sprintf(
-		"청중 질문에 담긴 현장 경험과 대안을 %s 관점에서 종합해 답변드리겠습니다. "+
-			"\"%s\" 문제의 핵심은 단일 해법이 아니라, 단기 실험의 속도와 장기 운영의 신뢰를 단계적으로 분리해 관리하는 데 있습니다. "+
-			"따라서 첫 단계에서는 되돌리기 쉬운 구간부터 검증하고, 핵심 위험 구간에는 명확한 감사·복구 기준을 두는 것이 가장 현실적인 선택입니다.",
-		lens,
-		topic,
-	)
+	return 0
+}
+
+func answerTurn(req domain.TurnContext) domain.SpeechTurn {
 	return domain.SpeechTurn{
-		Act:          domain.ActAnswer,
-		Summary:      summary,
-		Body:         body,
-		InnerThought: "청중이 바로 가져다 쓸 수 있는 판단 기준으로 답변을 압축하자.",
+		Act:     domain.ActAnswer,
+		Summary: "되돌리기 쉬운 것부터 해 보세요",
+		Body: fmt.Sprintf("좋은 질문입니다. %s 쪽에서 답하자면, 한 번에 다 정하지 않아도 됩니다. 되돌리기 쉬운 것부터 해 보고, 되돌리기 어려운 것은 기준을 정한 뒤에 결정하세요. 처음에 정한 기준을 지키는지만 봐도 후회가 줄어듭니다.",
+			lensOf(req.Speaker)),
+		InnerThought: "바로 따라 할 수 있는 답이어야 한다.",
 		Artifact:     domain.ArtifactQAAnswers,
 	}
 }
 
-func applyIntervention(turn *domain.SpeechTurn, req domain.TurnContext) {
-	iv := req.Intervention
+// answerIntervention makes the speech respond to what the user just asked for.
+func answerIntervention(turn *domain.SpeechTurn, iv *domain.Intervention) {
 	content := strings.TrimSpace(iv.Content)
+	lead := func(sentence string) { turn.Body = sentence + " " + turn.Body }
 	switch iv.Kind {
 	case domain.InterventionDirectRebuttal:
 		turn.Act = domain.ActRebuttal
-		opponentName := resolveOpponentName(iv)
-		if opponentID, ok := payloadString(iv.Payload, "opponent_id"); ok {
-			turn.TargetID = opponentID
+		turn.Summary = strings.TrimSpace(opponentOf(iv) + "님의 말에 다르게 생각합니다. " + content)
+		if id := payload(iv, "opponent_id"); id != "" {
+			turn.TargetID = id
 		}
-		if content != "" {
-			turn.Summary = fmt.Sprintf("%s의 주장에 대한 직접 반박: %s", opponentName, content)
-			turn.Body = fmt.Sprintf("%s의 앞선 주장에 대해 직접 반박하겠습니다. %s. %s", opponentName, content, turn.Body)
-		} else {
-			turn.Summary = fmt.Sprintf("%s의 주장에 대한 직접 반박", opponentName)
-			turn.Body = fmt.Sprintf("%s의 앞선 주장에 대해 직접 반박하겠습니다. %s", opponentName, turn.Body)
-		}
+		lead(turn.Summary)
 	case domain.InterventionInjectIssue:
-		if content == "" {
-			content = "추가 쟁점"
-		}
-		turn.Summary = fmt.Sprintf("[쟁점 주입] %s", content)
-		turn.Body = fmt.Sprintf("[신규 쟁점 주입: %s] 이 쟁점을 최우선 검증 대상으로 다루겠습니다. %s", content, turn.Body)
-		turn.NewIssues = append(turn.NewIssues, domain.Issue{
-			ID:          fmt.Sprintf("iss-iv-%s", iv.ID),
-			Title:       content,
-			Description: "사회자/사용자 개입으로 주입된 핵심 쟁점",
-			RaisedBy:    "user",
-		})
+		title := orElse(content, "새 쟁점")
+		turn.Summary = title
+		turn.NewIssues = append(turn.NewIssues, domain.Issue{ID: "iss-iv-" + iv.ID, Title: title, Description: "지켜보던 분이 던진 쟁점입니다.", RaisedBy: "user"})
+		lead("방금 나온 “" + title + "” 이야기부터 하겠습니다.")
 	case domain.InterventionAdjustTone:
-		turn.Summary = fmt.Sprintf("[어조 조정 %+d] %s", iv.ToneOffset, turn.Summary)
-		turn.Body = fmt.Sprintf("[어조 조정(%+d): %s] %s", iv.ToneOffset, content, turn.Body)
-	case domain.InterventionUserSpeech:
-		turn.Summary = fmt.Sprintf("[사용자 발언 응답] %s", content)
-		turn.Body = fmt.Sprintf("[사용자 발언에 대한 응답: \"%s\"] %s", content, turn.Body)
-	}
-}
-
-func payloadString(payload map[string]any, key string) (string, bool) {
-	if payload == nil {
-		return "", false
-	}
-	v, ok := payload[key].(string)
-	if !ok {
-		return "", false
-	}
-	v = strings.TrimSpace(v)
-	return v, v != ""
-}
-
-func resolveOpponentName(iv *domain.Intervention) string {
-	if iv != nil {
-		if name, ok := payloadString(iv.Payload, "opponent_name"); ok {
-			short, _, _ := strings.Cut(name, " (")
-			return short
+		if iv.ToneOffset > 0 {
+			lead("조금 더 솔직하게 말하겠습니다.")
+		} else {
+			lead("차분하게 다시 짚어 보겠습니다.")
 		}
+	case domain.InterventionUserSpeech:
+		lead("“" + content + "”라고 하셨지요. 그 말씀에 답해 보겠습니다.")
 	}
-	return "상대 연사"
 }
 
-// previousSpeaker는 드라이버가 이름을 모르는 상대를 부르는 말이다. 내부 ID를 문장에 넣지 않는다.
-const previousSpeaker = "앞선 연사"
-
-func estimateTokens(body string) int {
-	return len([]rune(body))/2 + 20
+func payload(iv *domain.Intervention, key string) string {
+	text, _ := iv.Payload[key].(string)
+	return strings.TrimSpace(text)
 }
 
-func safeLens(p domain.Participant) string {
-	if s := strings.TrimSpace(p.Perspective.Lens); s != "" {
-		return s
-	}
-	return "균형 분석"
+// opponentOf names the opponent without the role in brackets, and never by an internal id.
+func opponentOf(iv *domain.Intervention) string {
+	name, _, _ := strings.Cut(payload(iv, "opponent_name"), " (")
+	return orElse(name, "앞선 연사")
 }
 
-func safeStance(p domain.Participant) string {
-	if s := strings.TrimSpace(p.Perspective.Stance); s != "" {
-		return s
+func lensOf(p domain.Participant) string {
+	return orElse(p.Perspective.Lens, "균형")
+}
+
+func stanceOf(p domain.Participant) string {
+	return orElse(strings.TrimRight(p.Perspective.Stance, ". "), "양쪽의 근거를 나란히 놓고 봐야 합니다")
+}
+
+func orElse(text, fallback string) string {
+	if text = strings.TrimSpace(text); text != "" {
+		return text
 	}
-	return "근거 중심으로 쟁점을 검토한다"
+	return fallback
 }

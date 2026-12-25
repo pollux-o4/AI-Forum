@@ -174,12 +174,13 @@ func openDemoForum(ctx context.Context, orch *app.Orchestrator, ownerID string) 
 	if err != nil || len(owned) > 0 {
 		return err
 	}
-	preset, ok := mock.FindPreset("solo-ai-vs-saas")
+	preset, ok := mock.FindPreset("job-change")
 	if !ok {
 		return nil
 	}
 	_, err = orch.CreateSession(ctx, app.CreateSessionInput{
 		OwnerID:      ownerID,
+		ControlMode:  domain.ModeAuto,
 		Topic:        preset.Topic,
 		Participants: preset.Participants,
 		VenueTheme:   preset.VenueTheme,

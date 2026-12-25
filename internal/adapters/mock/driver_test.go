@@ -15,7 +15,7 @@ func TestPresetsAndLineupDiversity(t *testing.T) {
 		t.Fatalf("expected 3 presets, got %d", len(presets))
 	}
 
-	wantIDs := []string{"solo-ai-vs-saas", "oss-vs-frontier", "ai-eng-future"}
+	wantIDs := []string{"job-change", "first-car", "parents-trip"}
 	for i, want := range wantIDs {
 		p, ok := FindPreset(want)
 		if !ok {
@@ -43,7 +43,7 @@ func TestPresetsAndLineupDiversity(t *testing.T) {
 
 func TestGenerateTurnAcrossStagesAndInterventions(t *testing.T) {
 	d := NewDriver()
-	p, ok := FindPreset("solo-ai-vs-saas")
+	p, ok := FindPreset("job-change")
 	if !ok {
 		t.Fatal("missing preset")
 	}
@@ -166,5 +166,29 @@ func TestGenerateTurnContextCancellation(t *testing.T) {
 	})
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("expected context.Canceled, got %v", err)
+	}
+}
+
+// 최근 발언은 몇 개만 넘어온다. 그래도 토론이 같은 말을 되풀이하지 않아야 한다.
+func TestPanelNeverRepeatsALineWithinARound(t *testing.T) {
+	const window = 4
+	speakers := Presets()[0].Participants
+	var said []domain.SpeechTurn
+	for i := range 3 * len(panelLines) {
+		turn, err := NewDriver().GenerateTurn(context.Background(), domain.TurnContext{
+			Topic:       "주제",
+			Phase:       domain.PhaseSpec{Stage: domain.StagePanel},
+			Speaker:     speakers[i%len(speakers)],
+			RecentTurns: said[max(0, len(said)-window):],
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, before := range said[max(0, len(said)-len(panelLines)+1):] {
+			if before.Act == turn.Act {
+				t.Fatalf("%d번째 발언이 앞선 말을 되풀이한다: %s", i+1, turn.Body)
+			}
+		}
+		said = append(said, turn)
 	}
 }
