@@ -46,36 +46,40 @@ WHERE session_id = excluded.session_id
 }
 
 func (s *Store) loadIssueSummaries(ctx context.Context, sessionID string) ([]domain.IssueSummary, error) {
-	return queryAll(ctx, s.db, "issue summaries", `
-SELECT id, session_id, schema_version, speaker_id, subtopic, summary, evidence_json, issues_json, created_at
-FROM issue_summaries
-WHERE session_id = ?
-ORDER BY created_at ASC, id ASC
-`, []any{sessionID}, func(rows *sql.Rows) (domain.IssueSummary, error) {
-		var (
-			sum       domain.IssueSummary
-			evJSON    string
-			issJSON   string
-			createdAt string
-		)
+	rows, err := s.stmts.loadIssueSummaries.QueryContext(ctx, sessionID)
+	if err != nil {
+		return nil, fmt.Errorf("query issue summaries: %w", err)
+	}
+	defer rows.Close()
+	var (
+		out       []domain.IssueSummary
+		sum       domain.IssueSummary
+		evJSON    string
+		issJSON   string
+		createdAt string
+	)
+	for rows.Next() {
+		sum.Evidence = nil
+		sum.Issues = nil
 		if err := rows.Scan(
-			&sum.ID, &sum.SessionID, &sum.SchemaVersion, &sum.SpeakerID,
+			&sum.ID, &sum.SchemaVersion, &sum.SpeakerID,
 			&sum.Subtopic, &sum.Summary, &evJSON, &issJSON, &createdAt,
 		); err != nil {
-			return domain.IssueSummary{}, err
+			return nil, err
 		}
+		sum.SessionID = sessionID
 		if err := unmarshalJSON(evJSON, &sum.Evidence); err != nil {
-			return domain.IssueSummary{}, err
+			return nil, err
 		}
 		if err := unmarshalJSON(issJSON, &sum.Issues); err != nil {
-			return domain.IssueSummary{}, err
+			return nil, err
 		}
-		var err error
 		if sum.CreatedAt, err = parseTime(createdAt); err != nil {
-			return domain.IssueSummary{}, err
+			return nil, err
 		}
-		return sum, nil
-	})
+		out = append(out, sum)
+	}
+	return out, rows.Err()
 }
 
 // savedInForum refuses an upsert whose id already belongs to another forum. Overwriting it would

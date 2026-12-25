@@ -3,6 +3,7 @@ package sqlite
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 
 	"ai-forum/internal/domain"
@@ -60,38 +61,37 @@ ON CONFLICT(session_id) DO UPDATE SET
 }
 
 func (s *Store) loadDiscussionFrame(ctx context.Context, sessionID string) (*domain.DiscussionFrame, error) {
-	return queryOptional(ctx, s.db, "discussion frame", `
-SELECT id, session_id, schema_version, framed_by,
-       core_questions_json, scope_and_rules_json, subtopics_json, tension_axes_json, created_at
-FROM discussion_frames WHERE session_id = ?
-`, []any{sessionID}, func(row *sql.Row) (domain.DiscussionFrame, error) {
-		var (
-			f         domain.DiscussionFrame
-			framedBy  string
-			cq, sr    string
-			st, ta    string
-			createdAt string
-		)
-		if err := row.Scan(&f.ID, &f.SessionID, &f.SchemaVersion, &framedBy, &cq, &sr, &st, &ta, &createdAt); err != nil {
-			return domain.DiscussionFrame{}, err
-		}
-		f.FramedBy = domain.FrameAuthor(framedBy)
-		if err := unmarshalJSON(cq, &f.CoreQuestions); err != nil {
-			return domain.DiscussionFrame{}, err
-		}
-		if err := unmarshalJSON(sr, &f.ScopeAndRules); err != nil {
-			return domain.DiscussionFrame{}, err
-		}
-		if err := unmarshalJSON(st, &f.Subtopics); err != nil {
-			return domain.DiscussionFrame{}, err
-		}
-		if err := unmarshalJSON(ta, &f.TensionAxes); err != nil {
-			return domain.DiscussionFrame{}, err
-		}
-		var err error
-		if f.CreatedAt, err = parseTime(createdAt); err != nil {
-			return domain.DiscussionFrame{}, err
-		}
-		return f, nil
-	})
+	var (
+		f         domain.DiscussionFrame
+		framedBy  string
+		cq, sr    string
+		st, ta    string
+		createdAt string
+	)
+	err := s.stmts.loadDiscussionFrame.QueryRowContext(ctx, sessionID).Scan(
+		&f.ID, &f.SessionID, &f.SchemaVersion, &framedBy, &cq, &sr, &st, &ta, &createdAt,
+	)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("query discussion frame: %w", err)
+	}
+	f.FramedBy = domain.FrameAuthor(framedBy)
+	if err := unmarshalJSON(cq, &f.CoreQuestions); err != nil {
+		return nil, err
+	}
+	if err := unmarshalJSON(sr, &f.ScopeAndRules); err != nil {
+		return nil, err
+	}
+	if err := unmarshalJSON(st, &f.Subtopics); err != nil {
+		return nil, err
+	}
+	if err := unmarshalJSON(ta, &f.TensionAxes); err != nil {
+		return nil, err
+	}
+	if f.CreatedAt, err = parseTime(createdAt); err != nil {
+		return nil, err
+	}
+	return &f, nil
 }

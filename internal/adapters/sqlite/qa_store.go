@@ -274,50 +274,75 @@ ORDER BY created_at ASC, id ASC
 }
 
 func (s *Store) loadQaItems(ctx context.Context, sessionID string) ([]domain.QaBoardItem, error) {
-	items, err := queryAll(ctx, s.db, "qa items", `
-SELECT id, session_id, schema_version, issue_id, kind, prompt,
-       upvotes, priority_score, merged_from_json, status, answer_json, created_at, updated_at
-FROM qa_items
-WHERE session_id = ?
-`, []any{sessionID}, func(rows *sql.Rows) (domain.QaBoardItem, error) {
-		return scanQaItem(rows)
-	})
+	items, err := s.loadQaItemRows(ctx, sessionID)
 	if err != nil {
 		return nil, err
 	}
 	if len(items) == 0 {
 		return domain.PrioritizeQaBoard(items), nil
 	}
-
-	byItem := make(map[string][]domain.AudienceContribution, len(items))
-	rows, err := s.db.QueryContext(ctx, `
-SELECT qa_item_id, id, author_id, kind, body, created_at
-FROM qa_comments
-WHERE session_id = ?
-ORDER BY created_at ASC, id ASC
-`, sessionID)
+	idxByID := make(map[string]int, len(items))
+	for i := range items {
+		idxByID[items[i].ID] = i
+	}
+	crows, err := s.stmts.loadQaComments.QueryContext(ctx, sessionID)
 	if err != nil {
 		return nil, fmt.Errorf("query qa comments: %w", err)
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var (
-			qaItemID string
-			c        domain.AudienceContribution
-			kind     string
-		)
-		if err := rows.Scan(&qaItemID, &c.ID, &c.AuthorID, &kind, &c.Body, &c.CreatedAt); err != nil {
+	defer crows.Close()
+	var (
+		qaItemID string
+		c        domain.AudienceContribution
+		cKind    string
+	)
+	for crows.Next() {
+		if err := crows.Scan(&qaItemID, &c.ID, &c.AuthorID, &cKind, &c.Body, &c.CreatedAt); err != nil {
 			return nil, err
 		}
-		c.Kind = domain.ContributionKind(kind)
-		byItem[qaItemID] = append(byItem[qaItemID], c)
+		if idx, ok := idxByID[qaItemID]; ok {
+			c.Kind = domain.ContributionKind(cKind)
+			items[idx].Contributions = append(items[idx].Contributions, c)
+		}
 	}
-	if err := rows.Err(); err != nil {
+	if err := crows.Err(); err != nil {
 		return nil, err
 	}
-
-	for i := range items {
-		items[i].Contributions = byItem[items[i].ID]
-	}
 	return domain.PrioritizeQaBoard(items), nil
+}
+
+func (s *Store) loadQaItemRows(ctx context.Context, sessionID string) ([]domain.QaBoardItem, error) {
+	rows, err := s.stmts.loadQaItems.QueryContext(ctx, sessionID)
+	if err != nil {
+		return nil, fmt.Errorf("query qa items: %w", err)
+	}
+	defer rows.Close()
+	var (
+		items                             []domain.QaBoardItem
+		item                              domain.QaBoardItem
+		kind, mergedJSON, status, ansJSON string
+	)
+	for rows.Next() {
+		item.MergedFrom, item.Answer = nil, nil
+		if err := rows.Scan(
+			&item.ID, &item.SchemaVersion, &item.IssueID, &kind, &item.Prompt, &item.Upvotes,
+			&item.PriorityScore, &mergedJSON, &status, &ansJSON, &item.CreatedAt, &item.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		item.SessionID, item.Kind, item.Status = sessionID, domain.QuestionKind(kind), domain.QaItemStatus(status)
+		if mergedJSON == "[]" {
+			item.MergedFrom = []string{}
+		} else if err := unmarshalJSON(mergedJSON, &item.MergedFrom); err != nil {
+			return nil, err
+		}
+		if ansJSON != "" {
+			var ans domain.HigherOrderAnswer
+			if err := unmarshalJSON(ansJSON, &ans); err != nil {
+				return nil, err
+			}
+			item.Answer = &ans
+		}
+		items = append(items, item)
+	}
+	return items, rows.Err()
 }

@@ -3,6 +3,7 @@ package sqlite
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 
 	"ai-forum/internal/domain"
@@ -80,51 +81,48 @@ ON CONFLICT(session_id) DO UPDATE SET
 }
 
 func (s *Store) loadProceedings(ctx context.Context, sessionID string) (*domain.ForumProceedings, error) {
-	return queryOptional(ctx, s.db, "proceedings", `
-SELECT id, session_id, schema_version, topic, frame_json, key_evidence_json,
-       issues_json, agreements_json, open_tradeoffs_json, top_qa_json, spinoff_seed_topics_json, decision_json, created_at
-FROM proceedings WHERE session_id = ?
-`, []any{sessionID}, func(row *sql.Row) (domain.ForumProceedings, error) {
-		var (
-			p         domain.ForumProceedings
-			frameJSON string
-			evJSON    string
-			issJSON   string
-			agrJSON   string
-			otJSON    string
-			qaJSON    string
-			spJSON    string
-			decision  string
-			createdAt string
-		)
-		if err := row.Scan(
-			&p.ID, &p.SessionID, &p.SchemaVersion, &p.Topic,
-			&frameJSON, &evJSON, &issJSON, &agrJSON, &otJSON, &qaJSON, &spJSON, &decision, &createdAt,
-		); err != nil {
-			return domain.ForumProceedings{}, err
+	var (
+		p         domain.ForumProceedings
+		frameJSON string
+		evJSON    string
+		issJSON   string
+		agrJSON   string
+		otJSON    string
+		qaJSON    string
+		spJSON    string
+		decision  string
+		createdAt string
+	)
+	err := s.stmts.loadProceedings.QueryRowContext(ctx, sessionID).Scan(
+		&p.ID, &p.SessionID, &p.SchemaVersion, &p.Topic,
+		&frameJSON, &evJSON, &issJSON, &agrJSON, &otJSON, &qaJSON, &spJSON, &decision, &createdAt,
+	)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("query proceedings: %w", err)
+	}
+	fields := []struct {
+		raw string
+		dst any
+	}{
+		{frameJSON, &p.Frame},
+		{evJSON, &p.KeyEvidence},
+		{issJSON, &p.Issues},
+		{agrJSON, &p.Agreements},
+		{otJSON, &p.OpenTradeoffs},
+		{qaJSON, &p.TopQA},
+		{spJSON, &p.SpinOffSeedTopic},
+		{decision, &p.Decision},
+	}
+	for _, f := range fields {
+		if err := unmarshalJSON(f.raw, f.dst); err != nil {
+			return nil, err
 		}
-		fields := []struct {
-			raw string
-			dst any
-		}{
-			{frameJSON, &p.Frame},
-			{evJSON, &p.KeyEvidence},
-			{issJSON, &p.Issues},
-			{agrJSON, &p.Agreements},
-			{otJSON, &p.OpenTradeoffs},
-			{qaJSON, &p.TopQA},
-			{spJSON, &p.SpinOffSeedTopic},
-			{decision, &p.Decision},
-		}
-		for _, f := range fields {
-			if err := unmarshalJSON(f.raw, f.dst); err != nil {
-				return domain.ForumProceedings{}, err
-			}
-		}
-		var err error
-		if p.CreatedAt, err = parseTime(createdAt); err != nil {
-			return domain.ForumProceedings{}, err
-		}
-		return p, nil
-	})
+	}
+	if p.CreatedAt, err = parseTime(createdAt); err != nil {
+		return nil, err
+	}
+	return &p, nil
 }

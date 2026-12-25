@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"time"
 
@@ -15,7 +14,72 @@ import (
 
 // Store implements domain.ForumStore backed by Pure Go SQLite (modernc.org/sqlite).
 type Store struct {
-	db *sql.DB
+	db       *sql.DB
+	stmts    readStmts
+	timeline timelineCache
+}
+
+type readStmts struct {
+	getSession              *sql.Stmt
+	loadParticipants        *sql.Stmt
+	listSessions            *sql.Stmt
+	listSessionParticipants *sql.Stmt
+	loadDiscussionFrame     *sql.Stmt
+	loadIssueSummaries      *sql.Stmt
+	listStageEvents         *sql.Stmt
+	loadQaItems             *sql.Stmt
+	loadQaComments          *sql.Stmt
+	loadProceedings         *sql.Stmt
+	listPosts               *sql.Stmt
+}
+
+func (rs *readStmts) prepare(db *sql.DB) error {
+	ctx := context.Background()
+	defs := []struct {
+		dst   **sql.Stmt
+		query string
+	}{
+		{&rs.getSession, `SELECT` + sessionSelectCols + ` FROM sessions WHERE id = ?`},
+		{&rs.loadParticipants, `SELECT id, name, role, subtopic, perspective_domain, perspective_lens, perspective_stance, provocation_level FROM participants WHERE session_id = ? ORDER BY position ASC, id ASC`},
+		{&rs.listSessions, `SELECT` + sessionSelectCols + ` FROM sessions WHERE owner_id = ? ORDER BY created_at DESC, id ASC`},
+		{&rs.listSessionParticipants, `SELECT session_id, id, name, role, subtopic, perspective_domain, perspective_lens, perspective_stance, provocation_level FROM participants WHERE session_id IN (SELECT id FROM sessions WHERE owner_id = ?) ORDER BY session_id ASC, position ASC, id ASC`},
+		{&rs.loadDiscussionFrame, `SELECT id, session_id, schema_version, framed_by, core_questions_json, scope_and_rules_json, subtopics_json, tension_axes_json, created_at FROM discussion_frames WHERE session_id = ?`},
+		{&rs.loadIssueSummaries, `SELECT id, schema_version, speaker_id, subtopic, summary, evidence_json, issues_json, created_at FROM issue_summaries WHERE session_id = ? ORDER BY created_at ASC, id ASC`},
+		{&rs.listStageEvents, `SELECT id, schema_version, seq, phase_id, stage, speaker_id, speech_act, target_id, issue_id, summary, body, inner_thought, choreography_json, token_count, timestamp FROM stage_events WHERE session_id = ? AND seq > ? ORDER BY seq ASC`},
+		{&rs.loadQaItems, `SELECT id, schema_version, issue_id, kind, prompt, upvotes, priority_score, merged_from_json, status, answer_json, created_at, updated_at FROM qa_items WHERE session_id = ?`},
+		{&rs.loadQaComments, `SELECT qa_item_id, id, author_id, kind, body, created_at FROM qa_comments WHERE session_id = ? ORDER BY created_at ASC, id ASC`},
+		{&rs.loadProceedings, `SELECT id, session_id, schema_version, topic, frame_json, key_evidence_json, issues_json, agreements_json, open_tradeoffs_json, top_qa_json, spinoff_seed_topics_json, decision_json, created_at FROM proceedings WHERE session_id = ?`},
+		{&rs.listPosts, `SELECT post_json FROM room_posts WHERE room_id = ? ORDER BY seq`},
+	}
+	for _, d := range defs {
+		stmt, err := db.PrepareContext(ctx, d.query) //nolint:sqlclosecheck // Store.Close에서 일괄 닫는다.
+		if err != nil {
+			rs.close()
+			return fmt.Errorf("prepare read statement: %w", err)
+		}
+		*d.dst = stmt
+	}
+	return nil
+}
+
+func (rs *readStmts) close() {
+	for _, stmt := range []*sql.Stmt{
+		rs.getSession,
+		rs.loadParticipants,
+		rs.listSessions,
+		rs.listSessionParticipants,
+		rs.loadDiscussionFrame,
+		rs.loadIssueSummaries,
+		rs.listStageEvents,
+		rs.loadQaItems,
+		rs.loadQaComments,
+		rs.loadProceedings,
+		rs.listPosts,
+	} {
+		if stmt != nil {
+			_ = stmt.Close()
+		}
+	}
 }
 
 var _ domain.ForumStore = (*Store)(nil)
@@ -47,11 +111,16 @@ func Open(dsn string) (*Store, error) {
 		_ = db.Close()
 		return nil, err
 	}
+	if err := s.stmts.prepare(db); err != nil {
+		_ = db.Close()
+		return nil, err
+	}
 	return s, nil
 }
 
 // Close closes the underlying SQLite database handle.
 func (s *Store) Close() error {
+	s.stmts.close()
 	return s.db.Close()
 }
 
@@ -122,17 +191,6 @@ func queryAll[T any](ctx context.Context, db *sql.DB, op, query string, args []a
 		out = append(out, item)
 	}
 	return out, rows.Err()
-}
-
-func queryOptional[T any](ctx context.Context, db *sql.DB, op, query string, args []any, scan func(*sql.Row) (T, error)) (*T, error) {
-	item, err := scan(db.QueryRowContext(ctx, query, args...))
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, fmt.Errorf("query %s: %w", op, err)
-	}
-	return &item, nil
 }
 
 func formatTime(t time.Time) string {

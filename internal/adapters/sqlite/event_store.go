@@ -2,8 +2,8 @@ package sqlite
 
 import (
 	"context"
-	"database/sql"
 	"fmt"
+	"slices"
 
 	"ai-forum/internal/domain"
 )
@@ -39,41 +39,58 @@ INSERT INTO stage_events (
 }
 
 // ListStageEvents returns timeline events for sessionID with seq > afterSeq ordered by seq ASC.
+// Speeches are only ever added, so each one is read from disk once and only new ones are queried.
 func (s *Store) ListStageEvents(ctx context.Context, sessionID string, afterSeq int64) ([]domain.StageEvent, error) {
-	return queryAll(ctx, s.db, "stage events", `
-SELECT id, session_id, schema_version, seq, phase_id, stage, speaker_id, speech_act,
-       target_id, issue_id, summary, body, inner_thought, choreography_json, token_count, timestamp
-FROM stage_events
-WHERE session_id = ? AND seq > ?
-ORDER BY seq ASC
-`, []any{sessionID, afterSeq}, func(rows *sql.Rows) (domain.StageEvent, error) {
-		var (
-			ev         domain.StageEvent
-			stage      string
-			act        string
-			choreoJSON string
-			ts         string
-		)
+	known := s.timeline.of(sessionID)
+	fresh, err := s.queryStageEvents(ctx, sessionID, int64(len(known)))
+	if err != nil {
+		return nil, err
+	}
+	s.timeline.extend(sessionID, fresh)
+	skip := min(max(0, afterSeq), int64(len(known)))
+	events := slices.Concat(known[skip:], fresh)
+	return slices.DeleteFunc(events, func(ev domain.StageEvent) bool { return ev.Seq <= afterSeq }), nil
+}
+
+func (s *Store) queryStageEvents(ctx context.Context, sessionID string, afterSeq int64) ([]domain.StageEvent, error) {
+	rows, err := s.stmts.listStageEvents.QueryContext(ctx, sessionID, afterSeq)
+	if err != nil {
+		return nil, fmt.Errorf("query stage events: %w", err)
+	}
+	defer rows.Close()
+
+	// 스캔 버퍼를 루프 밖에 두어 행마다 힙 할당이 생기지 않게 한다.
+	var (
+		out        []domain.StageEvent
+		ev         domain.StageEvent
+		stage      string
+		act        string
+		choreoJSON string
+		ts         string
+	)
+	for rows.Next() {
+		ev.Choreography = nil
 		if err := rows.Scan(
-			&ev.ID, &ev.SessionID, &ev.SchemaVersion, &ev.Seq, &ev.PhaseID,
+			&ev.ID, &ev.SchemaVersion, &ev.Seq, &ev.PhaseID,
 			&stage, &ev.SpeakerID, &act, &ev.TargetID, &ev.IssueID,
 			&ev.Summary, &ev.Body, &ev.InnerThought, &choreoJSON, &ev.TokenCount, &ts,
 		); err != nil {
-			return domain.StageEvent{}, err
+			return nil, err
 		}
+		ev.SessionID = sessionID
 		ev.Stage = domain.Stage(stage)
 		ev.SpeechAct = domain.SpeechAct(act)
 		if choreoJSON != "" {
 			var c domain.StageChoreography
 			if err := unmarshalJSON(choreoJSON, &c); err != nil {
-				return domain.StageEvent{}, err
+				return nil, err
 			}
 			ev.Choreography = &c
 		}
-		var err error
 		if ev.Timestamp, err = parseTime(ts); err != nil {
-			return domain.StageEvent{}, err
+			return nil, err
 		}
-		return ev, nil
-	})
+		out = append(out, ev)
+	}
+	return out, rows.Err()
 }

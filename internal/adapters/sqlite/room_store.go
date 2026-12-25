@@ -96,9 +96,27 @@ INSERT INTO room_posts (room_id, seq, post_json) VALUES (?, ?, ?)`)
 
 // ListPosts returns a room's log in sequence order.
 func (s *Store) ListPosts(ctx context.Context, roomID string) ([]domain.Post, error) {
-	return queryAll(ctx, s.db, "room posts", `
-SELECT post_json FROM room_posts WHERE room_id = ? ORDER BY seq`, []any{roomID},
-		func(rows *sql.Rows) (domain.Post, error) { return scanPost(rows) })
+	rows, err := s.stmts.listPosts.QueryContext(ctx, roomID)
+	if err != nil {
+		return nil, fmt.Errorf("query room posts: %w", err)
+	}
+	defer rows.Close()
+	var (
+		out  []domain.Post
+		raw  string
+		post domain.Post
+	)
+	for rows.Next() {
+		if err := rows.Scan(&raw); err != nil {
+			return nil, fmt.Errorf("scan post: %w", err)
+		}
+		post = domain.Post{}
+		if err := json.Unmarshal([]byte(raw), &post); err != nil {
+			return nil, fmt.Errorf("unmarshal post: %w", err)
+		}
+		out = append(out, post)
+	}
+	return out, rows.Err()
 }
 
 // PostAt returns one post with its full text.

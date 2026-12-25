@@ -128,7 +128,7 @@ INSERT INTO participants (
 
 // GetSession returns the ForumSession identified by sessionID, or domain.ErrNotFound.
 func (s *Store) GetSession(ctx context.Context, sessionID string) (domain.ForumSession, error) {
-	row := s.db.QueryRowContext(ctx, `SELECT`+sessionSelectCols+` FROM sessions WHERE id = ?`, sessionID)
+	row := s.stmts.getSession.QueryRowContext(ctx, sessionID)
 	sess, err := scanSession(row.Scan)
 	if errors.Is(err, sql.ErrNoRows) {
 		return domain.ForumSession{}, domain.ErrNotFound
@@ -145,32 +145,32 @@ func (s *Store) GetSession(ctx context.Context, sessionID string) (domain.ForumS
 }
 
 func (s *Store) loadParticipants(ctx context.Context, sessionID string) ([]domain.Participant, error) {
-	return queryAll(ctx, s.db, "participants", `
-SELECT id, name, role, subtopic, perspective_domain, perspective_lens, perspective_stance, provocation_level
-FROM participants
-WHERE session_id = ?
-ORDER BY position ASC, id ASC
-`, []any{sessionID}, func(rows *sql.Rows) (domain.Participant, error) {
-		var p domain.Participant
-		var role string
+	rows, err := s.stmts.loadParticipants.QueryContext(ctx, sessionID)
+	if err != nil {
+		return nil, fmt.Errorf("query participants: %w", err)
+	}
+	defer rows.Close()
+	var (
+		out  []domain.Participant
+		p    domain.Participant
+		role string
+	)
+	for rows.Next() {
 		if err := rows.Scan(
 			&p.ID, &p.Name, &role, &p.Subtopic,
 			&p.Perspective.Domain, &p.Perspective.Lens, &p.Perspective.Stance, &p.Perspective.ProvocationLevel,
 		); err != nil {
-			return domain.Participant{}, fmt.Errorf("scan participant: %w", err)
+			return nil, fmt.Errorf("scan participant: %w", err)
 		}
 		p.Role = domain.ParticipantRole(role)
-		return p, nil
-	})
+		out = append(out, p)
+	}
+	return out, rows.Err()
 }
 
 // ListSessions returns the owner's sessions ordered by created_at DESC, id ASC.
 func (s *Store) ListSessions(ctx context.Context, ownerID string) ([]domain.ForumSession, error) {
-	sessions, err := queryAll(ctx, s.db, "sessions",
-		`SELECT`+sessionSelectCols+` FROM sessions WHERE owner_id = ? ORDER BY created_at DESC, id ASC`,
-		[]any{ownerID},
-		func(rows *sql.Rows) (domain.ForumSession, error) { return scanSession(rows.Scan) },
-	)
+	sessions, err := s.listSessionRows(ctx, ownerID)
 	if err != nil {
 		return nil, err
 	}
@@ -178,39 +178,53 @@ func (s *Store) ListSessions(ctx context.Context, ownerID string) ([]domain.Foru
 		return []domain.ForumSession{}, nil
 	}
 
-	type keyedParticipant struct {
-		sessionID string
-		p         domain.Participant
+	idxByID := make(map[string]int, len(sessions))
+	for i := range sessions {
+		idxByID[sessions[i].ID] = i
 	}
-	rows, err := queryAll(ctx, s.db, "all participants", `
-SELECT session_id, id, name, role, subtopic, perspective_domain, perspective_lens, perspective_stance, provocation_level
-FROM participants
-WHERE session_id IN (SELECT id FROM sessions WHERE owner_id = ?)
-ORDER BY session_id ASC, position ASC, id ASC
-`, []any{ownerID}, func(r *sql.Rows) (keyedParticipant, error) {
-		var kp keyedParticipant
-		var role string
-		if err := r.Scan(
-			&kp.sessionID, &kp.p.ID, &kp.p.Name, &role, &kp.p.Subtopic,
-			&kp.p.Perspective.Domain, &kp.p.Perspective.Lens, &kp.p.Perspective.Stance, &kp.p.Perspective.ProvocationLevel,
-		); err != nil {
-			return keyedParticipant{}, fmt.Errorf("scan participant: %w", err)
-		}
-		kp.p.Role = domain.ParticipantRole(role)
-		return kp, nil
-	})
+	prows, err := s.stmts.listSessionParticipants.QueryContext(ctx, ownerID)
 	if err != nil {
+		return nil, fmt.Errorf("query all participants: %w", err)
+	}
+	defer prows.Close()
+	var (
+		sessID string
+		p      domain.Participant
+		role   string
+	)
+	for prows.Next() {
+		if err := prows.Scan(
+			&sessID, &p.ID, &p.Name, &role, &p.Subtopic,
+			&p.Perspective.Domain, &p.Perspective.Lens, &p.Perspective.Stance, &p.Perspective.ProvocationLevel,
+		); err != nil {
+			return nil, fmt.Errorf("scan participant: %w", err)
+		}
+		if idx, ok := idxByID[sessID]; ok {
+			p.Role = domain.ParticipantRole(role)
+			sessions[idx].Participants = append(sessions[idx].Participants, p)
+		}
+	}
+	if err := prows.Err(); err != nil {
 		return nil, err
 	}
-
-	bySession := make(map[string][]domain.Participant, len(sessions))
-	for _, kp := range rows {
-		bySession[kp.sessionID] = append(bySession[kp.sessionID], kp.p)
-	}
-	for i := range sessions {
-		sessions[i].Participants = bySession[sessions[i].ID]
-	}
 	return sessions, nil
+}
+
+func (s *Store) listSessionRows(ctx context.Context, ownerID string) ([]domain.ForumSession, error) {
+	rows, err := s.stmts.listSessions.QueryContext(ctx, ownerID)
+	if err != nil {
+		return nil, fmt.Errorf("query sessions: %w", err)
+	}
+	defer rows.Close()
+	var sessions []domain.ForumSession
+	for rows.Next() {
+		sess, err := scanSession(rows.Scan)
+		if err != nil {
+			return nil, err
+		}
+		sessions = append(sessions, sess)
+	}
+	return sessions, rows.Err()
 }
 
 // CountCall adds one model call to the forum in a single statement, so parallel speakers cannot
