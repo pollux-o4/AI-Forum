@@ -16,10 +16,11 @@ export function useAccount(client: ForumClient, reportError: (err: unknown) => v
     () => client.getAccount().then(setAccount).catch(reportError),
     [client, reportError],
   );
+  // 첫 방문에는 첫 화면 요청이 계정을 연다. 그 전에 다른 것을 물으면 계정이 하나 더 열린다(FORUM-006).
+  const known = account !== null;
   useEffect(() => {
-    void refresh();
-    client.listAnalyses().then(setAnalyses).catch(reportError);
-  }, [client, refresh, reportError]);
+    if (known) client.listAnalyses().then(setAnalyses).catch(reportError);
+  }, [client, known, reportError]);
 
   // 결제 탭에서 돌아오면 바뀐 이용권을 바로 보여 준다.
   const choosingPlan = planView !== null;
@@ -72,6 +73,7 @@ export function useAccount(client: ForumClient, reportError: (err: unknown) => v
     analyses,
     planView,
     working,
+    applyAccount: setAccount,
     refresh,
     explain,
     openPlans: (blocked: boolean) => setPlanView(blocked ? "blocked" : "open"),

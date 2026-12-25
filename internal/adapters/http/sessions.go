@@ -13,12 +13,30 @@ import (
 	"ai-forum/internal/domain"
 )
 
-func (h *apiHandler) handleListPresets(w http.ResponseWriter, _ *http.Request) {
-	presets := h.opts.Presets
-	if presets == nil {
-		presets = []PresetDTO{}
+func (h *apiHandler) presetList() []PresetDTO {
+	if h.opts.Presets == nil {
+		return []PresetDTO{}
 	}
-	writeJSON(w, http.StatusOK, presets)
+	return h.opts.Presets
+}
+
+func (h *apiHandler) handleListPresets(w http.ResponseWriter, _ *http.Request) {
+	writeJSON(w, http.StatusOK, h.presetList())
+}
+
+func (h *apiHandler) listSessions(ctx context.Context, o *app.Orchestrator) ([]domain.ForumSession, error) {
+	owner := ""
+	if account, ok := accountFrom(ctx); ok {
+		owner = account.ID
+	}
+	sessions, err := o.ListSessions(ctx, owner)
+	if err != nil {
+		return nil, err
+	}
+	if sessions == nil {
+		return []domain.ForumSession{}, nil
+	}
+	return sessions, nil
 }
 
 func (h *apiHandler) handleListSessions(w http.ResponseWriter, r *http.Request) {
@@ -26,17 +44,10 @@ func (h *apiHandler) handleListSessions(w http.ResponseWriter, r *http.Request) 
 	if o == nil {
 		return
 	}
-	owner := ""
-	if account, ok := accountFrom(r.Context()); ok {
-		owner = account.ID
-	}
-	sessions, err := o.ListSessions(r.Context(), owner)
+	sessions, err := h.listSessions(r.Context(), o)
 	if err != nil {
 		writeStatusError(w, err)
 		return
-	}
-	if sessions == nil {
-		sessions = []domain.ForumSession{}
 	}
 	writeJSON(w, http.StatusOK, sessions)
 }

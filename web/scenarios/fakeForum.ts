@@ -145,6 +145,13 @@ export function fakeConnection(situation: Situation = {}): ForumConnection {
 
   const client: ForumClient = {
     getAccount: () => reply("getAccount", account),
+    getBoot: () =>
+      reply("getBoot", () => ({
+        account: account(),
+        presets,
+        sessions: situation.empty || situation.watching ? [] : [now.session],
+        snapshot: now,
+      })),
     signOut: () => reply("signOut", () => ""),
     createAccountKey: () => reply("createAccountKey", () => ({ key: "EXAMPLEKEY7Q2M" })),
     restoreAccount: () => reply("restoreAccount", account),

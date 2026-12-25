@@ -57,6 +57,7 @@ func NewHandlerWithOptions(svc *app.Service, staticFS fs.FS, opts HandlerOptions
 	mux.HandleFunc("GET /api/health", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, svc.Health())
 	})
+	mux.HandleFunc("GET /api/boot", h.handleBoot)
 	mux.HandleFunc("GET /api/presets", h.handleListPresets)
 	mux.HandleFunc("GET /api/sessions", h.handleListSessions)
 	mux.HandleFunc("POST /api/sessions", h.handleCreateSession)

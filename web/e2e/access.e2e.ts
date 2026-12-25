@@ -55,3 +55,26 @@ test("twin_001 방의 고르기 단계 화면에 접근성 위반과 가로 넘�
   );
   expect(overflow).toBe(false);
 });
+
+test("forum_006 첫 응답이 늦어도 계정은 하나만 열린다", async ({ page, appUrl }) => {
+  await page.context().clearCookies();
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const asked: string[] = [];
+  page.on("request", (request) => {
+    const { pathname } = new URL(request.url());
+    if (pathname.startsWith("/api/")) asked.push(pathname);
+  });
+  await page.route("**/api/boot*", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto(appUrl);
+  await expect(page.getByRole("button", { name: "새로 시작" })).toBeVisible();
+  expect(asked).toEqual(["/api/boot"]);
+  release();
+  await expect(page.getByRole("button", { name: "포럼 시작" })).toBeVisible();
+  expect(asked).not.toContain("/api/account");
+});

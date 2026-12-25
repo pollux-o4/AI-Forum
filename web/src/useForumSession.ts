@@ -4,12 +4,13 @@ import type { ForumPreset, ForumSession, SessionSnapshot } from "./protocol/foru
 import { createSessionActions } from "./sessionActions";
 import { formatKoreanError } from "./sessionErrors";
 import type { SyncConnectionState } from "./sync/liveSocket";
+import { mergeSnapshot } from "./sync/snapshot";
 import { SessionSyncClient } from "./sync/wsClient";
 import { useAccount } from "./useAccount";
 
 const NOTICE_MS = 6000;
 
-export function useForumSession({ client, openSocket, address }: ForumConnection) {
+export function useForumSession({ client, openSocket, boot, address }: ForumConnection) {
   const [presets, setPresets] = useState<ForumPreset[]>([]);
   const [sessions, setSessions] = useState<ForumSession[]>([]);
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
@@ -23,6 +24,8 @@ export function useForumSession({ client, openSocket, address }: ForumConnection
   const [toneLevel, setToneLevel] = useState(0);
 
   const sync = useRef<SessionSyncClient | null>(null);
+  const bootRef = useRef(boot ?? null);
+  const bootSnapshotRef = useRef<SessionSnapshot | null>(null);
   const confirmedTone = useRef(0);
   /** 콜백이 렌더마다 바뀌지 않도록 최신 값을 여기서 읽는다. */
   const latest = useRef({ sessionId: activeSessionId, snapshot, sessions });
@@ -30,10 +33,10 @@ export function useForumSession({ client, openSocket, address }: ForumConnection
 
   const notify = useCallback((err: unknown) => setNotice(formatKoreanError(err)), []);
   const account = useAccount(client, notify);
-  const { explain: reportError, refresh: refreshAccount } = account;
+  const { applyAccount, explain: reportError, refresh: refreshAccount } = account;
 
   const accept = useCallback((next: SessionSnapshot) => {
-    setSnapshot(next);
+    setSnapshot((prev) => mergeSnapshot(prev, next));
     setSessions((prev) => {
       const index = prev.findIndex((item) => item.id === next.session.id);
       if (index === -1) return prev; // 주소로 들어와 구경하는 남의 포럼은 내 목록에 넣지 않는다.
@@ -57,14 +60,25 @@ export function useForumSession({ client, openSocket, address }: ForumConnection
 
   useEffect(() => {
     let cancelled = false;
-    Promise.all([client.listPresets(), client.listSessions()])
-      .then(([loadedPresets, loadedSessions]) => {
+    const requested = address.read();
+    const preloaded = bootRef.current;
+    bootRef.current = null;
+    // 미리 요청한 값이 없거나 실패하면 같은 경로를 직접 한 번 부른다.
+    const load = (preloaded ? preloaded.catch(() => null) : Promise.resolve(null)).then(
+      (data) => data ?? client.getBoot(requested),
+    );
+    load
+      .then((data) => {
         if (cancelled) return;
-        setPresets(loadedPresets);
-        setSessions(loadedSessions);
-        const requested = address.read();
-        const first = requested ?? loadedSessions[0]?.id;
+        applyAccount(data.account);
+        setPresets(data.presets);
+        setSessions(data.sessions);
+        const first = requested ?? data.sessions[0]?.id;
         if (!first) return;
+        if (data.snapshot && data.snapshot.session.id === first) {
+          bootSnapshotRef.current = data.snapshot;
+          accept(data.snapshot);
+        }
         setActiveSessionId(first);
         address.write(first, "replace");
       })
@@ -73,7 +87,7 @@ export function useForumSession({ client, openSocket, address }: ForumConnection
     return () => {
       cancelled = true;
     };
-  }, [address, client, reportError]);
+  }, [accept, address, applyAccount, client, reportError]);
 
   useEffect(() => {
     const onPopState = () => {
@@ -112,6 +126,11 @@ export function useForumSession({ client, openSocket, address }: ForumConnection
       },
       onError: reportError,
     });
+    const initial = bootSnapshotRef.current;
+    if (initial && initial.session.id === activeSessionId) {
+      bootSnapshotRef.current = null;
+      live.applySnapshot(initial);
+    }
     sync.current = live;
     live.connect();
     return () => {

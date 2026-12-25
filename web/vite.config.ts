@@ -30,8 +30,10 @@ function preloadScreen(): Plugin {
         };
         const isEntry = (name: string) => chunks.some((c) => c.isEntry && c.fileName === name);
         const files = JSON.stringify([filesOf("App"), filesOf("RoomApp")]);
-        const children = `for(const f of ${files}[+location.pathname.startsWith("/room")]){const l=document.createElement("link");l.rel="modulepreload";l.href="/"+f;document.head.append(l)}`;
-        return [{ tag: "script", children, injectTo: "head-prepend" }];
+        const preload = `for(const f of ${files}[+location.pathname.startsWith("/room")]){const l=document.createElement("link");l.rel="modulepreload";l.href="/"+f;document.head.append(l)}`;
+        // JS를 받는 동안 첫 화면 묶음을 함께 요청한다. 실패하면 null로 내려 앱이 직접 다시 부른다.
+        const boot = `const p=location.pathname;if(p==="/"||p.startsWith("/session/")){const m=p.match(/^\\/session\\/([^/]+)\\/?$/);window.__forumBoot=fetch("/api/boot"+(m?"?session="+m[1]:"")).then(r=>r.ok?r.json():null).catch(()=>null)}`;
+        return [{ tag: "script", children: `${preload};${boot}`, injectTo: "head-prepend" }];
       },
     },
   };

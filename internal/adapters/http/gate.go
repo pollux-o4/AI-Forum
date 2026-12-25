@@ -15,6 +15,7 @@ const (
 	accountCookie    = "aiforum_key"
 	accountCookieAge = 365 * 24 * 60 * 60
 	accountPath      = "/api/account"
+	bootPath         = "/api/boot"
 	billingEventPath = "/api/billing/events"
 )
 
@@ -84,8 +85,8 @@ func (h *apiHandler) accountGate(next http.Handler) http.Handler {
 		account, err := h.opts.Accounts.Find(ctx, accountKey(r))
 		switch {
 		case err == nil:
-		case errors.Is(err, domain.ErrNotFound) && r.Method == http.MethodGet && r.URL.Path == accountPath:
-			// Only this request opens an account. The browser's other first requests are refused below,
+		case errors.Is(err, domain.ErrNotFound) && r.Method == http.MethodGet && (r.URL.Path == accountPath || r.URL.Path == bootPath):
+			// Only the request a page sends first opens an account. Its other first requests are refused below,
 			// so a burst of parallel requests does not open several accounts.
 			if err := h.limits.newcomers.Allow(app.VisitorKey(r.RemoteAddr)); err != nil {
 				writeStatusError(w, err)

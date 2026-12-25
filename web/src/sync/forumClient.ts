@@ -46,11 +46,22 @@ type SendInterventionRequest = Partial<Intervention> & {
   kind: Intervention["kind"];
 };
 
+export interface BootPayload {
+  account: Account;
+  presets: ForumPreset[];
+  sessions: ForumSession[];
+  snapshot: SessionSnapshot | null;
+}
+
 export function createForumClient(options: ClientOptions = {}) {
   const { getAccount, requestJson, requestText, post } = createRequester(options);
 
   return {
     getAccount,
+    getBoot(sessionId?: string | null): Promise<BootPayload> {
+      const query = sessionId ? `?session=${encodeId(sessionId)}` : "";
+      return requestJson<BootPayload>(`/api/boot${query}`);
+    },
     signOut: () => requestText(`${ACCOUNT}/sign-out`, { method: "POST" }),
     createAccountKey: () => post<{ key: string }>(`${ACCOUNT}/keys`),
     restoreAccount: (key: string) => post<Account>(`${ACCOUNT}/restore`, { key }),
