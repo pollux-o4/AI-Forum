@@ -1,5 +1,6 @@
 # M2 · 청중 Q&A 보드 · 간섭 HUD · 게이미피케이션
 
+- 상태: 완료
 - 목표: `goal3-digital-twin`
 - 관련 계약: `FORUM-002`, `TWIN-001`, `FORUM-001`
 - 검증 대상: `forum_002`
@@ -8,7 +9,7 @@
 1. 청중 Q&A 보드 (`web/src/qa/` — 포럼 복리 구조):
    - 다른 의견(`counter_opinion`)·더 나아간 질문(`deeper_question`)·꼬리 질문(`follow_up`) 등록.
    - 기존 항목에 **경험·대안·일반적 사회 통념·관념·휴리스틱** 5종 기여 분류 덧붙이기.
-   - `upvote` 클릭 시 즉시 정렬 반영 + `Motion` layout spring으로 순위 이동 애니메이션 연출.
+   - `upvote` 클릭 시 즉시 정렬 반영 + 순위 이동 애니메이션 연출.
    - 연사의 **고차원적 답변(`HigherOrderAnswer`: 통념 검증·트레이드오프·상위 종합)** 카드 연결 및 상태 배지 갱신.
 2. 의정 타임라인 · 자유 간섭 HUD · 회의록 (`web/src/hud/`):
    - `ForumBlueprint` 단계 진행 표시 및 동적 보충 발표/2차 패널 삽입 컨트롤.

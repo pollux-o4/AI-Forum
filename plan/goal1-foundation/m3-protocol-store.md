@@ -1,5 +1,6 @@
 # M3 · 계약 스키마 및 SQLite 저장소
 
+- 상태: 완료
 - 목표: `goal1-foundation`
 - 관련 결정: `ADR-0008`, `ADR-0009`
 - 관련 계약: `DATA-001`, `COST-001`, `FORUM-003`

@@ -1,11 +1,12 @@
 # M1 · 개발 인프라 및 정적 품질 가드레일
 
+- 상태: 완료
 - 목표: `goal1-foundation`
-- 관련 결정: `ADR-0004`, `ADR-0005`, `ADR-0006`
+- 관련 결정: `ADR-0010`, `ADR-0005`, `ADR-0006`
 - 관련 운영: `OPS-001`
 
 ## 작업 범위
-1. `decisions/platform/ADR-0004--go-vite-pixi-stack--current.md` 및 `decisions/release/ADR-0005`, `ADR-0006` 기록.
+1. 스택(`ADR-0010`)과 출시·브랜치 보호(`ADR-0005`, `ADR-0006`) 결정 기록.
 2. `mise.toml`: 도구 버전 고정(`go`, `node`, `pnpm`, `lefthook`, `gitleaks`, `actionlint`) 및 통합 태스크(`setup`, `dev`, `build`, `check`, `test`, `verify`) 정의.
 3. 프론트엔드 품질 도구 (`web/`):
    - `Biome`: TS/JS/JSON/CSS 포맷 및 린트.

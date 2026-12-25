@@ -5,7 +5,7 @@
 
 ## 마일스톤
 - `m1-forum-engine.md`: 4단계 상태 머신, 간섭/Auto Mode 전환, 토큰 최소화 컨텍스트 빌더, WebSocket 스냅샷 허브
-- `m2-mcp-bridge.md`: Go MCP 서버(Streamable HTTP + stdio), 로컬 Mock 시뮬레이터, 운영 절차(`OPS-001`)
+- `m2-mcp-bridge.md`: Go MCP 서버(Streamable HTTP + stdio), 로컬 Mock 시뮬레이터, 운영 절차(`OPS-002`)
 
 ## 완료 기준
 - `forum_001`, `cost_001` 테스트가 통과하며 발표·토의 중 폴링 호출이 `0회`다.

@@ -1,5 +1,6 @@
 # M2 · MCP 연동 계층 및 로컬 시뮬레이터
 
+- 상태: 완료
 - 목표: `goal2-orchestration`
 - 관련 결정: `ADR-0015`
 - 노출 도구는 `goal5-decision`이 다시 정했다
@@ -12,7 +13,7 @@
 2. `internal/adapters/mock` 로컬 Mock Forum Driver 어댑터 구현:
    - 외부 LLM 호출 없이 4단계 의정·패널 공방·청중 질문/upvote 흐름을 현실적으로 재생.
    - UI 개발, 마이크로 인터랙션 튜닝, 120 FPS 부하 테스트의 결정적 입력원으로 활용.
-3. `operations/integration/OPS-001--mcp-setup.md` 작성:
+3. MCP 연결 절차(`OPS-002`) 작성:
    - 로컬 MCP 클라이언트(Claude Desktop / Codex / Antigravity 등) 연결 선행 조건·절차·성공 확인·실패 대응 기록 (`RULE-OPS`).
 
 ## 완료 기준
