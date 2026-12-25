@@ -15,9 +15,7 @@ const meta = {
     onClose: fn(),
     onBuy: fn(),
     onManage: fn(),
-    onMakeKey: fn(async () => "EXAMPLEKEY7Q2M"),
-    onRestore: fn(async () => true),
-    onSignOut: fn(),
+    accountHref: "/login",
   },
 } satisfies Meta<typeof PlanDialog>;
 export default meta;
@@ -42,15 +40,6 @@ export const Spent: Story = {
 export const Subscribed: Story = {
   name: "구독 중",
   args: { account: fakeAccount({ credits: 143, canBuy: true, on: "pro" }) },
-};
-export const MovingDevice: Story = {
-  name: "다른 기기로 옮기기",
-  play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByText("다른 기기에서 이어 쓰기"));
-    await userEvent.click(canvas.getByRole("button", { name: "계정 열쇠 만들기" }));
-    const key = await canvas.findByText("EXAMPLEKEY7Q2M");
-    await waitFor(() => expect(key).toBeVisible());
-  },
 };
 export const NoHostedAi: Story = {
   name: "AI가 연결되지 않은 서버",

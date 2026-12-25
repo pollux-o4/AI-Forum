@@ -1,5 +1,6 @@
 {
   "$schema": "https://unpkg.com/knip@5/schema.json",
   "ignoreDependencies": ["preact"],
+  "ignoreUnresolved": ["/scenarios/venueArt.ts"],
   "project": ["src/**/*.{ts,tsx}", "scenarios/**/*.{ts,tsx,mjs}", ".storybook/*.{ts,tsx}"]
 }

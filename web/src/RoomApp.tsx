@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { KeepAccount } from "./hud/KeepAccount";
+import { AccountLink } from "./hud/AccountLink";
 import { Notice } from "./hud/Notice";
-import { EXAMPLE_APP, isOverdue, needsOwner, type RoomView } from "./protocol/room";
+import { EXAMPLE_APP, isOverdue, type RoomView } from "./protocol/room";
 import { AiDialog } from "./room/AiDialog";
 import { AiStrip } from "./room/AiStrip";
 import { AskCard } from "./room/AskCard";
@@ -13,7 +13,9 @@ import { RoomComposer } from "./room/RoomComposer";
 import { RoomSettings } from "./room/RoomSettings";
 import { RoomStart } from "./room/RoomStart";
 import { connectToRooms, type RoomConnection } from "./roomConnection";
+import { loginHref, NEW } from "./screens";
 import { useRooms } from "./useRooms";
+import { useTitle } from "./useTitle";
 
 const MAX_AIS = 6;
 const MINUTE = 60_000;
@@ -50,39 +52,22 @@ function useFollowEnd(view: RoomView | null) {
   };
 }
 
-/** 로그인하고 돌아온 결과를 한 번만 알린다. */
-function useKeptNotice(notify: (message: string) => void) {
-  useEffect(() => {
-    const url = new URL(window.location.href);
-    const kept = url.searchParams.get("kept");
-    if (kept === null) return;
-    url.searchParams.delete("kept");
-    window.history.replaceState(null, "", url);
-    notify(
-      kept === "1"
-        ? "보관했습니다. 다른 기기에서도 같은 방법으로 로그인하면 열립니다."
-        : "로그인을 마치지 못했습니다. 방은 이 기기에 그대로 있습니다.",
-    );
-  }, [notify]);
-}
-
 /** connect는 화면이 사는 동안 바뀌지 않는 함수여야 한다. */
 export function RoomApp({ connect = connectToRooms }: { connect?: () => RoomConnection }) {
   const connection = useMemo(connect, [connect]);
   const desk = useRooms(connection);
   const { view, busy, rooms, account } = desk;
-  const [open, setOpen] = useState<Open>(null);
+  const [open, setOpen] = useState<Open>(() =>
+    window.location.hash === NEW ? { kind: "new" } : null,
+  );
   const now = useNow();
   const followEnd = useFollowEnd(view);
-  useKeptNotice(desk.setNotice);
 
   const ais = view?.ais ?? [];
   const asks = view?.asks ?? [];
-  const waiting = asks.filter(needsOwner).length;
+  const waiting = asks.filter((ask) => ask.yours).length;
   const title = view?.room.title ?? "내 AI 방";
-  useEffect(() => {
-    document.title = `${waiting > 0 ? `(${waiting}) ` : ""}${title} · AI-Forum`;
-  }, [title, waiting]);
+  useTitle(title, waiting);
 
   const close = () => setOpen(null);
   const selected = open?.kind === "ai" ? ais.find((ai) => ai.id === open.id) : undefined;
@@ -96,6 +81,8 @@ export function RoomApp({ connect = connectToRooms }: { connect?: () => RoomConn
   useEffect(() => {
     if (overdue) desk.refresh();
   }, [overdue, now]);
+  /** 아직 이 기기에만 있으면 로그인으로 가는 길. */
+  const keepHref = account && !account.kept && account.sign_in.length > 0 ? loginHref() : undefined;
   const real = ais.some((ai) => ai.app !== EXAMPLE_APP);
 
   return (
@@ -107,6 +94,7 @@ export function RoomApp({ connect = connectToRooms }: { connect?: () => RoomConn
         onSelect={desk.openRoom}
         onNewRoom={() => setOpen({ kind: "new" })}
         onOpenSettings={() => setOpen({ kind: "settings" })}
+        account={<AccountLink account={account} />}
       />
       {desk.notice ? <Notice message={desk.notice} onClose={() => desk.setNotice(null)} /> : null}
       <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-5 px-4 pb-6">
@@ -118,9 +106,7 @@ export function RoomApp({ connect = connectToRooms }: { connect?: () => RoomConn
               onCall={ais.length < MAX_AIS ? () => setOpen({ kind: "call" }) : undefined}
               onOpen={({ id }) => setOpen({ kind: "ai", id })}
             />
-            {account && real && !account.kept && account.sign_in.length > 0 ? (
-              <KeepLine methods={account.sign_in} back={window.location.pathname} />
-            ) : null}
+            {real && keepHref ? <KeepLine href={keepHref} /> : null}
             {asks.length > 0 ? (
               <ol key={roomId} className="mt-auto flex flex-col gap-6">
                 {asks.map((ask) => (
@@ -146,11 +132,8 @@ export function RoomApp({ connect = connectToRooms }: { connect?: () => RoomConn
             busy={busy}
             onCall={() => setOpen({ kind: "call" })}
             onExample={() => void desk.showExample()}
-          >
-            {account && !account.kept && account.sign_in.length > 0 ? (
-              <KeepAccount methods={account.sign_in} back="/room" />
-            ) : null}
-          </RoomStart>
+            signInHref={keepHref}
+          />
         ) : null}
       </main>
       {ais.length > 0 ? (

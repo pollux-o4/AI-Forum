@@ -237,17 +237,15 @@ test("forum_009 카카오 로그인으로 보관한 방을 다른 기기에서 �
     expect(key).toBeTruthy();
     await page1.getByRole("button", { name: "방으로 가기" }).click();
 
-    await page1.getByRole("button", { name: "보관하기" }).click();
+    await page1.getByRole("link", { name: "보관하기" }).click();
     await page1.getByRole("link", { name: "카카오로 계속하기" }).click();
-    await expect(
-      page1.getByText("보관했습니다. 다른 기기에서도 같은 방법으로 로그인하면 열립니다."),
-    ).toBeVisible();
+    await expect(page1.getByText("로그인했습니다.", { exact: false })).toBeVisible();
     await ctx1.close();
 
     const ctx2 = await browser.newContext();
     const page2 = await ctx2.newPage();
     await page2.goto(`${app.url}/room`);
-    await page2.getByText("다른 기기에서 쓰던 방 열기").click();
+    await page2.getByRole("link", { name: "다른 기기에서 쓰던 방 열기" }).click();
     await page2.getByRole("link", { name: "카카오로 계속하기" }).click();
     await expect(page2.getByRole("button", { name: /보관할 AI/ })).toBeVisible();
     await ctx2.close();

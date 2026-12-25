@@ -123,19 +123,6 @@ export interface SessionSnapshot {
   proceedings?: ForumProceedings;
 }
 
-export interface ForumPreset {
-  id: string;
-  title: string;
-  topic: string;
-  description: string;
-  venue_theme?: VenueTheme;
-  tension_axes: string[];
-  core_questions: string[];
-  participants: Participant[];
-  default_frame: DiscussionFrame;
-  seed_qa_items: QaBoardItem[];
-}
-
 /** 무대에서 고른 연사. side는 연사를 가리지 않고 정보 창을 놓을 쪽이다. */
 export interface ActorSelection {
   participant: Participant;

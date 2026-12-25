@@ -11,17 +11,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const FirstVisit: Story = { name: "포럼이 하나도 없을 때", args: { empty: true } };
-export const CreateFirst: Story = {
-  name: "포럼이 없을 때 → 주제를 골라 만들면",
-  args: { empty: true },
-  play: async ({ canvas, userEvent }) => {
-    await userEvent.click(await canvas.findByRole("button", { name: "시작하기" }));
-    await userEvent.click(await canvas.findByRole("button", { name: "이직할까, 남을까" }));
-    await userEvent.click(canvas.getByRole("button", { name: "포럼 만들기" }));
-    await expect(await canvas.findByRole("button", { name: "포럼 시작" })).toBeEnabled();
-  },
-};
+export const Empty: Story = { name: "포럼이 하나도 없을 때", args: { empty: true } };
 export const Start: Story = {
   name: "시작 전 → 포럼을 시작하면",
   args: { moment: "draft" },

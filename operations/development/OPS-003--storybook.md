@@ -42,6 +42,7 @@ export const Pause: Story = {
 
 ### 2.4 데이터 다시 녹화하기
 `DATA-001` 계약이나 Go Mock의 문장이 바뀌면 `mise run record:forum`을 실행하고 `recording.json`을 함께 커밋한다.
+무대의 모습을 바꾸면 `pnpm --dir web record:venues`로 로비의 장소 그림을 다시 그린다. 어긋나면 `토대/장소 그림` 스토리가 실패한다.
 
 ## 3. 성공 확인
 - `mise run test:stories`: 모든 스토리가 오류와 접근성 위반 없이 그려지고 `play`가 통과한다. `mise run verify`에 포함된다.

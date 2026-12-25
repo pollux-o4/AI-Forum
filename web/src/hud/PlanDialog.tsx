@@ -1,8 +1,6 @@
-import { type FormEvent, useState } from "react";
 import { type Account, describeCredits, type Plan, renewalDay } from "../protocol/account";
 import { CopyField } from "../ui/CopyField";
 import { Dialog } from "./Dialog";
-import { KeepAccount } from "./KeepAccount";
 
 interface PlanDialogProps {
   account: Account;
@@ -13,9 +11,8 @@ interface PlanDialogProps {
   onClose: () => void;
   onBuy: (plan: Plan["id"]) => void;
   onManage: () => void;
-  onMakeKey: () => Promise<string | null>;
-  onRestore: (key: string) => Promise<boolean>;
-  onSignOut: () => void;
+  /** 로그인과 계정 열쇠가 있는 화면. */
+  accountHref: string;
 }
 
 const won = new Intl.NumberFormat("ko-KR");
@@ -99,92 +96,6 @@ function PlanCard({ plan, account, busy, onBuy }: { plan: Plan } & PlanDialogPro
   );
 }
 
-function AccountKey({
-  busy,
-  onMakeKey,
-  onRestore,
-}: Pick<PlanDialogProps, "busy" | "onMakeKey" | "onRestore">) {
-  const [made, setMade] = useState<string | null>(null);
-  const [typed, setTyped] = useState("");
-  const restore = async (event: FormEvent) => {
-    event.preventDefault();
-    if (typed.trim() && (await onRestore(typed.trim()))) setTyped("");
-  };
-  return (
-    <details className="group rounded-3xl bg-fill p-5">
-      <summary className="title cursor-pointer list-none">다른 기기에서 이어 쓰기</summary>
-      <div className="mt-3 flex flex-col gap-4">
-        {made ? (
-          <>
-            <CopyField label="계정 열쇠" value={made} />
-            <p className="hint">
-              이 열쇠가 있으면 누구나 이 계정을 쓸 수 있습니다. 다시 볼 수 없으니 안전한 곳에
-              보관하세요.
-            </p>
-          </>
-        ) : (
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => void onMakeKey().then(setMade)}
-            className="btn self-start"
-          >
-            계정 열쇠 만들기
-          </button>
-        )}
-        <form onSubmit={restore} className="flex flex-col gap-2">
-          <label htmlFor="account-key" className="text-sm font-medium">
-            가진 열쇠로 계정 열기
-          </label>
-          <div className="flex gap-2">
-            <input
-              id="account-key"
-              value={typed}
-              autoComplete="off"
-              spellCheck={false}
-              onChange={(event) => setTyped(event.target.value)}
-              className="field flex-1"
-            />
-            <button type="submit" disabled={busy || !typed.trim()} className="btn">
-              열기
-            </button>
-          </div>
-          <p className="hint">이 기기는 그 계정으로 바뀌고, 지금 목록은 보이지 않게 됩니다.</p>
-        </form>
-      </div>
-    </details>
-  );
-}
-
-/** 다른 기기에서 이어 쓰는 길. 로그인을 쓸 수 있으면 그것 하나만 권하고, 없으면 열쇠를 쓴다. */
-function Keep(props: PlanDialogProps) {
-  const { account, busy, onSignOut } = props;
-  if (account.sign_in.length === 0) return <AccountKey {...props} />;
-  return (
-    <section className="flex flex-col gap-3 rounded-3xl bg-fill p-5">
-      <h3 className="title">다른 기기에서 이어 쓰기</h3>
-      {account.kept ? (
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-[0.9375rem] text-muted">
-            {account.email || "로그인한 계정"}으로 보관하고 있습니다.
-          </p>
-          <button type="button" disabled={busy} onClick={onSignOut} className="btn">
-            이 기기에서 로그아웃
-          </button>
-        </div>
-      ) : (
-        <>
-          <p className="text-[0.9375rem] leading-relaxed text-muted">
-            로그인하면 지금 있는 포럼과 방이 그대로 보관됩니다. 이미 보관한 것이 있으면 함께
-            열립니다.
-          </p>
-          <KeepAccount methods={account.sign_in} back={window.location.pathname} />
-        </>
-      )}
-    </section>
-  );
-}
-
 /** 이용량과 이용권. 막혔을 때도 돈 들지 않는 길을 함께 보여 준다. */
 export function PlanDialog(props: PlanDialogProps) {
   const { account, blocked, onManage } = props;
@@ -231,7 +142,12 @@ export function PlanDialog(props: PlanDialogProps) {
             </div>
           ) : null}
         </section>
-        <Keep {...props} />
+        <section className="flex flex-wrap items-center justify-between gap-3 rounded-3xl bg-fill p-5">
+          <h3 className="title">다른 기기에서 이어 쓰기</h3>
+          <a href={props.accountHref} className="btn">
+            {account.kept ? "내 계정" : account.sign_in.length > 0 ? "로그인" : "계정 열쇠"}
+          </a>
+        </section>
       </div>
     </Dialog>
   );

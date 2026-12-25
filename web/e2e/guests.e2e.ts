@@ -1,6 +1,6 @@
 // 검증: FORUM-004, FORUM-005, FORUM-006. 다른 AI와 다른 사람이 같은 포럼에 들어오는 흐름.
 import type { APIRequestContext } from "@playwright/test";
-import { expect, test } from "./forumApp";
+import { askFromLobby, expect, test } from "./forumApp";
 
 /** 사용자의 AI가 하듯 MCP 도구를 부른다. */
 async function callTool<T>(request: APIRequestContext, url: string, name: string, args: object) {
@@ -47,24 +47,18 @@ test("forum_006 주소를 받은 사람은 구경만 한다", async ({ forum, br
   await expect(visitor.getByRole("tab", { name: "진행 도구" })).toHaveCount(0);
 });
 
-test("forum_006 열쇠로 다른 기기에서 내 포럼을 이어 본다", async ({ forum, browser }) => {
+test("forum_006 열쇠로 다른 기기에서 내 포럼을 이어 본다", async ({ page, appUrl, browser }) => {
   const topic = "원격 근무는 계속될까?";
-  await forum.button("새로 시작").click();
-  await forum.page.getByLabel("무엇을 이야기해 볼까요?").fill(topic);
-  await forum.button("포럼 만들기").click();
-  await expect(forum.page.getByRole("combobox", { name: "포럼 고르기" })).toHaveText(topic);
-  const openKeys = async (page: typeof forum.page) => {
-    await page.getByRole("button", { name: "이용 방법" }).click();
-    await page.getByText("다른 기기에서 이어 쓰기").click();
-  };
-  await openKeys(forum.page);
-  await forum.button("계정 열쇠 만들기").click();
-  const key = await forum.page.locator("dialog p.select-all").last().innerText();
+  await page.goto(appUrl);
+  await askFromLobby(page, topic);
+  await page.getByRole("link", { name: "계정", exact: true }).click();
+  await page.getByRole("button", { name: "이 기기의 계정 열쇠 만들기" }).click();
+  const key = await page.locator("p.select-all").innerText();
 
   const other = await (await browser.newContext()).newPage();
-  await other.goto(new URL(forum.page.url()).origin);
-  await openKeys(other);
+  await other.goto(`${appUrl}/login`);
   await other.getByLabel("가진 열쇠로 계정 열기").fill(key);
   await other.getByRole("button", { name: "열기", exact: true }).click();
+  await other.getByRole("link", { name: topic }).click();
   await expect(other.getByRole("combobox", { name: "포럼 고르기" })).toHaveText(topic);
 });

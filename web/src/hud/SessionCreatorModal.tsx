@@ -1,21 +1,18 @@
 import { useState } from "react";
 import type { Account, Analysis } from "../protocol/account";
-import type { ForumPreset, VenueTheme } from "../protocol/forum";
 import { Segmented } from "../ui/Segmented";
-import { DecisionView } from "./DecisionView";
+import { DecisionDialog } from "./DecisionDialog";
 import { Dialog } from "./Dialog";
-import { ForumForm, type NewForum, useForumDraft } from "./ForumForm";
+import { type FirstDraft, ForumForm, type NewForum, useForumDraft } from "./ForumForm";
 import { QuickAnalysisForm } from "./QuickAnalysisForm";
 
 interface SessionCreatorModalProps {
-  presets: readonly ForumPreset[];
-  account: Account | null;
-  analyses: readonly Analysis[];
+  account: Account;
+  first: FirstDraft;
   busy: boolean;
-  renderPreview: (venue: VenueTheme) => Promise<string>;
   onClose: () => void;
-  /** 성공하면 true. 실패하면 입력한 내용을 그대로 둔다. */
-  onCreate: (input: NewForum) => Promise<boolean>;
+  /** 성공하면 그 포럼으로 간다. 실패하면 입력한 내용을 그대로 둔다. */
+  onCreate: (input: NewForum) => void;
   onAnalyze: (topic: string) => Promise<Analysis | null>;
   /** 이용량이 모자라거나 다른 길이 필요할 때. */
   onOpenPlans: (blocked: boolean) => void;
@@ -28,46 +25,41 @@ const WAYS = [
 
 /** 시작하는 한 곳. 결과만 볼지, 토론을 지켜볼지 먼저 고른다. */
 export function SessionCreatorModal(props: SessionCreatorModalProps) {
-  const { presets, account, analyses, busy, onOpenPlans } = props;
-  const hosted = account?.hosted ?? false;
+  const { account, busy, onOpenPlans } = props;
+  const { hosted, costs } = account;
   const [way, setWay] = useState<(typeof WAYS)[number]["id"]>(hosted ? "quick" : "forum");
-  const [question, setQuestion] = useState("");
   const [result, setResult] = useState<Analysis | null>(null);
-  const draft = useForumDraft(hosted);
+  const draft = useForumDraft(hosted, props.first);
 
   const quick = way === "quick";
   const paid = hosted && (quick || draft.value.engine === "hosted");
-  const cost = account ? (quick ? account.costs.quick : account.costs.forum) : 0;
-  const left = account?.allowance.left ?? 0;
+  const cost = quick ? costs.quick : costs.forum;
+  const { left } = account.allowance;
   const short = paid && left < cost;
-  const ready = quick ? hosted && question.trim() !== "" : draft.ready;
+  const ready = quick ? hosted && draft.value.topic !== "" : draft.ready;
 
   const analyze = async () => {
     if (!ready || busy) return;
     if (short) return onOpenPlans(true);
-    const made = await props.onAnalyze(question.trim());
+    const made = await props.onAnalyze(draft.value.topic);
     if (made) setResult(made);
   };
-  const create = async () => {
-    if (!ready || busy) return;
-    if (await props.onCreate(draft.value)) props.onClose();
+  const create = () => {
+    if (ready && !busy) props.onCreate(draft.value);
   };
 
   if (result) {
     return (
-      <Dialog
+      <DecisionDialog
         key="result"
-        title={result.decision.topic}
-        eyebrow="분석 결과"
+        decision={result.decision}
         onClose={props.onClose}
         actions={
           <button type="button" onClick={() => setResult(null)} className="btn">
             다른 결정 비교하기
           </button>
         }
-      >
-        <DecisionView decision={result.decision} />
-      </Dialog>
+      />
     );
   }
 
@@ -86,7 +78,7 @@ export function SessionCreatorModal(props: SessionCreatorModalProps) {
             >
               {quick ? "이용량" : "시작할 때 이용량"} {cost} · 남은 양 {left}
             </button>
-          ) : quick || !account ? null : (
+          ) : quick ? null : (
             <button type="button" onClick={() => onOpenPlans(false)} className="btn btn-plain">
               이용 방법
             </button>
@@ -121,9 +113,9 @@ export function SessionCreatorModal(props: SessionCreatorModalProps) {
                   "분석하기"
                 )
               ) : busy ? (
-                "만드는 중"
+                "시작하는 중"
               ) : (
-                "포럼 만들기"
+                "토론 시작"
               )}
             </button>
           )}
@@ -140,21 +132,13 @@ export function SessionCreatorModal(props: SessionCreatorModalProps) {
         />
         {quick ? (
           <QuickAnalysisForm
-            topic={question}
+            topic={draft.topic}
             hosted={hosted}
-            analyses={analyses}
-            onTopicChange={setQuestion}
+            onTopicChange={draft.writeTopic}
             onSubmit={() => void analyze()}
-            onOpen={setResult}
           />
         ) : (
-          <ForumForm
-            draft={draft}
-            presets={presets}
-            hosted={hosted}
-            renderPreview={props.renderPreview}
-            onSubmit={() => void create()}
-          />
+          <ForumForm draft={draft} hosted={hosted} onSubmit={create} />
         )}
       </div>
     </Dialog>

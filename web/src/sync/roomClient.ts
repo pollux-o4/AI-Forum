@@ -1,12 +1,17 @@
+import type { Account } from "../protocol/account";
 import type { AiSeat, OwnerAct, Post, Room, RoomView } from "../protocol/room";
 import { type ClientOptions, createRequester, encodeId } from "./request";
 
+export interface RoomBoot {
+  account: Account;
+  rooms: Room[];
+}
+
 export function createRoomClient(options: ClientOptions = {}) {
-  const { getAccount, requestJson, send } = createRequester(options);
+  const { requestJson, send } = createRequester(options);
   const at = (roomId: string, rest = "") => `/api/rooms/${encodeId(roomId)}${rest}`;
   return {
-    getAccount,
-    list: () => requestJson<{ rooms: Room[] }>("/api/rooms").then(({ rooms }) => rooms),
+    boot: () => requestJson<RoomBoot>("/api/rooms/boot"),
     open: (roomId: string) => requestJson<RoomView>(at(roomId)),
     create: (title: string) => send<Room>("POST", "/api/rooms", { title }),
     configure: (roomId: string, title: string, auto: boolean) =>

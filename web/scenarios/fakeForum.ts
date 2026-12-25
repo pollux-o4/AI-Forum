@@ -9,19 +9,11 @@ import {
   type StageEvent,
   type WsMessageType,
 } from "../src/protocol/forum";
+import { forumSpace } from "../src/protocol/home";
 import type { WebSocketLike } from "../src/sync/liveSocket";
 import { RequestError } from "../src/sync/request";
 import { fakeAccount } from "./fakeAccount";
-import {
-  answer,
-  answerEvent,
-  decision,
-  frameAt,
-  LAST_FRAME,
-  MOMENTS,
-  type Moment,
-  presets,
-} from "./moments";
+import { answer, answerEvent, frameAt, LAST_FRAME, MOMENTS, type Moment } from "./moments";
 
 type Request = keyof ForumClient;
 
@@ -148,8 +140,7 @@ export function fakeConnection(situation: Situation = {}): ForumConnection {
     getBoot: () =>
       reply("getBoot", () => ({
         account: account(),
-        presets,
-        sessions: situation.empty || situation.watching ? [] : [now.session],
+        sessions: situation.empty || situation.watching ? [] : [forumSpace(now.session)],
         snapshot: now,
       })),
     signOut: () => reply("signOut", () => ""),
@@ -157,35 +148,10 @@ export function fakeConnection(situation: Situation = {}): ForumConnection {
     restoreAccount: () => reply("restoreAccount", account),
     checkout: () => reply("checkout", () => ({ url: "#" })),
     openPortal: () => reply("openPortal", () => ({ url: "#" })),
-    listAnalyses: () => reply("listAnalyses", () => []),
-    createAnalysis: (topic) =>
-      reply("createAnalysis", () => {
-        spend(account().costs.quick);
-        return {
-          id: `analysis-${++serial}`,
-          decision: { ...decision, topic },
-          created_at: stamp(),
-        };
-      }),
     inviteGuest: () => reply("inviteGuest", () => ({ code: "EXAMPLECODE", expires_at: stamp() })),
     listGuests: () => reply("listGuests", () => []),
 
-    listPresets: () => reply("listPresets", () => presets),
-    listSessions: () =>
-      reply("listSessions", () => (situation.empty || situation.watching ? [] : [now.session])),
     getSnapshot: () => reply("getSnapshot", () => now),
-    createSession: (input) =>
-      reply("createSession", () => {
-        newForum(input.topic);
-        return change(
-          {},
-          {
-            engine: input.engine === "hosted" ? "light" : "demo",
-            venue_theme: input.venue_theme,
-            participants: input.participants ?? now.session.participants,
-          },
-        );
-      }),
     createSpinOff: (_, topic) => reply("createSpinOff", () => newForum(topic)),
     startSession: () =>
       reply("startSession", () => {

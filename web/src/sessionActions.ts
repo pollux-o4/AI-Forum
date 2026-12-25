@@ -1,6 +1,5 @@
 import type { Dispatch, MutableRefObject, SetStateAction } from "react";
 import type { ForumClient } from "./connection";
-import type { NewForum } from "./hud/ForumForm";
 import type {
   ContributionKind,
   ControlMode,
@@ -96,27 +95,6 @@ export function createSessionActions(deps: SessionActionDeps) {
   };
 
   return {
-    async createSession(input: NewForum): Promise<boolean> {
-      setPending((n) => n + 1);
-      try {
-        enter(
-          await client.createSession({
-            control_mode: "auto_mode",
-            preset_id: input.presetId,
-            topic: input.topic,
-            venue_theme: input.venueTheme,
-            participants: input.participants,
-            engine: input.engine,
-          }),
-        );
-        return true;
-      } catch (err) {
-        reportError(err);
-        return false;
-      } finally {
-        setPending((n) => n - 1);
-      }
-    },
     /** 직접 진행 방식이면 첫 발언까지 이어서, 누른 결과가 바로 무대에 보이게 한다. */
     start: () =>
       act(async (id) => {

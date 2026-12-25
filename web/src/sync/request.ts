@@ -99,3 +99,5 @@ export function createRequester(options: ClientOptions = {}) {
 
   return { getAccount, requestJson, requestText, post, send };
 }
+
+export type Requester = ReturnType<typeof createRequester>;

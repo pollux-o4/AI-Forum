@@ -1,9 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, fn } from "storybook/test";
+import { fn } from "storybook/test";
 import { at } from "../../scenarios/moments";
+import { forumSpace } from "../protocol/home";
 import { TopBar } from "./TopBar";
 
-const { session } = at("opening");
+const session = forumSpace(at("opening").session);
 
 const meta = {
   title: "조합/머리글",
@@ -12,11 +13,10 @@ const meta = {
   args: {
     creditsLeft: 7,
     onOpenPlans: fn(),
-    sessions: [session, { ...session, id: "other", topic: "첫 차를 살까, 필요할 때만 빌려 탈까?" }],
+    sessions: [session, { ...session, id: "other", title: "첫 차를 살까, 필요할 때만 빌려 탈까?" }],
     activeSessionId: session.id,
     onSelectSession: fn(),
-    onOpenCreator: fn(),
-    onApproachCreator: fn(),
+    newHref: "/#new",
   },
 } satisfies Meta<typeof TopBar>;
 export default meta;
@@ -24,10 +24,6 @@ type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {
   name: "기본",
-  play: async ({ args, canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole("button", { name: "새로 시작" }));
-    await expect(args.onOpenCreator).toHaveBeenCalledOnce();
-  },
 };
 export const Empty: Story = {
   name: "포럼이 없음",

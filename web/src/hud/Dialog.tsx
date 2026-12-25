@@ -19,6 +19,8 @@ export function Dialog({ title, eyebrow, actions, children, onClose }: DialogPro
   useEffect(() => {
     const node = ref.current;
     node?.showModal();
+    // 닫기 단추가 먼저 잡히면 고르라는 듯 테두리가 켜진다. 창에서 시작하면 제목부터 읽는다.
+    if (!node?.querySelector("[autofocus]")) node?.focus();
     return () => {
       window.clearTimeout(exit.current);
       node?.close();
@@ -34,12 +36,13 @@ export function Dialog({ title, eyebrow, actions, children, onClose }: DialogPro
   return (
     <dialog
       ref={ref}
+      tabIndex={-1}
       aria-label={title}
       onCancel={(event) => {
         event.preventDefault();
         dismiss();
       }}
-      className="scroll-area bg-raised text-label shadow-2xl"
+      className="scroll-area bg-raised outline-none text-label shadow-2xl"
     >
       <header className="sticky top-0 z-10 flex items-center justify-between gap-3 bg-raised/95 px-5 pt-5 pb-3 sm:px-7 sm:pt-6">
         <div className="min-w-0">

@@ -1,0 +1,86 @@
+import { useCallback, useEffect, useState } from "react";
+import { createForum } from "./createForum";
+import type { NewForum } from "./hud/ForumForm";
+import type { Analysis } from "./protocol/account";
+import type { Home, Space } from "./protocol/home";
+import { formatKoreanError } from "./sessionErrors";
+import type { HomeClient } from "./sync/homeClient";
+import { useAccount } from "./useAccount";
+import { useNotice } from "./useNotice";
+
+/** 로비가 바깥과 닿는 자리. 스토리는 이것만 바꾼다. */
+export interface LobbyConnection {
+  client: HomeClient;
+  /** HTML이 미리 물어 둔 첫 값. */
+  boot: Promise<Home | null>;
+  go: (href: string) => void;
+}
+
+const isSame = (a: Space) => (b: Space) => a.id === b.id && a.kind === b.kind;
+
+export function useLobby({ client, boot }: LobbyConnection) {
+  const { notice, setNotice, report } = useNotice();
+  const billing = useAccount(client, report);
+  const { applyAccount } = billing;
+  const [home, setHome] = useState<Home | null>(null);
+  /** 목록을 한 번도 받지 못한 이유. 받은 적이 있으면 그 목록을 그대로 둔다. */
+  const [failure, setFailure] = useState<string | null>(null);
+
+  const accept = useCallback(
+    (next: Home) => {
+      setHome(next);
+      setFailure(null);
+      applyAccount(next.account);
+    },
+    [applyAccount],
+  );
+  const load = useCallback(
+    () => client.getHome().then(accept, (err) => setFailure(formatKoreanError(err))),
+    [accept, client],
+  );
+
+  useEffect(() => {
+    void boot.then((first) => (first ? accept(first) : load()));
+  }, [accept, boot, load]);
+
+  // 다른 화면이나 다른 탭에서 돌아오면 그 사이 바뀐 순서와 내 차례를 다시 읽는다.
+  useEffect(() => {
+    const update = () => {
+      if (document.visibilityState === "visible") void load();
+    };
+    const restored = (event: PageTransitionEvent) => event.persisted && update();
+    document.addEventListener("visibilitychange", update);
+    window.addEventListener("pageshow", restored);
+    return () => {
+      document.removeEventListener("visibilitychange", update);
+      window.removeEventListener("pageshow", restored);
+    };
+  }, [load]);
+
+  return {
+    home,
+    failure,
+    billing,
+    notice,
+    dismissNotice: () => setNotice(null),
+    reload: load,
+    remove: async (space: Space): Promise<boolean> => {
+      const done = await billing.attempt(() => client.remove(space));
+      if (done === null) return false;
+      setHome(
+        (prev) => prev && { ...prev, spaces: prev.spaces.filter((item) => !isSame(space)(item)) },
+      );
+      return true;
+    },
+    openAnalysis: (id: string) =>
+      billing.attempt(async () => (await client.listAnalyses()).find((item) => item.id === id)),
+    analyze: async (topic: string): Promise<Analysis | null> => {
+      const made = await billing.attempt(() => client.createAnalysis(topic));
+      if (made) void load();
+      return made;
+    },
+    /** 만든 포럼의 번호. */
+    create: (input: NewForum): Promise<string | null> =>
+      billing.attempt(() => createForum(client, input)),
+  };
+}

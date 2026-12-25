@@ -1,6 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn } from "storybook/test";
-import { KeepAccount } from "../hud/KeepAccount";
 import { RoomStart } from "./RoomStart";
 
 const meta = {
@@ -25,10 +24,10 @@ export const Default: Story = {
   },
 };
 
-export const WithRestore: Story = {
-  name: "다른 기기에서 열기 포함",
+export const WithSignIn: Story = {
+  name: "로그인 링크 포함",
   args: {
-    children: <KeepAccount methods={["kakao", "google"]} back="/room" />,
+    signInHref: "/login?back=%2Froom",
   },
 };
 

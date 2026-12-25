@@ -1,76 +1,64 @@
-import type { ForumSession } from "../protocol/forum";
+import type { ReactNode } from "react";
+import type { ForumSpace } from "../protocol/home";
+import { AppBar } from "../ui/AppBar";
 import { Icon } from "../ui/Icon";
 import { Select } from "../ui/Select";
 
 interface TopBarProps {
-  sessions: readonly ForumSession[];
+  sessions: readonly ForumSpace[];
   activeSessionId: string | null;
   /** 이번 달 남은 이용량. 서비스의 AI가 없으면 넘기지 않는다. */
   creditsLeft?: number;
   onOpenPlans: () => void;
-  /** 연결이 평소와 다를 때만 알린다. */
   syncNotice?: string;
   onSelectSession: (id: string) => void;
-  onOpenCreator: () => void;
-  /** 곧 누를 것 같을 때 창을 미리 받아 둔다. */
-  onApproachCreator: () => void;
+  /** 새로 만드는 곳. */
+  newHref: string;
+  /** 계정으로 가는 길. */
+  account?: ReactNode;
 }
 
 export function TopBar(props: TopBarProps) {
-  const { sessions, syncNotice, onApproachCreator } = props;
-  const choosable = sessions.length > 0;
+  const { sessions, creditsLeft } = props;
   return (
-    <header className="top-bar sticky top-0 z-30">
-      <div className="mx-auto flex h-[var(--bar-height)] max-w-[1440px] items-center gap-2 px-4 pb-2 sm:gap-3 sm:px-6">
-        <img src="/icon.svg" alt="AI-Forum" className="h-9 w-9 shrink-0 rounded-[0.625rem]" />
-        {choosable ? (
-          <Select
-            label="포럼 고르기"
-            options={sessions.map(({ id, topic }) => ({ id, label: topic }))}
-            value={props.activeSessionId ?? ""}
-            onChange={props.onSelectSession}
-            className="flex-1 bg-transparent px-3 font-semibold tracking-[-0.01em] sm:text-[1.0625rem] lg:max-w-xl"
-          />
-        ) : null}
-        <span className={`flex-1 ${choosable ? "max-lg:hidden" : ""}`} />
-        {syncNotice ? (
-          <span role="status" className="flex items-center gap-2 text-[0.8125rem] text-muted">
-            <span className="animate-breathe h-2 w-2 shrink-0 rounded-full bg-accent" />
-            <span className="max-sm:sr-only">{syncNotice}</span>
-          </span>
-        ) : null}
-        <a href="/room" className="btn btn-plain">
-          내 AI 방
-        </a>
-        {/* 좁은 화면에서는 이용량을 실제로 쓰는 자리인 새로 시작 창에서 연다. */}
-        <button
-          type="button"
-          onClick={props.onOpenPlans}
-          className="btn btn-plain tabular-nums max-sm:hidden"
-        >
-          {props.creditsLeft === undefined ? (
-            "이용 방법"
-          ) : (
-            <>
-              남은 이용량{" "}
-              <span className={props.creditsLeft === 0 ? "text-alert" : "text-label"}>
-                {props.creditsLeft}
-              </span>
-            </>
-          )}
-        </button>
-        <button
-          type="button"
-          aria-label="새로 시작"
-          onPointerEnter={onApproachCreator}
-          onFocus={onApproachCreator}
-          onClick={props.onOpenCreator}
-          className="btn max-sm:w-11 max-sm:px-0"
-        >
-          <Icon name="plus" size={18} />
-          <span className="max-sm:hidden">새로 시작</span>
-        </button>
-      </div>
-    </header>
+    <AppBar
+      width="max-w-[1440px]"
+      syncNotice={props.syncNotice}
+      actions={
+        <>
+          <button
+            type="button"
+            onClick={props.onOpenPlans}
+            className="btn btn-plain tabular-nums max-sm:hidden"
+          >
+            {creditsLeft === undefined ? (
+              "이용 방법"
+            ) : (
+              <>
+                남은 이용량{" "}
+                <span className={creditsLeft === 0 ? "text-alert" : "text-label"}>
+                  {creditsLeft}
+                </span>
+              </>
+            )}
+          </button>
+          <a href={props.newHref} aria-label="새로 시작" className="btn max-sm:w-11 max-sm:px-0">
+            <Icon name="plus" size={18} />
+            <span className="max-sm:hidden">새로 시작</span>
+          </a>
+          <span className="contents max-sm:hidden">{props.account}</span>
+        </>
+      }
+    >
+      {sessions.length > 0 ? (
+        <Select
+          label="포럼 고르기"
+          options={sessions.map(({ id, title }) => ({ id, label: title }))}
+          value={props.activeSessionId ?? ""}
+          onChange={props.onSelectSession}
+          className="flex-1 bg-transparent px-3 font-semibold tracking-[-0.01em] sm:text-[1.0625rem] lg:max-w-xl"
+        />
+      ) : null}
+    </AppBar>
   );
 }

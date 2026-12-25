@@ -20,8 +20,7 @@ export function fakeRooms(options: FakeRoomOptions = {}): FakeRoomHandle {
   const rooms = empty || !view ? [] : [view.room];
 
   const client: RoomClient = {
-    getAccount: async () => fakeAccount({}),
-    list: async () => rooms,
+    boot: async () => ({ account: fakeAccount({}), rooms }),
     open: async () => view as RoomView,
     create: async (title) => ({ id: "room-new", title, auto: false }),
     configure: async (id, title, auto) =>

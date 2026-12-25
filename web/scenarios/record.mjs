@@ -46,7 +46,7 @@ try {
     answered: (qa_items ?? []).filter((item) => item.status === "answered").map(({ id }) => id),
   });
 
-  const presets = await call("GET", "/presets");
+  const { starters } = await call("GET", "/home");
   const [{ id }] = await call("GET", "/sessions");
   // 한 장면씩 떠야 하므로 자동 진행을 끄고 녹화한다.
   const draft = await call("POST", `/sessions/${id}/mode`, { control_mode: "manual_intervention" });
@@ -60,7 +60,7 @@ try {
   }
 
   // 답변은 진행 순서와 상관없이 부를 수 있으므로 다른 포럼에서 따로 받는다.
-  const other = await call("POST", "/sessions", { preset_id: presets[0].id });
+  const other = await call("POST", "/sessions", { preset_id: starters[0].id });
   const qa = `/sessions/${other.session.id}`;
   await call("POST", `${qa}/start`);
   await call("POST", `${qa}/step`);
@@ -68,7 +68,7 @@ try {
   const { stage_events } = await call("GET", `${qa}/snapshot`);
   const answerEvent = stage_events.findLast((event) => event.speech_act === "answer");
 
-  const recording = { presets, draft, last, frames, answer, answerEvent };
+  const recording = { starters, draft, last, frames, answer, answerEvent };
   await writeFile(OUTPUT, `${JSON.stringify(recording, null, 2)}\n`);
   console.log(`녹화 완료: 장면 ${frames.length}개, 발언 ${last.stage_events.length}개`);
 } finally {

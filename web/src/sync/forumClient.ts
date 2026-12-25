@@ -1,11 +1,9 @@
-import type { Account, Analysis, Guest, Invite, PlanId } from "../protocol/account";
+import type { Account, Guest, Invite } from "../protocol/account";
 import type {
   ContributionKind,
   ControlMode,
   DiscussionFrame,
   ForumBlueprint,
-  ForumPreset,
-  ForumSession,
   Intervention,
   Participant,
   QaBoardItem,
@@ -13,9 +11,11 @@ import type {
   SessionSnapshot,
   VenueTheme,
 } from "../protocol/forum";
-import { ACCOUNT, type ClientOptions, createRequester, encodeId } from "./request";
+import type { ForumSpace } from "../protocol/home";
+import { accountCalls } from "./accountClient";
+import { type ClientOptions, createRequester, encodeId } from "./request";
 
-interface CreateSessionRequest {
+export interface CreateSessionRequest {
   preset_id?: string;
   topic?: string;
   blueprint?: ForumBlueprint;
@@ -48,45 +48,23 @@ type SendInterventionRequest = Partial<Intervention> & {
 
 export interface BootPayload {
   account: Account;
-  presets: ForumPreset[];
-  sessions: ForumSession[];
+  sessions: ForumSpace[];
   snapshot: SessionSnapshot | null;
 }
 
 export function createForumClient(options: ClientOptions = {}) {
-  const { getAccount, requestJson, requestText, post } = createRequester(options);
+  const requester = createRequester(options);
+  const { requestJson, requestText, post } = requester;
 
   return {
-    getAccount,
+    ...accountCalls(requester),
     getBoot(sessionId?: string | null): Promise<BootPayload> {
       const query = sessionId ? `?session=${encodeId(sessionId)}` : "";
       return requestJson<BootPayload>(`/api/boot${query}`);
     },
-    signOut: () => requestText(`${ACCOUNT}/sign-out`, { method: "POST" }),
-    createAccountKey: () => post<{ key: string }>(`${ACCOUNT}/keys`),
-    restoreAccount: (key: string) => post<Account>(`${ACCOUNT}/restore`, { key }),
-    checkout: (plan: PlanId) => post<{ url: string }>(`${ACCOUNT}/checkout`, { plan }),
-    openPortal: () => post<{ url: string }>(`${ACCOUNT}/portal`),
-    listAnalyses: () => requestJson<Analysis[]>("/api/analyses"),
-    createAnalysis: (topic: string) => post<Analysis>("/api/analyses", { topic }),
     inviteGuest: (sessionId: string) => post<Invite>(`/api/sessions/${encodeId(sessionId)}/invite`),
     listGuests: (sessionId: string) =>
       requestJson<Guest[]>(`/api/sessions/${encodeId(sessionId)}/guests`),
-
-    listPresets(): Promise<ForumPreset[]> {
-      return requestJson<ForumPreset[]>("/api/presets");
-    },
-
-    listSessions(): Promise<ForumSession[]> {
-      return requestJson<ForumSession[]>("/api/sessions");
-    },
-
-    createSession(input: CreateSessionRequest): Promise<SessionSnapshot> {
-      return requestJson<SessionSnapshot>("/api/sessions", {
-        method: "POST",
-        body: JSON.stringify(input),
-      });
-    },
 
     getSnapshot(sessionId: string): Promise<SessionSnapshot> {
       return requestJson<SessionSnapshot>(`/api/sessions/${encodeId(sessionId)}/snapshot`);

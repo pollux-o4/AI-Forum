@@ -1,10 +1,5 @@
 import { type FormEvent, useState } from "react";
-import {
-  type ForumPreset,
-  type Participant,
-  type VenueTheme,
-  validateLineupDiversity,
-} from "../protocol/forum";
+import { type Participant, type VenueTheme, validateLineupDiversity } from "../protocol/forum";
 import { Icon } from "../ui/Icon";
 import { Segmented } from "../ui/Segmented";
 import { DEFAULT_PARTICIPANTS, LineupEditor } from "./LineupEditor";
@@ -15,49 +10,47 @@ export type Speech = "hosted" | "demo";
 
 export interface NewForum {
   topic: string;
-  presetId?: string;
+  /** 예시 고민을 고치지 않고 그대로 쓸 때. */
+  starterId?: string;
   venueTheme: VenueTheme;
   /** 고르지 않으면 서버가 관점이 다른 연사들을 앉힌다. */
   participants?: Participant[];
   engine: Speech;
 }
 
+/** 로비에서 적거나 고른 것. */
+export interface FirstDraft {
+  topic: string;
+  id?: string;
+  venue?: VenueTheme;
+}
+
 /** 포럼을 열 때 정하는 것. 창을 오가도 남도록 창이 들고 있는다. */
-export function useForumDraft(hosted: boolean) {
-  const [preset, setPreset] = useState<ForumPreset>();
-  const [topic, setTopic] = useState("");
-  const [venueTheme, setVenueTheme] = useState<VenueTheme>("hd2d_hall");
-  const [lineup, setLineup] = useState<Participant[]>();
+export function useForumDraft(hosted: boolean, first: FirstDraft) {
+  const [starterId, setStarterId] = useState(first.id);
+  const [topic, setTopic] = useState(first.topic);
+  const [venueTheme, setVenueTheme] = useState<VenueTheme>(first.venue ?? "hd2d_hall");
+  const [participants, setParticipants] = useState<Participant[]>();
   const [engine, setEngine] = useState<Speech>(hosted ? "hosted" : "demo");
-  const participants = lineup ?? preset?.participants;
   const lineupError = participants ? validateLineupDiversity(participants) : null;
   return {
-    preset,
     lineupError,
     ready: topic.trim() !== "" && lineupError === null,
-    value: { topic: topic.trim(), presetId: preset?.id, venueTheme, participants, engine },
+    value: { topic: topic.trim(), starterId, venueTheme, participants, engine },
     topic,
     writeTopic: (next: string) => {
       setTopic(next);
-      setPreset(undefined);
-    },
-    choosePreset: (next: ForumPreset) => {
-      setPreset(next);
-      setTopic(next.topic);
-      setVenueTheme(next.venue_theme ?? venueTheme);
-      setLineup(undefined);
+      setStarterId(undefined);
     },
     setVenueTheme,
-    setParticipants: setLineup,
+    setParticipants,
     setEngine,
   };
 }
 
 interface ForumFormProps {
   draft: ReturnType<typeof useForumDraft>;
-  presets: readonly ForumPreset[];
   hosted: boolean;
-  renderPreview: (venue: VenueTheme) => Promise<string>;
   onSubmit: () => void;
 }
 
@@ -66,7 +59,7 @@ const SPEECHES = [
   { id: "demo", label: "예시 대본" },
 ] as const;
 
-export function ForumForm({ draft, presets, hosted, renderPreview, onSubmit }: ForumFormProps) {
+export function ForumForm({ draft, hosted, onSubmit }: ForumFormProps) {
   const { value, lineupError } = draft;
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -84,24 +77,6 @@ export function ForumForm({ draft, presets, hosted, renderPreview, onSubmit }: F
           className="field"
         />
       </label>
-      {presets.length > 0 ? (
-        <fieldset className="-mt-3">
-          <legend className="hint">이런 고민으로 시작해도 좋아요</legend>
-          <div className="mt-2 flex flex-wrap gap-2">
-            {presets.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                aria-pressed={draft.preset?.id === item.id}
-                onClick={() => draft.choosePreset(item)}
-                className={`btn px-4 ${draft.preset?.id === item.id ? "btn-tint" : ""}`}
-              >
-                {item.title}
-              </button>
-            ))}
-          </div>
-        </fieldset>
-      ) : null}
       {hosted ? (
         <div className="flex flex-col gap-3">
           <span className="title">연사의 말</span>
@@ -121,11 +96,7 @@ export function ForumForm({ draft, presets, hosted, renderPreview, onSubmit }: F
           있습니다.
         </p>
       )}
-      <VenuePicker
-        value={value.venueTheme}
-        renderPreview={renderPreview}
-        onChange={draft.setVenueTheme}
-      />
+      <VenuePicker value={value.venueTheme} onChange={draft.setVenueTheme} />
       <details
         className="group rounded-3xl bg-fill p-4 sm:p-5"
         open={lineupError ? true : undefined}

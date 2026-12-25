@@ -58,6 +58,8 @@ export interface Ask {
   chosen?: string;
   jobs?: Job[];
   stopped?: boolean;
+  /** 사용자가 답해야 다음으로 간다. 화면 제목과 강조가 이 값만 본다. */
+  yours?: boolean;
 }
 
 export interface RoomView {
@@ -101,15 +103,6 @@ const LAST_WAIT_MIN = 10;
 /** domain.StageWait와 같다. */
 const STAGE_WAIT_MIN = 40;
 
-/** 사용자가 답해야 다음으로 가는 일인지. 화면 제목과 강조가 이 값만 본다. */
-export function needsOwner(ask: Ask): boolean {
-  if (ask.stage === "choose") return true;
-  return (
-    ask.stage === "work" &&
-    (ask.jobs ?? []).some((job) => job.status === "blocked" || job.status === "reported")
-  );
-}
-
 /** 의견이 하나라도 있으면 오지 않는 AI를 두고 갈 수 있다. */
 export function canSkip(ask: Ask): boolean {
   if (ask.stage === "opinion") return (ask.opinions ?? []).length > 0;
@@ -123,13 +116,3 @@ export const isSlow = (ask: Ask, now: number): boolean =>
 /** 서버가 오지 않는 AI를 빼고 진행할 때가 지났는지. 누가 볼 때 진행되므로 화면이 다시 묻는다. */
 export const isOverdue = (ask: Ask, now: number): boolean =>
   canSkip(ask) && now - Date.parse(ask.stage_at) >= STAGE_WAIT_MIN * 60_000;
-
-const relative = new Intl.RelativeTimeFormat("ko-KR", { numeric: "auto" });
-
-export function describeSince(at: string, now: number): string {
-  const minutes = Math.round((Date.parse(at) - now) / 60_000);
-  if (minutes > -1) return "방금";
-  if (minutes > -60) return relative.format(minutes, "minute");
-  if (minutes > -1440) return relative.format(Math.round(minutes / 60), "hour");
-  return relative.format(Math.round(minutes / 1440), "day");
-}

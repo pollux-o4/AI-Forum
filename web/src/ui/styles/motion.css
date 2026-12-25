@@ -1,3 +1,10 @@
+/* 화면을 옮길 때 빈 화면이 번쩍이지 않고 앞 화면에서 이어진다. */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+}
+
 /* 나타남과 사라짐. 열고 닫는 층은 전환(transition)이라 도중에 뒤집혀도 이어진다. */
 @keyframes rise {
   from {

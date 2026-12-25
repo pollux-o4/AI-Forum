@@ -1,20 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn } from "storybook/test";
-import { presets } from "../../scenarios/moments";
-import { renderVenuePreview } from "../stage/preview";
 import { ForumForm, useForumDraft } from "./ForumForm";
 
 function Form({ hosted }: { hosted: boolean }) {
-  const draft = useForumDraft(hosted);
-  return (
-    <ForumForm
-      draft={draft}
-      presets={presets}
-      hosted={hosted}
-      renderPreview={async (venue) => renderVenuePreview(venue)}
-      onSubmit={fn()}
-    />
-  );
+  const draft = useForumDraft(hosted, { topic: "이직할까, 남을까" });
+  return <ForumForm draft={draft} hosted={hosted} onSubmit={fn()} />;
 }
 
 const meta = {
@@ -30,15 +20,6 @@ export const Default: Story = {
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole("radio", { name: "예시 대본" }));
     await expect(canvas.getByText(/실제 분석이 아닙니다/)).toBeVisible();
-  },
-};
-export const OwnTopic: Story = {
-  name: "추천 주제를 고른 뒤 고쳐 쓰면 연사도 새로 모인다",
-  play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole("button", { name: presets[0].title }));
-    await expect(canvas.getByText(/^연사 \d+명$/)).toBeVisible();
-    await userEvent.type(canvas.getByLabelText("무엇을 이야기해 볼까요?"), " 다르게");
-    await expect(canvas.getByText("연사 고르기")).toBeVisible();
   },
 };
 export const DemoOnly: Story = { name: "예시 대본만 가능", args: { hosted: false } };

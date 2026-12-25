@@ -81,6 +81,7 @@ export const chooseAsk: Ask = {
   text: "주말에 어디로 갈까?",
   stage: "choose",
   stage_at: "2026-12-23T09:15:00Z",
+  yours: true,
   crew: [pickle.id, muse.id],
   opinions: [
     opinionVoice,
@@ -128,6 +129,7 @@ export const workAsk: Ask = {
   text: "강릉 당일치기 준비해 줘",
   stage: "work",
   stage_at: "2026-12-23T09:00:00Z",
+  yours: true,
   chosen: "gangneung",
   decision: sampleDecision,
   jobs: [assignedJob, blockedJob, reportedJob],

@@ -17,6 +17,9 @@
   .btn-plain {
     @apply bg-transparent px-3 text-muted;
   }
+  .btn-danger {
+    @apply bg-alert/15 text-alert;
+  }
   .btn-icon {
     @apply w-10 px-0;
   }
@@ -172,7 +175,7 @@
 }
 
 @media (hover: hover) {
-  .btn:hover:not(:disabled, .btn-primary, .btn-tint),
+  .btn:hover:not(:disabled, .btn-primary, .btn-tint, .btn-danger),
   .choice:hover:not([aria-pressed="true"], :has(:checked)),
   .select:hover {
     background-color: var(--color-fill-strong);
@@ -182,6 +185,9 @@
   }
   .btn-tint:hover:not(:disabled) {
     background-color: rgb(255 194 74 / 0.24);
+  }
+  .btn-danger:hover:not(:disabled) {
+    background-color: rgb(255 157 148 / 0.24);
   }
   .segment:hover:not(:disabled) {
     color: var(--color-label);

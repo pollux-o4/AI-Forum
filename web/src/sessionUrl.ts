@@ -1,3 +1,5 @@
+import { forumHref, LOBBY } from "./screens";
+
 export function parseSessionIdFromPath(pathname: string): string | null {
   const match = pathname.match(/^\/session\/([^/]+)\/?$/);
   if (!match) {
@@ -17,7 +19,7 @@ export function updateUrlSession(
   if (typeof window === "undefined") {
     return;
   }
-  const targetPath = sessionId ? `/session/${encodeURIComponent(sessionId)}` : "/";
+  const targetPath = sessionId ? forumHref(sessionId) : LOBBY;
   if (window.location.pathname === targetPath) {
     return;
   }

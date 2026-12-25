@@ -1,12 +1,12 @@
 // 녹화한 포럼 한 판에서 원하는 순간을 꺼낸다. 값을 지어내지 않고 잘라 쓰기만 한다.
 import type {
   Decision,
-  ForumPreset,
   HigherOrderAnswer,
   SessionSnapshot,
   SessionStatus,
   StageEvent,
 } from "../src/protocol/forum";
+import type { Starter } from "../src/protocol/home";
 import recording from "./recording.json";
 
 interface Frame {
@@ -19,7 +19,7 @@ interface Frame {
 }
 
 const tape = recording as unknown as {
-  presets: ForumPreset[];
+  starters: Starter[];
   draft: SessionSnapshot;
   last: SessionSnapshot;
   frames: Frame[];
@@ -42,7 +42,7 @@ export const MOMENTS = {
 export type Moment = keyof typeof MOMENTS;
 
 export const LAST_FRAME = tape.frames.length - 1;
-export const { presets, answer, answerEvent } = tape;
+export const { starters, answer, answerEvent } = tape;
 /** 끝난 포럼의 비교 결과. */
 export const decision = tape.last.proceedings?.decision as Decision;
 export const events: readonly StageEvent[] = tape.last.stage_events ?? [];

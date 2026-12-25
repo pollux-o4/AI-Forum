@@ -9,26 +9,25 @@ import {
   type RoomView,
 } from "./protocol/room";
 import type { RoomConnection } from "./roomConnection";
-import { formatKoreanError } from "./sessionErrors";
 import { LiveSocket, liveUrl, type SyncConnectionState } from "./sync/liveSocket";
+import { useAttempt } from "./useAttempt";
+import { useNotice } from "./useNotice";
 
 const FIRST_ROOM = "우리 방";
-const NOTICE_MS = 6000;
 
 /** 방 목록과 열어 둔 방 하나. 방의 상태는 서버가 통째로 보내므로 합치지 않고 새 것으로 바꾼다. */
-export function useRooms({ client, openSocket, address }: RoomConnection) {
+export function useRooms({ client, openSocket, boot, address }: RoomConnection) {
   const [rooms, setRooms] = useState<Room[] | null>(null);
   const [roomId, setRoomId] = useState<string | null>(null);
   const [view, setView] = useState<RoomView | null>(null);
   const [account, setAccount] = useState<Account | null>(null);
   const [sync, setSync] = useState<SyncConnectionState>("connecting");
-  const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
+  const { notice, setNotice, report } = useNotice();
+  const [busy, attempt] = useAttempt(report);
   const current = useRef(roomId);
   current.current = roomId;
   const shown = useRef(view);
 
-  const report = useCallback((err: unknown) => setNotice(formatKoreanError(err)), []);
   /** 늦게 도착한 옛 상태가 새 상태를 덮지 않게 한다. */
   const accept = useCallback((next: RoomView) => {
     const prev = shown.current;
@@ -40,25 +39,18 @@ export function useRooms({ client, openSocket, address }: RoomConnection) {
   }, []);
 
   useEffect(() => {
-    if (!notice) return;
-    const timer = window.setTimeout(() => setNotice(null), NOTICE_MS);
-    return () => window.clearTimeout(timer);
-  }, [notice]);
-
-  useEffect(() => {
-    client.getAccount().then(setAccount).catch(report);
-    client
-      .list()
-      .then((list) => {
+    (boot ?? Promise.resolve(null))
+      .then((first) => first ?? client.boot())
+      .then(({ account, rooms }) => {
         const wanted = address.read();
-        setRooms(list);
-        setRoomId((list.find((room) => room.id === wanted) ?? list[0])?.id ?? null);
-        if (wanted && !list.some((room) => room.id === wanted)) {
-          setNotice("이 기기에서는 볼 수 없는 방입니다.");
-        }
+        const found = rooms.find((room) => room.id === wanted);
+        setAccount(account);
+        setRooms(rooms);
+        setRoomId((found ?? rooms[0])?.id ?? null);
+        if (wanted && !found) setNotice("이 기기에서는 볼 수 없는 방입니다.");
       })
       .catch(report);
-  }, [address, client, report]);
+  }, [address, boot, client, report, setNotice]);
 
   useEffect(
     () =>
@@ -82,18 +74,6 @@ export function useRooms({ client, openSocket, address }: RoomConnection) {
     return () => live.dispose();
   }, [accept, address, openSocket, roomId]);
 
-  /** 요청 하나를 보내고 성공했는지 알린다. 실패하면 이유를 띄우고 적던 글은 부품이 지킨다. */
-  const attempt = async <T>(call: () => Promise<T>): Promise<T | null> => {
-    setBusy(true);
-    try {
-      return await call();
-    } catch (err) {
-      report(err);
-      return null;
-    } finally {
-      setBusy(false);
-    }
-  };
   const change = async (call: (id: string) => Promise<RoomView>): Promise<boolean> => {
     if (!roomId) return false;
     const next = await attempt(() => call(roomId));

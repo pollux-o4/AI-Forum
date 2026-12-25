@@ -1,24 +1,14 @@
 // 검증: FORUM-001, FORUM-002, TWIN-002. 화면·서버·DB를 잇는 핵심 흐름만 둔다. 세부 규칙은 단위 테스트가 맡는다.
-import { expect, test } from "./forumApp";
+import { askFromLobby, expect, test } from "./forumApp";
 
 const MAIN = "연봉을 올려 달라고 먼저";
 const SIMILAR = "야근이 늘면 결국";
 
-test("forum_001 새 포럼을 만들어 시작하면 첫 발언이 나온다", async ({ forum }) => {
-  await forum.button("새로 시작").click();
-  await forum.page.getByLabel("무엇을 이야기해 볼까요?").fill("원격 근무는 계속될까?");
-  await forum.button("포럼 만들기").click();
-  await expect(forum.page.getByRole("combobox", { name: "포럼 고르기" })).toHaveText(
-    "원격 근무는 계속될까?",
-  );
-  await forum.start();
-  await expect(forum.stage).toContainText("원격 근무는 계속될까?");
-});
-
-test("forum_001 시작만 누르면 스스로 끝까지 가고 결과를 연다", async ({ forum }) => {
-  await forum.button("포럼 시작").click();
-  await forum.button("토론 결과 보기").click();
-  const result = forum.page.getByRole("dialog");
+test("forum_001 로비에서 물으면 스스로 끝까지 가고 결과를 연다", async ({ page, appUrl }) => {
+  await page.goto(appUrl);
+  await askFromLobby(page, "원격 근무는 계속될까?");
+  await page.getByRole("button", { name: "토론 결과 보기" }).click();
+  const result = page.getByRole("dialog");
   await expect(result.getByRole("heading", { name: "합의한 점" })).toBeVisible();
 });
 

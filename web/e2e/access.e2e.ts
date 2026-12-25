@@ -15,8 +15,13 @@ test("twin_001 주요 화면에 접근성 위반이 없다", async ({ forum }) =
   };
   await forum.start();
   expect(await violations()).toEqual([]);
-  await forum.button("새로 시작").click();
-  await expect(forum.button("포럼 만들기")).toBeVisible();
+  // 새로 시작은 로비의 적는 곳으로 데려간다. 스크린 리더와 키보드가 바로 이어진다.
+  await forum.page.getByRole("link", { name: "새로 시작" }).click();
+  await expect(forum.page.getByRole("link", { name: "내 AI 방 만들기" })).toBeVisible();
+  await expect(forum.page.getByLabel("결정할 일")).toBeFocused();
+  expect(await violations()).toEqual([]);
+  await forum.page.getByRole("link", { name: "계정", exact: true }).click();
+  await expect(forum.page.getByRole("link", { name: "로그인하지 않고 계속하기" })).toBeVisible();
   expect(await violations()).toEqual([]);
 });
 
@@ -67,14 +72,14 @@ test("forum_006 첫 응답이 늦어도 계정은 하나만 열린다", async ({
     const { pathname } = new URL(request.url());
     if (pathname.startsWith("/api/")) asked.push(pathname);
   });
-  await page.route("**/api/boot*", async (route) => {
+  await page.route("**/api/home", async (route) => {
     await held;
     await route.continue();
   });
   await page.goto(appUrl);
-  await expect(page.getByRole("button", { name: "새로 시작" })).toBeVisible();
-  expect(asked).toEqual(["/api/boot"]);
+  await expect(page.getByLabel("결정할 일")).toBeVisible();
+  expect(asked).toEqual(["/api/home"]);
   release();
-  await expect(page.getByRole("button", { name: "포럼 시작" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "내 AI 방 만들기" })).toBeVisible();
   expect(asked).not.toContain("/api/account");
 });

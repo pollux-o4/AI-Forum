@@ -4,6 +4,7 @@ import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
+import { SCREENS } from "./src/screens";
 
 const outDir = path.resolve(__dirname, "../internal/webui/dist");
 
@@ -29,11 +30,12 @@ function preloadScreen(): Plugin {
           return chunk ? [chunk.fileName, ...chunk.imports.filter((name) => !isEntry(name))] : [];
         };
         const isEntry = (name: string) => chunks.some((c) => c.isEntry && c.fileName === name);
-        const files = JSON.stringify([filesOf("App"), filesOf("RoomApp")]);
-        const preload = `for(const f of ${files}[+location.pathname.startsWith("/room")]){const l=document.createElement("link");l.rel="modulepreload";l.href="/"+f;document.head.append(l)}`;
-        // JS를 받는 동안 첫 화면 묶음을 함께 요청한다. 실패하면 null로 내려 앱이 직접 다시 부른다.
-        const boot = `const p=location.pathname;if(p==="/"||p.startsWith("/session/")){const m=p.match(/^\\/session\\/([^/]+)\\/?$/);window.__forumBoot=fetch("/api/boot"+(m?"?session="+m[1]:"")).then(r=>r.ok?r.json():null).catch(()=>null)}`;
-        return [{ tag: "script", children: `${preload};${boot}`, injectTo: "head-prepend" }];
+        const screens = JSON.stringify(
+          SCREENS.map(({ path, name, boot }) => [path, filesOf(name), boot]),
+        );
+        // JS를 받는 동안 첫 화면의 값을 함께 요청한다. 실패하면 null로 내려 앱이 직접 다시 부른다.
+        const script = `const p=location.pathname,[at,files,ask]=${screens}.find(([s])=>s==="/"||p===s||p.startsWith(s+"/"));for(const f of files){const l=document.createElement("link");l.rel="modulepreload";l.href="/"+f;document.head.append(l)}const id=at==="/session"&&p.split("/")[2];window.__boot=fetch(ask+(id?"?session="+id:"")).then(r=>r.ok?r.json():null).catch(()=>null)`;
+        return [{ tag: "script", children: `{${script}}`, injectTo: "head-prepend" }];
       },
     },
   };
@@ -57,7 +59,7 @@ export default defineConfig(({ command }) => ({
       },
       workbox: {
         navigateFallbackDenylist: [/^\/api/, /^\/ws/, /^\/mcp/, /^\/seat/],
-        globPatterns: ["**/*.{js,css,html,svg,png,ico}"],
+        globPatterns: ["**/*.{js,css,html,svg,png,ico,webp}"],
       },
     }),
     {

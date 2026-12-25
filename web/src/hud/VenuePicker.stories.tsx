@@ -1,6 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn } from "storybook/test";
-import { renderVenuePreview } from "../stage/preview";
 import { VenuePicker } from "./VenuePicker";
 
 const meta = {
@@ -8,7 +7,6 @@ const meta = {
   component: VenuePicker,
   args: {
     value: "hd2d_hall",
-    renderPreview: async (venue) => renderVenuePreview(venue),
     onChange: fn(),
   },
 } satisfies Meta<typeof VenuePicker>;
@@ -21,8 +19,4 @@ export const Default: Story = {
     await userEvent.click(canvas.getByRole("radio", { name: /네온 포럼/ }));
     await expect(args.onChange).toHaveBeenCalledWith("cyber_neon");
   },
-};
-export const Loading: Story = {
-  name: "그림을 그리는 중",
-  args: { renderPreview: () => new Promise<string>(() => {}) },
 };

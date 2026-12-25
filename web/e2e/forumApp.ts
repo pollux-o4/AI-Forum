@@ -32,6 +32,14 @@ export async function launch(db: string, env?: NodeJS.ProcessEnv) {
   return { url, log, stop };
 }
 
+/** 로비에서 질문을 적어 포럼을 연다. */
+export async function askFromLobby(page: Page, topic: string) {
+  await page.getByLabel("결정할 일").fill(topic);
+  await page.getByRole("button", { name: "시작", exact: true }).click();
+  await page.getByRole("button", { name: "토론 시작" }).click();
+  await expect(page.getByRole("combobox", { name: "포럼 고르기" })).toHaveText(topic);
+}
+
 /** 사용자가 보는 이름으로만 화면을 가리킨다. */
 export class ForumPage {
   readonly stage;
@@ -71,7 +79,7 @@ export const test = base.extend<{ appUrl: string; forum: ForumPage }>({
   forum: async ({ page, appUrl }, use) => {
     const crashes: string[] = [];
     page.on("pageerror", (error) => crashes.push(error.message));
-    await page.goto(appUrl);
+    await page.goto(`${appUrl}/session`);
     await use(new ForumPage(page));
     expect(crashes, "화면에서 처리되지 않은 오류").toEqual([]);
   },

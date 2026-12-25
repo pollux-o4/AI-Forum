@@ -101,7 +101,7 @@ export function Select<Id extends string>(props: SelectProps<Id>) {
         }}
         className={`select field flex cursor-pointer items-center justify-between gap-2 text-left ${props.className ?? ""}`}
       >
-        <span className="truncate">{options[current]?.label}</span>
+        <span className="truncate">{options[current]?.label ?? props.label}</span>
         <span
           className={`text-faint transition-transform duration-300 ease-soft ${open ? "rotate-180" : ""}`}
         >

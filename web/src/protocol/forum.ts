@@ -20,7 +20,6 @@ export {
   ENGINES,
   EXECUTION_MODES,
   type ForumBlueprint,
-  type ForumPreset,
   type ForumProceedings,
   type ForumSession,
   PARTICIPANT_ROLES,

@@ -48,8 +48,8 @@ test("perf_002 창이 열린 동안 뒤 화면은 움직이지 않는다", async
   const { page } = forum;
   const stage = page.locator(".stage-host");
   const before = await spot(stage);
-  await forum.button("새로 시작").click();
-  await expect(page.getByRole("dialog", { name: "새로 시작하기" })).toBeVisible();
+  await forum.button("이용 방법").click();
+  await expect(page.getByRole("dialog")).toBeVisible();
   await page.mouse.move(5, 450);
   await page.mouse.wheel(0, 400);
   // 휠은 다음 프레임에 반영된다.
@@ -87,11 +87,28 @@ test("perf_002 데이터가 늦게 와도 무대와 버튼이 제자리에 있�
   await page.reload();
   const places = async () => [
     await spot(page.locator(".stage-host")),
-    await spot(forum.button("새로 시작")),
+    await spot(page.getByRole("link", { name: "새로 시작" })),
   ];
-  await expect(forum.button("새로 시작")).toBeVisible();
+  await expect(page.getByRole("link", { name: "새로 시작" })).toBeVisible();
   const before = await places();
   release();
   await expect(forum.button("포럼 시작")).toBeVisible();
   expect(await places()).toEqual(before);
+});
+
+test("perf_002 로비의 목록이 늦게 와도 적는 곳이 제자리에 있다", async ({ page, appUrl }) => {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/api/home", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto(appUrl);
+  const input = page.getByLabel("결정할 일");
+  const before = await spot(input);
+  release();
+  await expect(page.getByRole("link", { name: "내 AI 방 만들기" })).toBeVisible();
+  expect(await spot(input)).toEqual(before);
 });

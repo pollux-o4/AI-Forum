@@ -2,13 +2,12 @@ import { useState } from "react";
 import {
   type Ask,
   canSkip,
-  describeSince,
   isSlow,
-  needsOwner,
   type OwnerAct,
   type RoomAi,
   type Voice,
 } from "../protocol/room";
+import { describeSince } from "../protocol/time";
 import { Composer } from "../ui/Composer";
 import { Fold } from "../ui/Fold";
 import { ChoiceCard } from "./ChoiceCard";
@@ -40,7 +39,7 @@ const STAGES: Record<Ask["stage"], string> = {
 function headline(ask: Ask, ais: readonly RoomAi[]): string {
   if (ask.stopped) return "멈췄어요";
   if (ask.stage === "work") {
-    if (needsOwner(ask)) return "확인할 것이 있어요";
+    if (ask.yours) return "확인할 것이 있어요";
     const working = ask.jobs?.some(
       (job) => ais.find((ai) => ai.id === job.to)?.state === "working",
     );
@@ -85,9 +84,7 @@ export function AskCard(props: AskCardProps) {
       <section aria-label={ask.text} className="card flex flex-col gap-4">
         <header className="flex items-baseline justify-between gap-3">
           <div role="status">
-            <h2 className={`title ${needsOwner(ask) ? "text-accent" : ""}`}>
-              {headline(ask, ais)}
-            </h2>
+            <h2 className={`title ${ask.yours ? "text-accent" : ""}`}>{headline(ask, ais)}</h2>
           </div>
           <time dateTime={ask.at} className="shrink-0 text-xs text-faint">
             {describeSince(ask.at, now)}

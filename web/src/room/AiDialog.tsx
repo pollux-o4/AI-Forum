@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Dialog } from "../hud/Dialog";
-import { type AiSeat, describeSince, EXAMPLE_APP, type RoomAi } from "../protocol/room";
+import { type AiSeat, EXAMPLE_APP, type RoomAi } from "../protocol/room";
+import { describeSince } from "../protocol/time";
 import { ConnectSteps } from "./ConnectSteps";
 
 interface AiDialogProps {

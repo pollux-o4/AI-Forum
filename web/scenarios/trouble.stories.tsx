@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, waitFor } from "storybook/test";
+import { expect } from "storybook/test";
 import { ForumScenario } from "./ForumScenario";
 
 const meta = {
@@ -31,19 +31,7 @@ export const OfflineNextTurn: Story = {
     await expect(canvas.getByRole("button", { name: "다음 발언" })).toBeEnabled();
   },
 };
-export const CreateFails: Story = {
-  name: "새 포럼 → 만들기에 실패하면",
-  args: { failing: { createSession: "invalid topic" } },
-  play: async ({ canvas, userEvent }) => {
-    await userEvent.click(await canvas.findByRole("button", { name: "새로 시작" }));
-    await userEvent.click(await canvas.findByRole("button", { name: "이직할까, 남을까" }));
-    await userEvent.click(canvas.getByRole("button", { name: "포럼 만들기" }));
-    await expect(await canvas.findByRole("alert")).toHaveTextContent("입력 내용을 다시 확인");
-    const dialog = canvas.getByRole("dialog", { name: "새로 시작하기" });
-    await waitFor(() => expect(dialog).toBeVisible());
-  },
-};
-export const Loading: Story = { name: "불러오는 중", args: { waiting: ["listSessions"] } };
+export const Loading: Story = { name: "불러오는 중", args: { waiting: ["getBoot"] } };
 export const LongEverything: Story = {
   name: "글이 아주 길 때",
   args: {

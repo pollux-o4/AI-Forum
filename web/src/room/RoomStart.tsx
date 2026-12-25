@@ -1,9 +1,6 @@
-import type { ReactNode } from "react";
-import { Fold } from "../ui/Fold";
-
 interface RoomStartProps {
-  /** 다른 기기에서 쓰던 방을 여는 길. 로그인을 쓸 수 있는 서버에서만 넘긴다. */
-  children?: ReactNode;
+  /** 다른 기기에서 쓰던 방을 여는 길. 이미 로그인했으면 넘기지 않는다. */
+  signInHref?: string;
   busy: boolean;
   /** 이미 예시를 보고 있으면 넘기지 않는다. */
   onExample?: () => void;
@@ -11,7 +8,7 @@ interface RoomStartProps {
 }
 
 /** 첫 화면. 설명을 읽기 전에 움직이는 방을 볼 수 있다. */
-export function RoomStart({ busy, onExample, onCall, children }: RoomStartProps) {
+export function RoomStart({ busy, onExample, onCall, signInHref }: RoomStartProps) {
   return (
     <section className="flex flex-col items-center gap-3 py-12 text-center">
       <h1 className="text-3xl font-bold tracking-[-0.025em]">내 AI들을 한방에 모으세요</h1>
@@ -34,7 +31,11 @@ export function RoomStart({ busy, onExample, onCall, children }: RoomStartProps)
           </button>
         ) : null}
       </div>
-      {children ? <Fold title="다른 기기에서 쓰던 방 열기">{children}</Fold> : null}
+      {signInHref ? (
+        <a href={signInHref} className="btn btn-plain">
+          다른 기기에서 쓰던 방 열기
+        </a>
+      ) : null}
     </section>
   );
 }
