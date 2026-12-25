@@ -1,14 +1,18 @@
 # AI-Forum 디자인 원칙 및 구조 (`design.md`)
 
 - 상태: `active`
-- 관련 결정: `ADR-0002`, `ADR-0008`, `ADR-0009`, `ADR-0010`, `ADR-0012`, `ADR-0014`
-- 관련 계약: `DATA-001`, `TWIN-001`, `PERF-001`, `FORUM-001`, `FORUM-002`
+- 관련 결정: `ADR-0002`, `ADR-0008`, `ADR-0009`, `ADR-0010`, `ADR-0012`, `ADR-0014`, `ADR-0027`
+- 관련 계약: `DATA-001`, `TWIN-001`, `PERF-001`, `FORUM-001`, `FORUM-002`, `FORUM-013`, `TWIN-003`
 
 > 단일 원본(SSoT): 렌더링 수치·좌표·성능 임계값·색상·모션 값은 코드에 두고 본 문서는 구조와 화면 원칙만 유지한다.
 
 ## 1. 화면 원칙
 - **무대가 주인공이다**: 화면 부품은 색을 띠지 않는 회색과 재질로 물러나고, 강조색은 지금 할 일과 현재 상태에만 쓴다.
-- **주요 동작 배치**: 진행 동작은 스크롤해도 사라지지 않는 진행 독 하나에 모은다.
+- **주요 동작 배치**: 진행 동작은 스크롤해도 사라지지 않는 진행 독 하나에 모은다. 독의 모델은 음악 재생기다: 재생/일시정지와 다음 발언, 끝나면 결과 (`TWIN-003`).
+- **때가 되면 나온다**: 아직 하지 않은 일의 결과·도구·빈 탭을 미리 보여 주지 않는다. 그 자리에는 앞으로 일어날 일(`Guide`)을 둔다 (`FORUM-013`).
+- **지금 할 일은 하나다**: 한 화면의 강조 단추는 하나, 말을 보태는 칸도 하나다. 드물게 쓰는 것은 접어 두고, 안내 문구를 늘려 풀지 않는다 (`ADR-0027`).
+- **결론이 먼저다**: 추천안 → 비교 → 확인할 것 순서로 보이고, 점수의 근거와 의견 전문은 펼쳐서 본다.
+- **어디쯤인지 늘 보인다**: 단계가 있는 일은 `Steps` 하나로 그린다. 단계는 지금 보이는 내용을 따르고, 서버가 먼저 넘어가도 앞서 나가지 않는다.
 - **말은 끝까지 보인다**: 한 단 화면에서는 발언을 안쪽 스크롤에 가두지 않는다.
 - **기본 부품을 드러내지 않는다**: 목록·슬라이더·접기 표시는 `web/src/ui/`와 `web/src/ui/styles/`의 부품을 쓴다.
 - **움직임은 원인을 설명할 때만**: 나온 자리에서 나타나고 같은 길로 사라지며, 도중에 뒤집을 수 있다. 움직임 줄이기에서는 자리 이동을 없앤다.
@@ -39,10 +43,12 @@
   - `overlay.ts`: DOM 입력·글자 오버레이.
   - `pixelStage.ts`: 무대 공개 창구.
 - 첫 화면과 로그인: `web/src/LobbyApp.tsx`·`web/src/LoginApp.tsx`(조립), `web/src/lobby/`(부품). 주소와 화면의 짝은 `web/src/screens.ts` 하나에 둔다.
-- 방 화면: `web/src/RoomApp.tsx`(조립), `web/src/useRooms.ts`(상태), `web/src/room/`(부품). 포럼 화면과 코드를 나누고, 함께 쓰는 창과 쟁점 줄은 `web/src/hud/`에 둔다.
+- 방 화면: `web/src/RoomApp.tsx`(조립), `web/src/useRooms.ts`(상태), `web/src/room/`(부품). 포럼 화면과 코드를 나누고, 함께 쓰는 창과 쟁점 줄은 `web/src/hud/`에 둔다. 눌러야 열리는 창은 `RoomDialogs.tsx`에 모은다.
+- 나중에 받는 조각: `web/src/later.tsx` 하나로 만든다. 첫 화면에 필요 없는 창과 탭(`JoinPanel`, `RoomDialogs`, `lobby/dialogs.ts`)은 첫 그림 뒤에 받는다.
 - 공용 화면 부품: `web/src/ui/` (포럼을 모르는 부품), 토큰·재질·움직임: `web/src/ui/styles/`
 - 상태 및 연결:
   - 세션 상태: `web/src/useForumSession.ts`, 서버 동작: `web/src/sessionActions.ts`
+  - 재생 규칙: `web/src/playback.ts`(순수 함수), 스냅샷에서 화면 값 뽑기: `web/src/snapshotViews.ts`
   - 무대 연결: `web/src/useStage.ts`
   - 스냅샷 병합 규칙: `web/src/sync/snapshot.ts`
   - 요청과 재연결: `web/src/sync/request.ts`, `web/src/sync/liveSocket.ts` (포럼과 방이 함께 쓴다)

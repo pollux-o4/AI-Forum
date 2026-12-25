@@ -27,7 +27,7 @@ export const Pause: Story = {
   args: { moment: "opening" },
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(await canvas.findByRole("button", { name: "일시정지" }));
-    await expect(await canvas.findByRole("button", { name: "재개" })).toBeVisible();
+    await expect(await canvas.findByRole("button", { name: "재생" })).toBeVisible();
   },
 };
 ```
