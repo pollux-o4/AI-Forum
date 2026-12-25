@@ -156,16 +156,9 @@ func TestE2EForumSessionWebSocketAndSQLite(t *testing.T) {
 		return data
 	}
 
-	// 1. Presets endpoint
-	presetsRaw := doJSON(http.MethodGet, "/api/presets", nil, http.StatusOK)
-	var presets []httpadapter.PresetDTO
-	if err := json.Unmarshal(presetsRaw, &presets); err != nil || len(presets) == 0 {
-		t.Fatalf("expected non-empty presets, err=%v body=%s", err, string(presetsRaw))
-	}
-
 	// 2. Create session from preset
 	createRaw := doJSON(http.MethodPost, "/api/sessions", map[string]any{
-		"preset_id":    presets[0].ID,
+		"preset_id":    presetDTOs[0].ID,
 		"control_mode": domain.ModeManualIntervention,
 	}, http.StatusCreated)
 	var snap domain.SessionSnapshot
@@ -220,7 +213,7 @@ func TestE2EForumSessionWebSocketAndSQLite(t *testing.T) {
 		t.Fatalf("unmarshal qa item: %v", err)
 	}
 	doJSON(http.MethodPost, "/api/sessions/"+sid+"/qa/"+qaItem.ID+"/contributions", map[string]any{
-		"author_id": presets[0].Participants[0].ID,
+		"author_id": presetDTOs[0].Participants[0].ID,
 		"kind":      domain.ContributionExperience,
 		"body":      "CI 단계에서 SAST와 SBOM 검사를 의무화하는 사례가 늘고 있습니다.",
 	}, http.StatusCreated)
@@ -235,7 +228,7 @@ func TestE2EForumSessionWebSocketAndSQLite(t *testing.T) {
 		t.Fatalf("a viewer signed as a panelist: %+v", voted.Contributions)
 	}
 	doJSON(http.MethodPost, "/api/sessions/"+sid+"/qa/"+qaItem.ID+"/answer", map[string]any{
-		"speaker_id":         presets[0].Participants[0].ID,
+		"speaker_id":         presetDTOs[0].Participants[0].ID,
 		"elevated_synthesis": "보안 검증은 CI 단계 자동화와 예외 승인 체계를 결합해 운영해야 합니다.",
 	}, http.StatusOK)
 
@@ -290,7 +283,6 @@ func TestRouteInvalidBodiesTable(t *testing.T) {
 		wantSubstr string
 	}{
 		{"list sessions ok", http.MethodGet, "/api/sessions", "", http.StatusOK, "[]"},
-		{"list presets ok", http.MethodGet, "/api/presets", "", http.StatusOK, "[]"},
 		{"create session invalid json", http.MethodPost, "/api/sessions", "{", http.StatusBadRequest, `"error"`},
 		{"create session missing topic", http.MethodPost, "/api/sessions", `{}`, http.StatusBadRequest, "topic is required"},
 		{"get snapshot missing", http.MethodGet, "/api/sessions/missing/snapshot", "", http.StatusNotFound, `"error"`},

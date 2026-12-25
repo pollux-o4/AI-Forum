@@ -22,6 +22,21 @@ func (h *apiHandler) registerRoomRoutes(mux *http.ServeMux) {
 		Title string `json:"title"`
 		Auto  bool   `json:"auto"`
 	}
+	mux.HandleFunc("GET /api/rooms/boot", func(w http.ResponseWriter, r *http.Request) {
+		account, ownerID, ok := h.firstAccount(w, r)
+		if !ok {
+			return
+		}
+		list, err := rooms.List(r.Context(), ownerID)
+		if err != nil {
+			writeStatusError(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{
+			"account": account,
+			"rooms":   append([]domain.Room{}, list...),
+		})
+	})
 	mux.HandleFunc("GET /api/rooms", asOwner(func(r *http.Request, owner string, _ struct{}) (any, error) {
 		list, err := rooms.List(r.Context(), owner)
 		return map[string]any{"rooms": append([]domain.Room{}, list...)}, err
@@ -35,6 +50,13 @@ func (h *apiHandler) registerRoomRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("PUT /api/rooms/{id}", asOwner(func(r *http.Request, owner string, req settings) (any, error) {
 		return rooms.Configure(r.Context(), owner, r.PathValue("id"), req.Title, req.Auto)
 	}))
+	mux.HandleFunc("DELETE /api/rooms/{id}", func(w http.ResponseWriter, r *http.Request) {
+		account, ok := signedInAccount(w, r)
+		if !ok {
+			return
+		}
+		writeDone(w, rooms.Delete(r.Context(), account.ID, r.PathValue("id")))
+	})
 	mux.HandleFunc("POST /api/rooms/{id}/ais", asOwner(func(r *http.Request, owner string, req named) (any, error) {
 		return rooms.AddAI(r.Context(), owner, r.PathValue("id"), req.Name, req.App)
 	}))

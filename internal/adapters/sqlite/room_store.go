@@ -60,6 +60,11 @@ func (s *Store) UpdateRoom(ctx context.Context, room domain.Room) error {
 	return nil
 }
 
+// DeleteRoom removes a room. The schema takes its posts and seats with it.
+func (s *Store) DeleteRoom(ctx context.Context, roomID string) error {
+	return deleteOne(ctx, s.db, `DELETE FROM rooms WHERE id = ?`, roomID)
+}
+
 // AppendPosts stores all posts in one transaction. A seq already taken returns domain.ErrPostConflict.
 func (s *Store) AppendPosts(ctx context.Context, roomID string, posts ...domain.Post) error {
 	if len(posts) == 0 {

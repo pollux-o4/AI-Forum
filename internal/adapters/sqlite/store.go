@@ -20,17 +20,16 @@ type Store struct {
 }
 
 type readStmts struct {
-	getSession              *sql.Stmt
-	loadParticipants        *sql.Stmt
-	listSessions            *sql.Stmt
-	listSessionParticipants *sql.Stmt
-	loadDiscussionFrame     *sql.Stmt
-	loadIssueSummaries      *sql.Stmt
-	listStageEvents         *sql.Stmt
-	loadQaItems             *sql.Stmt
-	loadQaComments          *sql.Stmt
-	loadProceedings         *sql.Stmt
-	listPosts               *sql.Stmt
+	getSession          *sql.Stmt
+	loadParticipants    *sql.Stmt
+	sessionSpaces       *sql.Stmt
+	loadDiscussionFrame *sql.Stmt
+	loadIssueSummaries  *sql.Stmt
+	listStageEvents     *sql.Stmt
+	loadQaItems         *sql.Stmt
+	loadQaComments      *sql.Stmt
+	loadProceedings     *sql.Stmt
+	listPosts           *sql.Stmt
 }
 
 func (rs *readStmts) prepare(db *sql.DB) error {
@@ -41,8 +40,7 @@ func (rs *readStmts) prepare(db *sql.DB) error {
 	}{
 		{&rs.getSession, `SELECT` + sessionSelectCols + ` FROM sessions WHERE id = ?`},
 		{&rs.loadParticipants, `SELECT id, name, role, subtopic, perspective_domain, perspective_lens, perspective_stance, provocation_level FROM participants WHERE session_id = ? ORDER BY position ASC, id ASC`},
-		{&rs.listSessions, `SELECT` + sessionSelectCols + ` FROM sessions WHERE owner_id = ? ORDER BY created_at DESC, id ASC`},
-		{&rs.listSessionParticipants, `SELECT session_id, id, name, role, subtopic, perspective_domain, perspective_lens, perspective_stance, provocation_level FROM participants WHERE session_id IN (SELECT id FROM sessions WHERE owner_id = ?) ORDER BY session_id ASC, position ASC, id ASC`},
+		{&rs.sessionSpaces, `SELECT id, topic, status, current_stage, venue_theme, updated_at FROM sessions WHERE owner_id = ? ORDER BY updated_at DESC, id ASC`},
 		{&rs.loadDiscussionFrame, `SELECT id, session_id, schema_version, framed_by, core_questions_json, scope_and_rules_json, subtopics_json, tension_axes_json, created_at FROM discussion_frames WHERE session_id = ?`},
 		{&rs.loadIssueSummaries, `SELECT id, schema_version, speaker_id, subtopic, summary, evidence_json, issues_json, created_at FROM issue_summaries WHERE session_id = ? ORDER BY created_at ASC, id ASC`},
 		{&rs.listStageEvents, `SELECT id, schema_version, seq, phase_id, stage, speaker_id, speech_act, target_id, issue_id, summary, body, inner_thought, choreography_json, token_count, timestamp FROM stage_events WHERE session_id = ? AND seq > ? ORDER BY seq ASC`},
@@ -66,8 +64,7 @@ func (rs *readStmts) close() {
 	for _, stmt := range []*sql.Stmt{
 		rs.getSession,
 		rs.loadParticipants,
-		rs.listSessions,
-		rs.listSessionParticipants,
+		rs.sessionSpaces,
 		rs.loadDiscussionFrame,
 		rs.loadIssueSummaries,
 		rs.listStageEvents,
@@ -80,6 +77,18 @@ func (rs *readStmts) close() {
 			_ = stmt.Close()
 		}
 	}
+}
+
+// deleteOne runs a DELETE that names one row, or returns domain.ErrNotFound when there is none.
+func deleteOne(ctx context.Context, db *sql.DB, query string, args ...any) error {
+	res, err := db.ExecContext(ctx, query, args...)
+	if err != nil {
+		return fmt.Errorf("delete: %w", err)
+	}
+	if n, err := res.RowsAffected(); err != nil || n > 0 {
+		return err
+	}
+	return domain.ErrNotFound
 }
 
 var _ domain.ForumStore = (*Store)(nil)

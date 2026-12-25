@@ -16,8 +16,17 @@ const (
 	accountCookieAge = 365 * 24 * 60 * 60
 	accountPath      = "/api/account"
 	bootPath         = "/api/boot"
+	homePath         = "/api/home"
+	roomsBootPath    = "/api/rooms/boot"
 	billingEventPath = "/api/billing/events"
 )
+
+var opensAccount = map[string]bool{
+	accountPath:   true,
+	bootPath:      true,
+	homePath:      true,
+	roomsBootPath: true,
+}
 
 type accountCtxKey struct{}
 
@@ -39,14 +48,41 @@ func signedInAccount(w http.ResponseWriter, r *http.Request) (domain.Account, bo
 	return account, ok
 }
 
-// anonymousAPI lists the routes that work without an account: health and the public catalog, the
+// firstAccount is the account part of every screen's first response. Without accounts it is empty.
+func (h *apiHandler) firstAccount(w http.ResponseWriter, r *http.Request) (view *accountView, ownerID string, ok bool) {
+	w.Header().Set("Cache-Control", "no-store")
+	if h.opts.Accounts == nil {
+		return nil, "", true
+	}
+	account, ok := signedInAccount(w, r)
+	if !ok {
+		return nil, "", false
+	}
+	v, err := h.accountView(r.Context(), account)
+	if err != nil {
+		writeStatusError(w, err)
+		return nil, "", false
+	}
+	return &v, account.ID, true
+}
+
+// writeDone answers a request that leaves nothing to show.
+func writeDone(w http.ResponseWriter, err error) {
+	if err != nil {
+		writeStatusError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// anonymousAPI lists the routes that work without an account: health, the
 // payment webhook (signed instead), restoring an account from its key, and reading a forum by its link.
 func anonymousAPI(r *http.Request) bool {
 	if r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/api/sessions/") {
 		return !strings.HasSuffix(r.URL.Path, "/guests")
 	}
 	switch r.URL.Path {
-	case "/api/health", "/api/presets", billingEventPath, "/api/account/restore":
+	case "/api/health", billingEventPath, "/api/account/restore":
 		return true
 	}
 	return false
@@ -85,7 +121,7 @@ func (h *apiHandler) accountGate(next http.Handler) http.Handler {
 		account, err := h.opts.Accounts.Find(ctx, accountKey(r))
 		switch {
 		case err == nil:
-		case errors.Is(err, domain.ErrNotFound) && r.Method == http.MethodGet && (r.URL.Path == accountPath || r.URL.Path == bootPath):
+		case errors.Is(err, domain.ErrNotFound) && r.Method == http.MethodGet && opensAccount[r.URL.Path]:
 			// Only the request a page sends first opens an account. Its other first requests are refused below,
 			// so a burst of parallel requests does not open several accounts.
 			if err := h.limits.newcomers.Allow(app.VisitorKey(r.RemoteAddr)); err != nil {

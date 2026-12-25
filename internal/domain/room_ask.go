@@ -68,6 +68,21 @@ type Ask struct {
 	Stopped   bool      `json:"stopped,omitempty"`
 	// Plans says who would do what for each option. It is there only while the user is choosing.
 	Plans map[string][]JobPlan `json:"plans,omitempty"`
+	// Yours is derived for display: true when the ask waits for the owner's answer.
+	Yours bool `json:"yours,omitempty"`
+}
+
+// NeedsOwner reports whether this ask is waiting for the owner to choose, confirm or unblock.
+func (a *Ask) NeedsOwner() bool {
+	if a.Stage == AskChoose {
+		return true
+	}
+	if a.Stage != AskWork {
+		return false
+	}
+	return slices.ContainsFunc(a.Jobs, func(j Job) bool {
+		return j.Status == JobBlocked || j.Status == JobReported
+	})
 }
 
 // Clone copies the ask so that a reader never sees a later change. Decisions and voices are never

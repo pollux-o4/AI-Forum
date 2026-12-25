@@ -224,12 +224,40 @@ func (o *Orchestrator) GetSnapshot(ctx context.Context, sessionID string) (domai
 	return o.store.LoadSessionSnapshot(ctx, sessionID)
 }
 
-// ListSessions returns the forums owned by one account.
-func (o *Orchestrator) ListSessions(ctx context.Context, ownerID string) ([]domain.ForumSession, error) {
+// Spaces lists the account's forums for the lobby.
+func (o *Orchestrator) Spaces(ctx context.Context, ownerID string) ([]domain.Space, error) {
 	if err := o.ensureStore(); err != nil {
 		return nil, err
 	}
-	return o.store.ListSessions(ctx, ownerID)
+	return o.store.SessionSpaces(ctx, ownerID)
+}
+
+// Delete stops auto mode and removes a forum without waiting for an in-flight speech.
+func (o *Orchestrator) Delete(ctx context.Context, sessionID string) error {
+	if err := o.ensureStore(); err != nil {
+		return err
+	}
+	rt := o.runtimeFor(sessionID)
+	rt.mu.Lock()
+	if rt.autoCancel != nil {
+		rt.autoCancel()
+		rt.autoCancel = nil
+	}
+	rt.mu.Unlock()
+
+	rt.sessionMu.Lock()
+	err := o.store.DeleteSession(ctx, sessionID)
+	rt.sessionMu.Unlock()
+	if err != nil {
+		return err
+	}
+
+	o.mu.Lock()
+	if o.runtimes[sessionID] == rt {
+		delete(o.runtimes, sessionID)
+	}
+	o.mu.Unlock()
+	return nil
 }
 
 // GetProceedingsMarkdown returns the Korean Markdown export for a session's proceedings.

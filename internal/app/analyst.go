@@ -31,6 +31,7 @@ type Ledger interface {
 type AnalysisStore interface {
 	SaveAnalysis(ctx context.Context, analysis domain.Analysis) error
 	ListAnalyses(ctx context.Context, ownerID string) ([]domain.Analysis, error)
+	DeleteAnalysis(ctx context.Context, ownerID, id string) error
 }
 
 // Analyst turns opinions into a computed decision (FORUM-004, DATA-002).
@@ -48,6 +49,37 @@ func NewAnalyst(models domain.Completer, ledger Ledger, store AnalysisStore) *An
 // List returns the account's saved analyses, newest first.
 func (a *Analyst) List(ctx context.Context, ownerID string) ([]domain.Analysis, error) {
 	return a.store.ListAnalyses(ctx, ownerID)
+}
+
+// Spaces lists the account's analyses for the lobby.
+func (a *Analyst) Spaces(ctx context.Context, ownerID string) ([]domain.Space, error) {
+	list, err := a.store.ListAnalyses(ctx, ownerID)
+	if err != nil {
+		return nil, err
+	}
+	spaces := make([]domain.Space, 0, len(list))
+	for _, an := range list {
+		pick := ""
+		for _, opt := range an.Decision.Options {
+			if opt.ID == an.Decision.RecommendedID {
+				pick = opt.Title
+				break
+			}
+		}
+		spaces = append(spaces, domain.Space{
+			Kind:  domain.SpaceAnalysis,
+			ID:    an.ID,
+			Title: an.Decision.Topic,
+			At:    an.CreatedAt,
+			Pick:  pick,
+		})
+	}
+	return spaces, nil
+}
+
+// Delete removes one analysis owned by the account, or returns domain.ErrNotFound.
+func (a *Analyst) Delete(ctx context.Context, ownerID, id string) error {
+	return a.store.DeleteAnalysis(ctx, ownerID, id)
 }
 
 // Analyze asks every expert at once, compares the options and saves the result.

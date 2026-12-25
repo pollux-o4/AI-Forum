@@ -53,6 +53,18 @@ func (m *memRoomStore) UpdateRoom(_ context.Context, room domain.Room) error {
 	return nil
 }
 
+func (m *memRoomStore) DeleteRoom(_ context.Context, roomID string) error {
+	defer m.lock()()
+	before := len(m.rooms)
+	m.rooms = slices.DeleteFunc(m.rooms, func(r domain.Room) bool { return r.ID == roomID })
+	if len(m.rooms) == before {
+		return domain.ErrNotFound
+	}
+	delete(m.posts, roomID)
+	m.seats = slices.DeleteFunc(m.seats, func(s domain.RoomSeat) bool { return s.RoomID == roomID })
+	return nil
+}
+
 func (m *memRoomStore) AppendPosts(_ context.Context, id string, posts ...domain.Post) error {
 	defer m.lock()()
 	if err := m.failAppend; err != nil {

@@ -9,35 +9,22 @@ import (
 
 type bootResponse struct {
 	Account  *accountView            `json:"account"`
-	Presets  []PresetDTO             `json:"presets"`
-	Sessions []domain.ForumSession   `json:"sessions"`
+	Sessions []domain.Space          `json:"sessions"`
 	Snapshot *domain.SessionSnapshot `json:"snapshot"`
 }
 
-// handleBoot는 첫 화면에 필요한 네 응답을 한 번에 묶어 왕복을 줄인다.
+// handleBoot는 첫 화면에 필요한 응답을 한 번에 묶어 왕복을 줄인다.
 func (h *apiHandler) handleBoot(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Cache-Control", "no-store")
 	o := h.orch(w)
 	if o == nil {
 		return
 	}
-	ctx := r.Context()
-
-	var account *accountView
-	if h.opts.Accounts != nil {
-		acc, ok := signedInAccount(w, r)
-		if !ok {
-			return
-		}
-		view, err := h.accountView(ctx, acc)
-		if err != nil {
-			writeStatusError(w, err)
-			return
-		}
-		account = &view
+	account, ownerID, ok := h.firstAccount(w, r)
+	if !ok {
+		return
 	}
-
-	sessions, err := h.listSessions(ctx, o)
+	ctx := r.Context()
+	sessions, err := o.Spaces(ctx, ownerID)
 	if err != nil {
 		writeStatusError(w, err)
 		return
@@ -62,7 +49,6 @@ func (h *apiHandler) handleBoot(w http.ResponseWriter, r *http.Request) {
 
 	writeJSON(w, http.StatusOK, bootResponse{
 		Account:  account,
-		Presets:  h.presetList(),
 		Sessions: sessions,
 		Snapshot: snapshot,
 	})

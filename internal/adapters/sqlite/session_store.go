@@ -168,63 +168,47 @@ func (s *Store) loadParticipants(ctx context.Context, sessionID string) ([]domai
 	return out, rows.Err()
 }
 
-// ListSessions returns the owner's sessions ordered by created_at DESC, id ASC.
-func (s *Store) ListSessions(ctx context.Context, ownerID string) ([]domain.ForumSession, error) {
-	sessions, err := s.listSessionRows(ctx, ownerID)
+// SessionSpaces returns the owner's forum summaries for the lobby without loading participants or blueprints.
+func (s *Store) SessionSpaces(ctx context.Context, ownerID string) ([]domain.Space, error) {
+	rows, err := s.stmts.sessionSpaces.QueryContext(ctx, ownerID)
 	if err != nil {
-		return nil, err
-	}
-	if len(sessions) == 0 {
-		return []domain.ForumSession{}, nil
-	}
-
-	idxByID := make(map[string]int, len(sessions))
-	for i := range sessions {
-		idxByID[sessions[i].ID] = i
-	}
-	prows, err := s.stmts.listSessionParticipants.QueryContext(ctx, ownerID)
-	if err != nil {
-		return nil, fmt.Errorf("query all participants: %w", err)
-	}
-	defer prows.Close()
-	var (
-		sessID string
-		p      domain.Participant
-		role   string
-	)
-	for prows.Next() {
-		if err := prows.Scan(
-			&sessID, &p.ID, &p.Name, &role, &p.Subtopic,
-			&p.Perspective.Domain, &p.Perspective.Lens, &p.Perspective.Stance, &p.Perspective.ProvocationLevel,
-		); err != nil {
-			return nil, fmt.Errorf("scan participant: %w", err)
-		}
-		if idx, ok := idxByID[sessID]; ok {
-			p.Role = domain.ParticipantRole(role)
-			sessions[idx].Participants = append(sessions[idx].Participants, p)
-		}
-	}
-	if err := prows.Err(); err != nil {
-		return nil, err
-	}
-	return sessions, nil
-}
-
-func (s *Store) listSessionRows(ctx context.Context, ownerID string) ([]domain.ForumSession, error) {
-	rows, err := s.stmts.listSessions.QueryContext(ctx, ownerID)
-	if err != nil {
-		return nil, fmt.Errorf("query sessions: %w", err)
+		return nil, fmt.Errorf("query session spaces: %w", err)
 	}
 	defer rows.Close()
-	var sessions []domain.ForumSession
+	out := []domain.Space{}
 	for rows.Next() {
-		sess, err := scanSession(rows.Scan)
-		if err != nil {
-			return nil, err
+		var (
+			sp                   domain.Space
+			status, stage, venue string
+			updatedAt            string
+		)
+		if err := rows.Scan(&sp.ID, &sp.Title, &status, &stage, &venue, &updatedAt); err != nil {
+			return nil, fmt.Errorf("scan session space: %w", err)
 		}
-		sessions = append(sessions, sess)
+		sp.Kind = domain.SpaceForum
+		sp.Status = domain.SessionStatus(status)
+		sp.Stage = domain.Stage(stage)
+		if venue == "" {
+			sp.Venue = domain.DefaultVenueTheme()
+		} else {
+			sp.Venue = domain.VenueTheme(venue)
+		}
+		if sp.At, err = parseTime(updatedAt); err != nil {
+			return nil, fmt.Errorf("parse session updated_at: %w", err)
+		}
+		out = append(out, sp)
 	}
-	return sessions, rows.Err()
+	return out, rows.Err()
+}
+
+// DeleteSession removes a forum. The schema takes everything that belongs to it (ON DELETE CASCADE)
+// and keeps credit_ledger, so what was spent stays spent.
+func (s *Store) DeleteSession(ctx context.Context, sessionID string) error {
+	if err := deleteOne(ctx, s.db, `DELETE FROM sessions WHERE id = ?`, sessionID); err != nil {
+		return err
+	}
+	s.timeline.delete(sessionID)
+	return nil
 }
 
 // CountCall adds one model call to the forum in a single statement, so parallel speakers cannot

@@ -57,7 +57,8 @@ type EventBroadcaster interface {
 type ForumStore interface {
 	SaveSession(ctx context.Context, session ForumSession) error
 	GetSession(ctx context.Context, sessionID string) (ForumSession, error)
-	ListSessions(ctx context.Context, ownerID string) ([]ForumSession, error)
+	SessionSpaces(ctx context.Context, ownerID string) ([]Space, error)
+	DeleteSession(ctx context.Context, sessionID string) error
 	SaveDiscussionFrame(ctx context.Context, frame DiscussionFrame) error
 	SaveIssueSummary(ctx context.Context, summary IssueSummary) error
 	AppendStageEvent(ctx context.Context, event StageEvent) error
@@ -126,6 +127,7 @@ type AccountStore interface {
 	AdoptIdentity(ctx context.Context, currentID string, id Identity, at time.Time) (Account, error)
 	SaveAnalysis(ctx context.Context, analysis Analysis) error
 	ListAnalyses(ctx context.Context, ownerID string) ([]Analysis, error)
+	DeleteAnalysis(ctx context.Context, ownerID, id string) error
 }
 
 // PlanChange is a verified event from the payment provider.

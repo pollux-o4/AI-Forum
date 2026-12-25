@@ -128,6 +128,8 @@ type RoomStore interface {
 	RoomsOf(ctx context.Context, ownerID string) ([]Room, error)
 	// UpdateRoom saves the title and the auto setting.
 	UpdateRoom(ctx context.Context, room Room) error
+	// DeleteRoom removes the room together with its posts and seats.
+	DeleteRoom(ctx context.Context, roomID string) error
 	// AppendPosts stores all posts or none. A number already taken is ErrPostConflict.
 	AppendPosts(ctx context.Context, roomID string, posts ...Post) error
 	ListPosts(ctx context.Context, roomID string) ([]Post, error)

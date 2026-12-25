@@ -276,3 +276,8 @@ ORDER BY created_at DESC, id DESC LIMIT ?`,
 			return a, nil
 		})
 }
+
+// DeleteAnalysis removes an analysis owned by ownerID, or returns domain.ErrNotFound.
+func (s *Store) DeleteAnalysis(ctx context.Context, ownerID, id string) error {
+	return deleteOne(ctx, s.db, `DELETE FROM analyses WHERE id = ? AND owner_id = ?`, id, ownerID)
+}

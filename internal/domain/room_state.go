@@ -3,12 +3,14 @@ package domain
 import (
 	"slices"
 	"strings"
+	"time"
 	"unicode/utf8"
 )
 
 // RoomState is the log applied from the beginning. Only Apply changes it.
 type RoomState struct {
 	Seq  int64
+	At   time.Time // timestamp of the last applied post
 	AIs  []RoomAI
 	Asks []*Ask
 	// Names keeps every AI that ever joined, so the history stays readable after one leaves.
@@ -53,7 +55,7 @@ func (s *RoomState) Apply(p Post) error {
 	if err := apply(s, p); err != nil {
 		return err
 	}
-	s.Seq = p.Seq
+	s.Seq, s.At = p.Seq, p.At
 	s.open = slices.DeleteFunc(s.open, func(a *Ask) bool { return a.Stage == AskClosed })
 	return nil
 }

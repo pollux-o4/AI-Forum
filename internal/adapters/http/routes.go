@@ -36,6 +36,7 @@ type HandlerOptions struct {
 	Analyst  *app.Analyst
 	Guests   Inviter
 	Rooms    *app.Rooms
+	Lobby    *app.Lobby
 	RoomMCP  http.Handler            // where a room's AIs connect, at /mcp/room/{key}
 	Identity domain.IdentityProvider // nil: no sign-in buttons
 	// HostedReady says a model provider is configured, so "engine": "hosted" is honoured.
@@ -58,10 +59,10 @@ func NewHandlerWithOptions(svc *app.Service, staticFS fs.FS, opts HandlerOptions
 		writeJSON(w, http.StatusOK, svc.Health())
 	})
 	mux.HandleFunc("GET /api/boot", h.handleBoot)
-	mux.HandleFunc("GET /api/presets", h.handleListPresets)
 	mux.HandleFunc("GET /api/sessions", h.handleListSessions)
 	mux.HandleFunc("POST /api/sessions", h.handleCreateSession)
 	mux.HandleFunc("GET /api/sessions/{id}/snapshot", h.handleGetSnapshot)
+	mux.HandleFunc("DELETE /api/sessions/{id}", h.owned(h.handleDeleteSession))
 	mux.HandleFunc("POST /api/sessions/{id}/start", h.owned(h.handleStartSession))
 	mux.HandleFunc("POST /api/sessions/{id}/step", h.owned(h.handleStepNext))
 	mux.HandleFunc("POST /api/sessions/{id}/mode", h.owned(h.handleSetMode))
@@ -86,6 +87,9 @@ func NewHandlerWithOptions(svc *app.Service, staticFS fs.FS, opts HandlerOptions
 
 	if opts.Rooms != nil {
 		h.registerRoomRoutes(mux)
+	}
+	if opts.Lobby != nil {
+		h.registerHomeRoutes(mux)
 	}
 	if opts.RoomMCP != nil {
 		mux.Handle("/mcp/room/{key}", opts.RoomMCP)

@@ -104,6 +104,7 @@ func serve(ctx context.Context, addr, dbPath string, pace time.Duration, freePoo
 		Analyst:     analyst,
 		Guests:      guests,
 		Rooms:       rooms,
+		Lobby:       app.NewLobby(orch, rooms, analyst),
 		RoomMCP:     mcp.NewRoomServer(rooms, mcp.WithRateLimiter(mcpCalls)),
 		Identity:    signIn,
 		HostedReady: pool != nil,
@@ -170,7 +171,7 @@ func listen(ctx context.Context, addr string, handler http.Handler) error {
 
 // openDemoForum gives a new account something to watch before it spends anything.
 func openDemoForum(ctx context.Context, orch *app.Orchestrator, ownerID string) error {
-	owned, err := orch.ListSessions(ctx, ownerID)
+	owned, err := orch.Spaces(ctx, ownerID)
 	if err != nil || len(owned) > 0 {
 		return err
 	}

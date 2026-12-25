@@ -44,14 +44,40 @@ func (m *memStore) GetSession(_ context.Context, id string) (domain.ForumSession
 	return s, nil
 }
 
-func (m *memStore) ListSessions(_ context.Context, _ string) ([]domain.ForumSession, error) {
+func (m *memStore) SessionSpaces(_ context.Context, ownerID string) ([]domain.Space, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	out := make([]domain.ForumSession, 0, len(m.sessions))
+	out := make([]domain.Space, 0, len(m.sessions))
 	for _, s := range m.sessions {
-		out = append(out, s)
+		if s.OwnerID != ownerID {
+			continue
+		}
+		out = append(out, domain.Space{
+			Kind:   domain.SpaceForum,
+			ID:     s.ID,
+			Title:  s.Topic,
+			At:     s.UpdatedAt,
+			Status: s.Status,
+			Stage:  s.CurrentStage,
+			Venue:  s.VenueTheme,
+		})
 	}
 	return out, nil
+}
+
+func (m *memStore) DeleteSession(_ context.Context, id string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if _, ok := m.sessions[id]; !ok {
+		return domain.ErrNotFound
+	}
+	delete(m.sessions, id)
+	delete(m.frames, id)
+	delete(m.summaries, id)
+	delete(m.events, id)
+	delete(m.qaItems, id)
+	delete(m.proceedings, id)
+	return nil
 }
 
 func (m *memStore) SaveDiscussionFrame(_ context.Context, f domain.DiscussionFrame) error {

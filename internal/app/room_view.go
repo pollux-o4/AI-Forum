@@ -56,7 +56,9 @@ func (l *liveRoom) view() RoomView {
 		v.AIs = append(v.AIs, l.aiView(ai))
 	}
 	for _, a := range l.state.Asks[max(0, len(l.state.Asks)-roomViewAsks):] {
-		v.Asks = append(v.Asks, a.Clone())
+		c := a.Clone()
+		c.Yours = c.NeedsOwner()
+		v.Asks = append(v.Asks, c)
 	}
 	for _, a := range l.state.Open() {
 		if missing := a.Missing(); len(missing) > 0 {

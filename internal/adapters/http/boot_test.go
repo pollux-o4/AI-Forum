@@ -33,7 +33,6 @@ func TestBootMatchesIndividualEndpoints(t *testing.T) {
 
 	want := map[string]json.RawMessage{
 		"account":  mustGetRaw(t, srv, client, "/api/account"),
-		"presets":  mustGetRaw(t, srv, client, "/api/presets"),
 		"sessions": mustGetRaw(t, srv, client, "/api/sessions"),
 		"snapshot": mustGetRaw(t, srv, client, "/api/sessions/"+sessionID+"/snapshot"),
 	}
@@ -61,41 +60,29 @@ func TestBootMatchesIndividualEndpoints(t *testing.T) {
 	}
 }
 
-func TestBootNewVisitorAndMissingForum(t *testing.T) {
-	srv := newAccountServer(t, fakeBilling{}, nil)
-	client := visitor(t)
+func TestBootMissingForum(t *testing.T) {
+	srv := newAccountServer(t, nil, nil)
+	missing := srv.do(t, visitor(t), http.MethodGet, "/api/boot?session=does-not-exist", nil, nil)
+	if missing.status != http.StatusOK || !bytes.Contains(missing.body, []byte(`"snapshot":null`)) {
+		t.Fatalf("missing forum: want 200 with a null snapshot, got %d %s", missing.status, missing.body)
+	}
+}
 
-	res := srv.do(t, client, http.MethodGet, "/api/boot", nil, nil)
-	if res.status != http.StatusOK {
-		t.Fatalf("first GET /api/boot status=%d body=%s", res.status, res.body)
-	}
-	if cc := res.header.Get("Cache-Control"); cc != "no-store" {
-		t.Fatalf("Cache-Control=%q, want no-store", cc)
-	}
-	if setCookie := res.header.Get("Set-Cookie"); setCookie == "" {
-		t.Fatalf("expected account cookie on first GET /api/boot")
-	}
-	var first map[string]json.RawMessage
-	if err := json.Unmarshal(res.body, &first); err != nil {
-		t.Fatalf("unmarshal first boot: %v", err)
-	}
-	if string(bytes.TrimSpace(first["snapshot"])) != "null" {
-		t.Fatalf("expected null snapshot with no sessions, got %s", first["snapshot"])
-	}
-	if string(bytes.TrimSpace(first["account"])) == "null" {
-		t.Fatalf("expected opened account, got null")
-	}
-
-	missing := srv.do(t, client, http.MethodGet, "/api/boot?session=does-not-exist", nil, nil)
-	if missing.status != http.StatusOK {
-		t.Fatalf("missing session GET /api/boot status=%d body=%s", missing.status, missing.body)
-	}
-	var second map[string]json.RawMessage
-	if err := json.Unmarshal(missing.body, &second); err != nil {
-		t.Fatalf("unmarshal missing boot: %v", err)
-	}
-	if string(bytes.TrimSpace(second["snapshot"])) != "null" {
-		t.Fatalf("expected null snapshot for missing session, got %s", second["snapshot"])
+// FORUM-006, FORUM-010, PERF-001. 어느 화면으로 처음 오든 응답 하나가 계정을 열고, 브라우저에 남지 않는다.
+func TestForum010EveryScreenOpensWithOneAnswer(t *testing.T) {
+	srv := newAccountServer(t, nil, nil)
+	for path, empty := range map[string]string{
+		"/api/home":       `"spaces":[]`,
+		"/api/boot":       `"sessions":[]`,
+		"/api/rooms/boot": `"rooms":[]`,
+	} {
+		first := srv.do(t, visitor(t), http.MethodGet, path, nil, nil)
+		if first.status != http.StatusOK || first.header.Get("Cache-Control") != "no-store" || cookieValue(first.header) == "" {
+			t.Errorf("%s: want 200, no-store and a key, got %d %v", path, first.status, first.header)
+		}
+		if !bytes.Contains(first.body, []byte(`"allowance"`)) || !bytes.Contains(first.body, []byte(empty)) {
+			t.Errorf("%s: want the account and %s, got %s", path, empty, first.body)
+		}
 	}
 }
 

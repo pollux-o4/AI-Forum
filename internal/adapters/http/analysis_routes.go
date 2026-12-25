@@ -9,6 +9,7 @@ import (
 func (h *apiHandler) registerAnalysisRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/analyses", h.handleListAnalyses)
 	mux.HandleFunc("POST /api/analyses", h.handleAnalyze)
+	mux.HandleFunc("DELETE /api/analyses/{id}", h.handleDeleteAnalysis)
 }
 
 func (h *apiHandler) handleListAnalyses(w http.ResponseWriter, r *http.Request) {
@@ -46,4 +47,12 @@ func (h *apiHandler) handleAnalyze(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusCreated, analysis)
+}
+
+func (h *apiHandler) handleDeleteAnalysis(w http.ResponseWriter, r *http.Request) {
+	account, ok := signedInAccount(w, r)
+	if !ok {
+		return
+	}
+	writeDone(w, h.opts.Analyst.Delete(r.Context(), account.ID, r.PathValue("id")))
 }

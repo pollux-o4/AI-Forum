@@ -63,11 +63,14 @@ func newAccountServer(t *testing.T, billing domain.BillingGateway, guests httpad
 	svc.SetOrchestrator(orch)
 
 	accounts := app.NewAccounts(store, billing, app.WithClock(time.Now))
+	rooms := app.NewRooms(store, hub)
 	handler := httpadapter.NewHandlerWithOptions(svc, fstest.MapFS{}, httpadapter.HandlerOptions{
 		Hub:         hub,
 		BuildLineup: mock.BuildLineupForTopic,
 		Accounts:    accounts,
 		Guests:      guests,
+		Rooms:       rooms,
+		Lobby:       app.NewLobby(orch, rooms),
 	})
 	srv := httptest.NewServer(handler)
 	t.Cleanup(srv.Close)
@@ -205,6 +208,16 @@ func TestForum006OnlyTheOpenerChangesAForum(t *testing.T) {
 	}
 	if list := s.do(t, guest, http.MethodGet, "/api/sessions", nil, nil); strings.Contains(string(list.body), snap.Session.ID) {
 		t.Fatal("list must return only the account's own forums")
+	}
+
+	// FORUM-010: only the opener deletes, and only once.
+	for _, step := range []struct {
+		who  *http.Client
+		want int
+	}{{guest, http.StatusForbidden}, {owner, http.StatusNoContent}, {owner, http.StatusNotFound}} {
+		if got := s.do(t, step.who, http.MethodDelete, path, nil, nil); got.status != step.want {
+			t.Fatalf("delete: want %d, got %d %s", step.want, got.status, got.body)
+		}
 	}
 }
 

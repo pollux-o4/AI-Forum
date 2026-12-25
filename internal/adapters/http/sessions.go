@@ -13,38 +13,13 @@ import (
 	"ai-forum/internal/domain"
 )
 
-func (h *apiHandler) presetList() []PresetDTO {
-	if h.opts.Presets == nil {
-		return []PresetDTO{}
-	}
-	return h.opts.Presets
-}
-
-func (h *apiHandler) handleListPresets(w http.ResponseWriter, _ *http.Request) {
-	writeJSON(w, http.StatusOK, h.presetList())
-}
-
-func (h *apiHandler) listSessions(ctx context.Context, o *app.Orchestrator) ([]domain.ForumSession, error) {
-	owner := ""
-	if account, ok := accountFrom(ctx); ok {
-		owner = account.ID
-	}
-	sessions, err := o.ListSessions(ctx, owner)
-	if err != nil {
-		return nil, err
-	}
-	if sessions == nil {
-		return []domain.ForumSession{}, nil
-	}
-	return sessions, nil
-}
-
 func (h *apiHandler) handleListSessions(w http.ResponseWriter, r *http.Request) {
 	o := h.orch(w)
 	if o == nil {
 		return
 	}
-	sessions, err := h.listSessions(r.Context(), o)
+	account, _ := accountFrom(r.Context())
+	sessions, err := o.Spaces(r.Context(), account.ID)
 	if err != nil {
 		writeStatusError(w, err)
 		return
@@ -115,6 +90,14 @@ func (h *apiHandler) handleGetSnapshot(w http.ResponseWriter, r *http.Request) {
 	callJSON(h, w, r, http.StatusOK, true, func(ctx context.Context, o *app.Orchestrator, r *http.Request, _ struct{}) (any, error) {
 		return o.GetSnapshot(ctx, r.PathValue("id"))
 	})
+}
+
+func (h *apiHandler) handleDeleteSession(w http.ResponseWriter, r *http.Request) {
+	o := h.orch(w)
+	if o == nil {
+		return
+	}
+	writeDone(w, o.Delete(r.Context(), r.PathValue("id")))
 }
 
 func (h *apiHandler) handleStartSession(w http.ResponseWriter, r *http.Request) {

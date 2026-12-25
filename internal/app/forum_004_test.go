@@ -132,6 +132,18 @@ func (s *memAnalyses) SaveAnalysis(_ context.Context, a domain.Analysis) error {
 	return nil
 }
 
+func (s *memAnalyses) DeleteAnalysis(_ context.Context, ownerID, id string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for i, a := range s.items {
+		if a.ID == id && a.OwnerID == ownerID {
+			s.items = append(s.items[:i], s.items[i+1:]...)
+			return nil
+		}
+	}
+	return domain.ErrNotFound
+}
+
 func (s *memAnalyses) ListAnalyses(_ context.Context, owner string) ([]domain.Analysis, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

@@ -72,6 +72,10 @@ func (m *accountMemStore) ListAnalyses(context.Context, string) ([]domain.Analys
 	return nil, nil
 }
 
+func (m *accountMemStore) DeleteAnalysis(context.Context, string, string) error {
+	return domain.ErrNotFound
+}
+
 type fakeBilling struct {
 	event domain.PlanChange
 	ok    bool

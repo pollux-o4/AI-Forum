@@ -47,3 +47,9 @@ func (c *timelineCache) extend(sessionID string, fresh []domain.StageEvent) {
 	}
 	c.forums[sessionID] = run
 }
+
+func (c *timelineCache) delete(sessionID string) {
+	c.mu.Lock()
+	delete(c.forums, sessionID)
+	c.mu.Unlock()
+}

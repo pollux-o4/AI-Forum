@@ -90,6 +90,56 @@ func (r *Rooms) List(ctx context.Context, ownerID string) ([]domain.Room, error)
 	return r.store.RoomsOf(ctx, ownerID)
 }
 
+// Spaces lists the account's rooms for the lobby (FORUM-010). A room that fails to replay still
+// appears with its name and creation time so one broken log does not hide the rest.
+func (r *Rooms) Spaces(ctx context.Context, ownerID string) ([]domain.Space, error) {
+	rooms, err := r.store.RoomsOf(ctx, ownerID)
+	if err != nil {
+		return nil, err
+	}
+	spaces := make([]domain.Space, 0, len(rooms))
+	for _, room := range rooms {
+		space := domain.Space{
+			Kind:  domain.SpaceRoom,
+			ID:    room.ID,
+			Title: room.Title,
+			At:    room.CreatedAt,
+		}
+		_ = r.withRoom(ctx, ownerID, room.ID, func(l *liveRoom) error {
+			if !l.state.At.IsZero() {
+				space.At = l.state.At
+			}
+			for _, ai := range l.state.AIs {
+				space.AIs = append(space.AIs, ai.Name)
+			}
+			open := l.state.Open()
+			space.Open = len(open)
+			for _, a := range open {
+				if a.NeedsOwner() {
+					space.Yours++
+				}
+			}
+			return nil
+		})
+		spaces = append(spaces, space)
+	}
+	return spaces, nil
+}
+
+// Delete removes the owner's room, its log and its seats. Other accounts see ErrNotFound.
+func (r *Rooms) Delete(ctx context.Context, ownerID, roomID string) error {
+	return r.withRoom(ctx, ownerID, roomID, func(l *liveRoom) error {
+		if err := r.store.DeleteRoom(ctx, roomID); err != nil {
+			return err
+		}
+		l.loaded = false
+		close(l.changed)
+		l.changed = make(chan struct{})
+		r.forget(roomID, l)
+		return nil
+	})
+}
+
 // View returns what the owner's screen shows.
 func (r *Rooms) View(ctx context.Context, ownerID, roomID string) (RoomView, error) {
 	var view RoomView
