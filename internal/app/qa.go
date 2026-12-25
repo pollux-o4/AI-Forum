@@ -3,6 +3,7 @@ package app
 import (
 	"ai-forum/internal/domain"
 	"context"
+	"slices"
 	"time"
 )
 
@@ -51,6 +52,54 @@ func (o *Orchestrator) publishQaItem(ctx context.Context, sessionID, qaItemID st
 		o.publish(sessionID, domain.WsQaUpdate, 0, item)
 	}
 	return item, err
+}
+
+// seatAudience adds the scripted questions a forum does not have yet, so it can be repeated safely.
+func (o *Orchestrator) seatAudience(ctx context.Context, session domain.ForumSession) error {
+	if o.audience == nil || session.Engine.Hosted() {
+		return nil
+	}
+	rt := o.runtimeFor(session.ID)
+	rt.qaMu.Lock()
+	defer rt.qaMu.Unlock()
+
+	existing, err := o.store.LoadSessionSnapshot(ctx, session.ID)
+	if err != nil {
+		return err
+	}
+	seen := make(map[string]bool, len(existing.QaItems))
+	for _, it := range existing.QaItems {
+		seen[it.Prompt] = true
+	}
+	nowStr := time.Now().UTC().Format(time.RFC3339Nano)
+	items := []domain.QaBoardItem{}
+	for _, item := range o.audience.Questions(session.Topic) {
+		if seen[item.Prompt] {
+			continue
+		}
+		seen[item.Prompt] = true
+		// Every forum gets the same template, so each needs its own ids.
+		item.ID = ""
+		item.Contributions = slices.Clone(item.Contributions)
+		for k := range item.Contributions {
+			item.Contributions[k].ID = o.nextID("contrib")
+		}
+		prepared := o.prepareQaItem(session.ID, item, nowStr)
+		if err := prepared.Validate(); err != nil {
+			return err
+		}
+		items = append(items, prepared)
+	}
+	if len(items) == 0 {
+		return nil
+	}
+	if err := o.store.SaveQaItems(ctx, items...); err != nil {
+		return err
+	}
+	for _, it := range items {
+		o.publish(session.ID, domain.WsQaUpdate, 0, it)
+	}
+	return nil
 }
 
 // SubmitQaItem creates and persists a new Q&A board item.

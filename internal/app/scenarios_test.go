@@ -164,6 +164,12 @@ func Test_forum_001_gherkin(t *testing.T) {
 				w.pace = time.Second
 				w.waitFunc = func(_ context.Context, d time.Duration) error { waits = append(waits, d); return nil }
 			},
+			"발언을 만들지 못한다": func([]string) {
+				w.Orchestrator.driver = &recordingDriver{fn: func(domain.TurnContext) (domain.SpeechTurn, error) {
+					return domain.SpeechTurn{}, errors.New("no model")
+				}}
+				w.autoPlay(w.ctx, "s")
+			},
 			"연사가 {}자와 {}자를 차례로 말한다": func(a []string) {
 				for i, letters := range a {
 					w.must(w.letRead(w.ctx, speak(fmt.Sprint("speech-", i), w.count(letters))))

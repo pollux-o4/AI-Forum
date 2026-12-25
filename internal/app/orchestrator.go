@@ -22,7 +22,6 @@ type CreateSessionInput struct {
 	ControlMode  domain.ControlMode
 	VenueTheme   domain.VenueTheme
 	InitialFrame *domain.DiscussionFrame
-	SeedQaItems  []domain.QaBoardItem
 }
 
 type sessionRuntime struct {
@@ -92,6 +91,13 @@ func WithWaitFunc(fn func(context.Context, time.Duration) error) OrchestratorOpt
 	}
 }
 
+// Audience asks the questions of a scripted forum, once it has heard the debate (FORUM-013).
+type Audience interface {
+	Questions(topic string) []domain.QaBoardItem
+}
+
+func WithAudience(a Audience) OrchestratorOption { return func(o *Orchestrator) { o.audience = a } }
+
 // Concluder compares the options of a finished forum.
 type Concluder interface {
 	Conclude(ctx context.Context, snap domain.SessionSnapshot) (domain.Decision, error)
@@ -130,6 +136,7 @@ type Orchestrator struct {
 	waitFunc    func(context.Context, time.Duration) error
 	ledger      Ledger
 	concluder   Concluder
+	audience    Audience
 
 	idSeq    atomic.Int64
 	mu       sync.Mutex
@@ -310,6 +317,12 @@ func (o *Orchestrator) speakNext(ctx context.Context, rt *sessionRuntime, snap d
 // advancePhase moves to the next phase once its artifact exists. A nil produced means the user decided.
 func (o *Orchestrator) advancePhase(ctx context.Context, session *domain.ForumSession, produced map[domain.ArtifactKey]bool) error {
 	expectedIdx := session.CurrentPhaseIndex
+	// Questions come first: if saving them fails, the phase has not moved and the next step retries.
+	if next := expectedIdx + 1; next < len(session.Blueprint.Phases) && session.Blueprint.Phases[next].Stage == domain.StageQA {
+		if err := o.seatAudience(ctx, *session); err != nil {
+			return err
+		}
+	}
 	updated, err := o.mutateSession(ctx, session.ID, func(s *domain.ForumSession) error {
 		if s.CurrentPhaseIndex != expectedIdx {
 			// Phase already advanced while waiting for the driver; do not advance twice.

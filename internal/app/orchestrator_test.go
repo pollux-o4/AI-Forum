@@ -55,12 +55,14 @@ func TestForum001LifecycleModeSwitchAndRecovery(t *testing.T) {
 		Topic:        "AI reliability vs velocity",
 		Participants: testParticipants(),
 		ControlMode:  domain.ModeManualIntervention,
-		SeedQaItems: []domain.QaBoardItem{
-			{ID: "q-1", Kind: domain.QuestionDeeper, Prompt: "How do we measure rollback safety?", Upvotes: 3},
-		},
 	})
 	if err != nil {
 		t.Fatalf("CreateSession: %v", err)
+	}
+	if _, err := orch.SubmitQaItem(ctx, "s-1", domain.QaBoardItem{
+		ID: "q-1", Kind: domain.QuestionDeeper, Prompt: "How do we measure rollback safety?", Upvotes: 3,
+	}); err != nil {
+		t.Fatalf("SubmitQaItem: %v", err)
 	}
 	if snap.Session.CurrentStage != domain.StageKeynote {
 		t.Fatalf("expected keynote, got %s", snap.Session.CurrentStage)

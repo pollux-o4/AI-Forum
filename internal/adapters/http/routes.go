@@ -22,7 +22,6 @@ type PresetDTO struct {
 	CoreQuestions []string               `json:"core_questions"`
 	Participants  []domain.Participant   `json:"participants"`
 	DefaultFrame  domain.DiscussionFrame `json:"default_frame"`
-	SeedQaItems   []domain.QaBoardItem   `json:"seed_qa_items"`
 }
 
 // HandlerOptions configures optional inbound adapters injected by the composition root.
@@ -43,8 +42,6 @@ type HandlerOptions struct {
 	Identity domain.IdentityProvider // nil: no sign-in buttons
 	// HostedReady says a model provider is configured, so "engine": "hosted" is honoured.
 	HostedReady bool
-	// NewSessionFor runs once after a new account opens, e.g. to seed a first forum. May be nil.
-	NewSessionFor func(ctx context.Context, account domain.Account)
 }
 
 // NewHandler wires inbound HTTP/API boundaries and SPA static fallback (ADR-0007, ADR-0008).

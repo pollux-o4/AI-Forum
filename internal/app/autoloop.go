@@ -49,7 +49,13 @@ func (o *Orchestrator) autoPlay(ctx context.Context, sessionID string) {
 		if err != nil {
 			if !errors.Is(err, context.Canceled) {
 				log.Printf("auto mode stopped for %s: %v", sessionID, err)
-				o.publish(sessionID, domain.WsError, 0, map[string]string{"error": "발언을 생성하지 못해 일시정지했어요. 자동 진행을 다시 켜면 계속돼요."})
+				if _, err := o.mutateSession(ctx, sessionID, func(s *domain.ForumSession) error {
+					s.Status = domain.StatusPaused
+					return nil
+				}); err != nil {
+					log.Printf("pause %s: %v", sessionID, err)
+				}
+				o.publish(sessionID, domain.WsError, 0, map[string]string{"error": "발언을 생성하지 못해 일시정지했어요. 재생하면 이어서 진행해요."})
 			}
 			return
 		}

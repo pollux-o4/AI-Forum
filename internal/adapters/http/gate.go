@@ -133,9 +133,6 @@ func (h *apiHandler) accountGate(next http.Handler) http.Handler {
 				writeStatusError(w, openErr)
 				return
 			}
-			if h.opts.NewSessionFor != nil {
-				h.opts.NewSessionFor(ctx, opened)
-			}
 			setAccountCookie(w, r, key)
 			account = opened
 		case errors.Is(err, domain.ErrNotFound):

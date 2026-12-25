@@ -19,7 +19,7 @@ type Preset struct {
 	CoreQuestions []string               `json:"core_questions"`
 	Participants  []domain.Participant   `json:"participants"`
 	DefaultFrame  domain.DiscussionFrame `json:"default_frame"`
-	SeedQaItems   []domain.QaBoardItem   `json:"seed_qa_items"`
+	seedQaItems   []domain.QaBoardItem
 	choices       choices
 }
 
@@ -68,7 +68,7 @@ func makePreset(
 			Subtopics:     subtopics,
 			TensionAxes:   slices.Clone(tensionAxes),
 		},
-		SeedQaItems: seedQaItems,
+		seedQaItems: seedQaItems,
 		choices:     ways,
 	}
 }

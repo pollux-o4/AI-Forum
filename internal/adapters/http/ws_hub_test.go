@@ -131,14 +131,17 @@ func Test_forum_002_answer_button_without_body_makes_a_speaker_answer(t *testing
 	orch := app.NewOrchestrator(store, mock.NewDriver(), nil, nil)
 	t.Cleanup(orch.StopAutoLoops)
 	preset := mock.Presets()[0]
-	snap, err := orch.CreateSession(t.Context(), app.CreateSessionInput{
+	_, err := orch.CreateSession(t.Context(), app.CreateSessionInput{
 		ID: "s", Topic: preset.Topic, Participants: preset.Participants,
-		SeedQaItems: []domain.QaBoardItem{{Kind: domain.QuestionDeeper, Prompt: "왜?"}},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	q := snap.QaItems[0].ID
+	qaItem, err := orch.SubmitQaItem(t.Context(), "s", domain.QaBoardItem{Kind: domain.QuestionDeeper, Prompt: "왜?"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	q := qaItem.ID
 	svc := app.NewServiceWithStore(store)
 	svc.SetOrchestrator(orch)
 	h := NewHandler(svc, fstest.MapFS{"index.html": {Data: []byte("ok")}})

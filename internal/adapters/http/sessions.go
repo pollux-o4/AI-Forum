@@ -64,7 +64,6 @@ func (h *apiHandler) handleCreateSession(w http.ResponseWriter, r *http.Request)
 					}
 					frame := p.DefaultFrame
 					input.InitialFrame = &frame
-					input.SeedQaItems = p.SeedQaItems
 					break
 				}
 			}

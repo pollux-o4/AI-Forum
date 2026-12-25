@@ -84,7 +84,7 @@ func serve(ctx context.Context, addr, dbPath string, pace time.Duration, freePoo
 	analyst := app.NewAnalyst(models, accounts, store)
 	guests := app.NewGuestDesk(store, store, speakers)
 	orch := app.NewOrchestrator(store, guests, app.DefaultChoreographyTranslator{}, hub,
-		app.WithPace(pace), app.WithLedger(accounts), app.WithConcluder(analyst))
+		app.WithPace(pace), app.WithLedger(accounts), app.WithConcluder(analyst), app.WithAudience(mock.Audience{}))
 	defer orch.StopAutoLoops()
 	rooms := app.NewRooms(store, hub, app.WithRoomPlayer(mock.RoomPlayer{}, 2*pace))
 	defer rooms.Close()
@@ -118,11 +118,6 @@ func serve(ctx context.Context, addr, dbPath string, pace time.Duration, freePoo
 		RoomMCP:     mcp.NewRoomServer(rooms, mcp.WithRateLimiter(mcpCalls)),
 		Identity:    signIn,
 		HostedReady: pool != nil,
-		NewSessionFor: func(ctx context.Context, account domain.Account) {
-			if err := openDemoForum(ctx, orch, account.ID); err != nil {
-				log.Printf("open demo forum: %v", err)
-			}
-		},
 	})))
 }
 
@@ -186,28 +181,6 @@ func listen(ctx context.Context, addr string, handler http.Handler) error {
 	}
 }
 
-// openDemoForum gives a new account something to watch before it spends anything.
-func openDemoForum(ctx context.Context, orch *app.Orchestrator, ownerID string) error {
-	owned, err := orch.Spaces(ctx, ownerID)
-	if err != nil || len(owned) > 0 {
-		return err
-	}
-	preset, ok := mock.FindPreset("job-change")
-	if !ok {
-		return nil
-	}
-	_, err = orch.CreateSession(ctx, app.CreateSessionInput{
-		OwnerID:      ownerID,
-		ControlMode:  domain.ModeAuto,
-		Topic:        preset.Topic,
-		Participants: preset.Participants,
-		VenueTheme:   preset.VenueTheme,
-		InitialFrame: &preset.DefaultFrame,
-		SeedQaItems:  preset.SeedQaItems,
-	})
-	return err
-}
-
 func toPresetDTOs(presets []mock.Preset) []httpadapter.PresetDTO {
 	out := make([]httpadapter.PresetDTO, 0, len(presets))
 	for _, p := range presets {
@@ -221,7 +194,6 @@ func toPresetDTOs(presets []mock.Preset) []httpadapter.PresetDTO {
 			CoreQuestions: p.CoreQuestions,
 			Participants:  p.Participants,
 			DefaultFrame:  p.DefaultFrame,
-			SeedQaItems:   p.SeedQaItems,
 		})
 	}
 	return out

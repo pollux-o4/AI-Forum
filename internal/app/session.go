@@ -96,27 +96,6 @@ func (o *Orchestrator) CreateSession(ctx context.Context, input CreateSessionInp
 		}
 	}
 
-	if len(input.SeedQaItems) > 0 {
-		items := make([]domain.QaBoardItem, len(input.SeedQaItems))
-		nowStr := now.Format(time.RFC3339Nano)
-		for i, item := range input.SeedQaItems {
-			// 예시 질문은 모든 포럼이 같은 원본에서 온다. 포럼마다 새 id를 준다.
-			item.ID = ""
-			item.Contributions = slices.Clone(item.Contributions)
-			for k := range item.Contributions {
-				item.Contributions[k].ID = o.nextID("contrib")
-			}
-			prepared := o.prepareQaItem(sessionID, item, nowStr)
-			if err := prepared.Validate(); err != nil {
-				return domain.SessionSnapshot{}, err
-			}
-			items[i] = prepared
-		}
-		if err := o.store.SaveQaItems(ctx, items...); err != nil {
-			return domain.SessionSnapshot{}, err
-		}
-	}
-
 	snap, err := o.store.LoadSessionSnapshot(ctx, sessionID)
 	if err != nil {
 		return domain.SessionSnapshot{}, err

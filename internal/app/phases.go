@@ -119,15 +119,8 @@ func (o *Orchestrator) stepQA(ctx context.Context, snap domain.SessionSnapshot, 
 	if err := o.speakAnswer(ctx, snap, phase, *target, answerSpeaker(snap.Session.Participants)); err != nil {
 		return domain.SessionSnapshot{}, err
 	}
-	after, err := o.store.LoadSessionSnapshot(ctx, snap.Session.ID)
-	if err != nil {
-		return domain.SessionSnapshot{}, err
-	}
-	// Paused while answering the last question: closing the forum waits for the resume.
-	if after.Session.Status == domain.StatusPaused || nextQuestion(after.QaItems) != nil {
-		return after, nil
-	}
-	return o.closePhase(ctx, after)
+	// The forum ends on the next step, so the last answer can be read first (FORUM-013).
+	return o.store.LoadSessionSnapshot(ctx, snap.Session.ID)
 }
 
 // closePhase goes on to the next phase, or ends the forum after the last one. It does nothing when the

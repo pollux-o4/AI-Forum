@@ -100,7 +100,6 @@ func TestE2EForumSessionWebSocketAndSQLite(t *testing.T) {
 			CoreQuestions: p.CoreQuestions,
 			Participants:  p.Participants,
 			DefaultFrame:  p.DefaultFrame,
-			SeedQaItems:   p.SeedQaItems,
 		})
 	}
 
