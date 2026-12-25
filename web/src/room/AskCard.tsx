@@ -12,6 +12,7 @@ import {
 import { clockTime, describeSince } from "../protocol/time";
 import { Composer } from "../ui/Composer";
 import { Fold } from "../ui/Fold";
+import { Steps } from "../ui/Steps";
 import { ChoiceCard } from "./ChoiceCard";
 import { JobRow } from "./JobRow";
 import { ReadMore } from "./ReadMore";
@@ -34,14 +35,16 @@ interface AskCardProps {
 
 /** AI끼리 이야기하는 단계. */
 const TALKING: ReadonlySet<Ask["stage"]> = new Set(["opinion", "rebut", "reply", "brief"]);
-const STAGES: Record<Ask["stage"], string> = {
-  opinion: "의견 수렴 중",
-  rebut: "반론 검토 중",
-  reply: "반론에 답변 중",
-  brief: "의견 정리 중",
-  choose: "선택 필요",
-  work: "작업 중",
-  closed: "완료",
+/** 화면에 보이는 단계는 셋이다(FORUM-008). 0부터 센다. */
+const STEPS = ["의견", "추천안", "업무"].map((title) => ({ id: title, title }));
+const STAGES: Record<Ask["stage"], { step: number; label: string }> = {
+  opinion: { step: 0, label: "의견 수렴 중" },
+  rebut: { step: 0, label: "의견 조율 중" },
+  reply: { step: 0, label: "의견 조율 중" },
+  brief: { step: 1, label: "추천안 정리 중" },
+  choose: { step: 1, label: "선택 필요" },
+  work: { step: 2, label: "작업 중" },
+  closed: { step: STEPS.length, label: "완료" },
 };
 
 function headline(ask: Ask, ais: readonly RoomAi[]): string {
@@ -51,9 +54,9 @@ function headline(ask: Ask, ais: readonly RoomAi[]): string {
     const working = ask.jobs?.some(
       (job) => ais.find((ai) => ai.id === job.to)?.state === "working",
     );
-    return working ? STAGES.work : "요청 완료";
+    return working ? STAGES.work.label : "요청 완료";
   }
-  return STAGES[ask.stage];
+  return STAGES[ask.stage].label;
 }
 
 /** 부탁 하나와 그 뒤에 일어난 모든 것. 새 글이 아래로 흩어지지 않고 이 자리에서 바뀐다. */
@@ -93,7 +96,8 @@ export function AskCard(props: AskCardProps) {
   const talking = TALKING.has(ask.stage);
   const closed = ask.stage === "closed";
   const chosen = ask.decision?.options.find((option) => option.id === ask.chosen);
-  const direct = !ask.decision;
+  /** 한 AI에게 바로 요청한 업무는 의견과 추천 없이 진행한다. */
+  const direct = !ask.decision && !talking;
   const reported = (ask.jobs ?? []).filter((job) => job.status === "reported").length;
 
   return (
@@ -115,6 +119,9 @@ export function AskCard(props: AskCardProps) {
             {describeSince(ask.at, now)}
           </time>
         </header>
+        {direct || ask.stopped ? null : (
+          <Steps label="진행 단계" steps={STEPS} current={STAGES[ask.stage].step} />
+        )}
 
         {chosen ? (
           <p className="text-[0.9375rem]">
@@ -128,7 +135,7 @@ export function AskCard(props: AskCardProps) {
             <p className="text-sm leading-relaxed text-muted">
               <b className="font-semibold text-label">{waits.map(name).join(", ")}</b> 응답 대기 중
               {due ? <br /> : null}
-              {due ? `${clockTime(due)}까지 기다린 뒤 접수된 의견으로 진행해요.` : null}
+              {due ? `${clockTime(due)}까지 답이 없으면 모인 의견으로 진행해요.` : null}
               {isSlow(ask, now) ? <br /> : null}
               {isSlow(ask, now) ? "해당 앱에서 “방 확인해 줘”라고 요청하면 바로 응답해요." : null}
             </p>
@@ -179,7 +186,7 @@ export function AskCard(props: AskCardProps) {
         ) : null}
         {!talking && talk.length > 0 ? (
           <Fold
-            title={`접수된 의견 ${voices.length}개${contested > 0 ? `, 의견 갈림 ${contested}개` : ""}`}
+            title={`의견 ${voices.length}개${contested > 0 ? `, 의견 갈림 ${contested}개` : ""}`}
           >
             {talk}
           </Fold>

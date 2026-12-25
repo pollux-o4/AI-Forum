@@ -36,7 +36,7 @@ export function ConnectSteps({ name, app, accessKey, origin, state }: ConnectSte
         </p>
         <CopyField label="연결 문장" value={sentence} />
         <p className="hint">
-          다른 사람에게 공유하지 마세요. 창을 닫으면 다시 표시되지 않지만, 언제든 재발급할 수
+          다른 사람에게 공유하지 마세요. 창을 닫으면 다시 표시되지 않지만, 언제든 다시 받을 수
           있어요.
         </p>
         {fallback && !joined ? (

@@ -52,7 +52,7 @@ export const Disputing: Story = {
   play: async ({ canvas }) => {
     await expect(canvas.getByText("의견 갈림")).toBeVisible();
     await expect(canvas.getByText("정리됨")).toBeVisible();
-    await expect(canvas.getByText(/까지 기다린 뒤/)).toBeVisible();
+    await expect(canvas.getByText(/까지 답이 없으면/)).toBeVisible();
   },
 };
 

@@ -1,9 +1,9 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
+import { later } from "../later";
 import type { Decision } from "../protocol/decision";
 import type { Ask } from "../protocol/room";
 
-const loadCompare = () => import("./CompareDialog");
-const CompareDialog = lazy(() => loadCompare().then((m) => ({ default: m.CompareDialog })));
+const CompareDialog = later(() => import("./CompareDialog").then((m) => m.CompareDialog));
 
 interface ChoiceCardProps {
   decision: Decision;
@@ -17,13 +17,13 @@ interface ChoiceCardProps {
 export function ChoiceCard({ decision, plans, busy, nameOf, onChoose }: ChoiceCardProps) {
   const [comparing, setComparing] = useState(false);
   // 추천이 보인 뒤 미리 받아, 비교를 누르면 바로 열린다.
-  useEffect(() => void loadCompare(), []);
+  useEffect(() => CompareDialog.preload(), []);
   const { options, recommended_id: bestId, tied_ids: tied = [] } = decision;
   const best = options.find((option) => option.id === bestId) ?? options[0];
   const jobs = plans?.[best.id] ?? [];
   return (
     <section className="animate-rise rounded-3xl bg-accent/10 p-4 sm:p-5">
-      <p className="text-sm font-semibold text-accent">추천</p>
+      <p className="text-sm font-semibold text-accent">추천안</p>
       <h3 className="mt-0.5 text-lg leading-snug font-bold tracking-[-0.02em]">{best.title}</h3>
       {best.summary ? (
         <p className="mt-1 text-[0.9375rem] leading-relaxed text-muted">{best.summary}</p>
@@ -55,17 +55,15 @@ export function ChoiceCard({ decision, plans, busy, nameOf, onChoose }: ChoiceCa
           다른 안과 비교
         </button>
       </div>
-      <Suspense fallback={null}>
-        {comparing ? (
-          <CompareDialog
-            decision={decision}
-            bestId={best.id}
-            busy={busy}
-            onChoose={onChoose}
-            onClose={() => setComparing(false)}
-          />
-        ) : null}
-      </Suspense>
+      {comparing ? (
+        <CompareDialog
+          decision={decision}
+          bestId={best.id}
+          busy={busy}
+          onChoose={onChoose}
+          onClose={() => setComparing(false)}
+        />
+      ) : null}
     </section>
   );
 }

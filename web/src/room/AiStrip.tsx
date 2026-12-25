@@ -4,8 +4,8 @@ import { Icon } from "../ui/Icon";
 
 const STATES: Record<AiState, { label: string; tone: string; dot: string }> = {
   new: { label: "연결 전", tone: "text-faint", dot: "bg-faint" },
-  resting: { label: "대기 중", tone: "text-faint", dot: "bg-good" },
-  called: { label: "호출 중", tone: "text-label", dot: "bg-accent animate-breathe" },
+  resting: { label: "준비됨", tone: "text-faint", dot: "bg-good" },
+  called: { label: "응답 대기", tone: "text-label", dot: "bg-accent animate-breathe" },
   working: { label: "작업 중", tone: "text-accent", dot: "bg-accent" },
 };
 

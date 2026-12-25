@@ -21,6 +21,7 @@ export function useRooms({ client, openSocket, boot, address }: RoomConnection) 
   const [rooms, setRooms] = useState<Room[] | null>(null);
   const [roomId, setRoomId] = useState<string | null>(null);
   const [view, setView] = useState<RoomView | null>(null);
+  const [starters, setStarters] = useState<readonly string[]>([]);
   const [account, setAccount] = useState<Account | null>(null);
   const [sync, setSync] = useState<SyncConnectionState>("connecting");
   const { notice, setNotice, report } = useNotice();
@@ -52,10 +53,11 @@ export function useRooms({ client, openSocket, boot, address }: RoomConnection) 
   useEffect(() => {
     (boot ?? Promise.resolve(null))
       .then((first) => first ?? client.boot())
-      .then(({ account, rooms }) => {
+      .then(({ account, rooms, starters }) => {
         const wanted = address.read();
         const found = rooms.find((room) => room.id === wanted);
         setAccount(account);
+        setStarters(starters);
         setRooms(rooms);
         setRoomId((found ?? rooms[0])?.id ?? null);
         if (wanted && !found) setNotice("이 기기에서 접근할 수 없는 방이에요.");
@@ -107,6 +109,7 @@ export function useRooms({ client, openSocket, boot, address }: RoomConnection) 
   return {
     rooms,
     view: view?.room.id === roomId ? view : null,
+    starters,
     account,
     sync,
     busy,

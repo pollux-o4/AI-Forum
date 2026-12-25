@@ -5,14 +5,17 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 
-/** gzip kB. 지금 값에 5%쯤 여유를 둔 값이다. */
+/**
+ * gzip kB. 지금 값에 5%쯤 여유를 둔 값이다. 사용자가 기다리는 것은 화면마다의 양이고,
+ * 합계는 첫 그림 뒤에 받는 조각까지 더한 값이라 조각을 뒤로 미루면 조금 는다.
+ */
 const LIMITS = {
   "/": 22.5,
   "/login": 18,
-  "/room": 30,
-  "/session": 52.5,
-  style: 10.4,
-  total: 116,
+  "/room": 27.6,
+  "/session": 52,
+  style: 10.2,
+  total: 120,
 };
 
 export function sizesOf(dist) {

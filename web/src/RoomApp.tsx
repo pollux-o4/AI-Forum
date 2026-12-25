@@ -1,27 +1,27 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AccountLink } from "./hud/AccountLink";
 import { Notice } from "./hud/Notice";
+import { later } from "./later";
 import { EXAMPLE_APP, isOverdue, type RoomView } from "./protocol/room";
-import { AiDialog } from "./room/AiDialog";
+import type { OpenDialog } from "./RoomDialogs";
 import { AiStrip } from "./room/AiStrip";
 import { AskCard } from "./room/AskCard";
-import { CallAiDialog } from "./room/CallAiDialog";
+import { AwaitConnect } from "./room/AwaitConnect";
 import { FirstAsks } from "./room/FirstAsks";
-import { KeepLine } from "./room/KeepLine";
+import { QuietLine } from "./room/QuietLine";
 import { RoomBar } from "./room/RoomBar";
 import { RoomComposer } from "./room/RoomComposer";
-import { RoomSettings } from "./room/RoomSettings";
 import { RoomStart } from "./room/RoomStart";
 import { connectToRooms, type RoomConnection } from "./roomConnection";
 import { loginHref, NEW } from "./screens";
 import { useRooms } from "./useRooms";
 import { useTitle } from "./useTitle";
 
+const RoomDialogs = later(() => import("./RoomDialogs").then((m) => m.RoomDialogs));
+
 const MAX_AIS = 6;
 const MINUTE = 60_000;
 const NEAR_END_PX = 120;
-
-type Open = { kind: "call" | "settings" | "new" } | { kind: "ai"; id: string } | null;
 
 function useNow(): number {
   const [now, setNow] = useState(() => Date.now());
@@ -57,7 +57,7 @@ export function RoomApp({ connect = connectToRooms }: { connect?: () => RoomConn
   const connection = useMemo(connect, [connect]);
   const desk = useRooms(connection);
   const { view, busy, rooms, account } = desk;
-  const [open, setOpen] = useState<Open>(() =>
+  const [open, setOpen] = useState<OpenDialog | null>(() =>
     window.location.hash === NEW ? { kind: "new" } : null,
   );
   const now = useNow();
@@ -69,9 +69,8 @@ export function RoomApp({ connect = connectToRooms }: { connect?: () => RoomConn
   const title = view?.room.title ?? "내 AI 방";
   useTitle(title, waiting);
 
-  const close = () => setOpen(null);
-  const selected = open?.kind === "ai" ? ais.find((ai) => ai.id === open.id) : undefined;
-  const { origin } = window.location;
+  // 첫 화면이 그려진 뒤 미리 받아, 누르면 창이 바로 열린다.
+  useEffect(() => RoomDialogs.preload(), []);
   const roomId = view?.room.id ?? "";
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const text = drafts[roomId] ?? "";
@@ -106,7 +105,13 @@ export function RoomApp({ connect = connectToRooms }: { connect?: () => RoomConn
               onCall={ais.length < MAX_AIS ? () => setOpen({ kind: "call" }) : undefined}
               onOpen={({ id }) => setOpen({ kind: "ai", id })}
             />
-            {real && keepHref ? <KeepLine href={keepHref} /> : null}
+            {real && keepHref ? (
+              <QuietLine text="이 방은 현재 기기에만 저장돼요.">
+                <a href={keepHref} className="btn btn-plain text-label">
+                  계정에 저장
+                </a>
+              </QuietLine>
+            ) : null}
             {asks.length > 0 ? (
               <ol key={roomId} className="mt-auto flex flex-col gap-6">
                 {asks.map((ask) => (
@@ -124,9 +129,22 @@ export function RoomApp({ connect = connectToRooms }: { connect?: () => RoomConn
                   />
                 ))}
               </ol>
+            ) : ais.every(({ state }) => state === "new") ? (
+              <AwaitConnect ai={ais[0]} onOpen={() => setOpen({ kind: "ai", id: ais[0].id })} />
             ) : (
-              <FirstAsks together={ais.length > 1} onPick={setText} />
+              <FirstAsks together={ais.length > 1} topics={desk.starters} onPick={setText} />
             )}
+            {!real && asks.some(({ stage }) => stage === "closed") ? (
+              <QuietLine text="내 AI는 실제로 조사하고 답해요.">
+                <button
+                  type="button"
+                  onClick={() => setOpen({ kind: "call" })}
+                  className="btn btn-plain text-accent"
+                >
+                  내 AI 초대
+                </button>
+              </QuietLine>
+            ) : null}
           </>
         ) : rooms && (view || rooms.length === 0) ? (
           <RoomStart
@@ -153,25 +171,8 @@ export function RoomApp({ connect = connectToRooms }: { connect?: () => RoomConn
         </div>
       ) : null}
 
-      {open?.kind === "call" ? (
-        <CallAiDialog ais={ais} busy={busy} origin={origin} onCall={desk.callAi} onClose={close} />
-      ) : null}
-      {selected ? (
-        <AiDialog
-          ai={selected}
-          busy={busy}
-          now={now}
-          origin={origin}
-          onRenew={() => desk.renewKey(selected.id)}
-          onRemove={() => void desk.removeAi(selected.id).then((left) => left && close())}
-          onClose={close}
-        />
-      ) : null}
-      {open?.kind === "settings" && view ? (
-        <RoomSettings room={view.room} busy={busy} onSave={desk.configure} onClose={close} />
-      ) : null}
-      {open?.kind === "new" ? (
-        <RoomSettings busy={busy} onSave={desk.createRoom} onClose={close} />
+      {open ? (
+        <RoomDialogs open={open} desk={desk} view={view} now={now} onClose={() => setOpen(null)} />
       ) : null}
     </div>
   );

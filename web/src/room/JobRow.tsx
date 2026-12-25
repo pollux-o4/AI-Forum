@@ -13,7 +13,7 @@ const STATUS: Record<Exclude<Job["status"], "assigned">, { label: string; tone: 
 const WAITING: Record<AiState, string> = {
   new: "연결 대기 중",
   resting: "배정 완료",
-  called: "호출 중",
+  called: "응답 대기 중",
   working: "작업 중",
 };
 

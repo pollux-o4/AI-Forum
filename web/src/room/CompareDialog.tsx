@@ -1,4 +1,4 @@
-import { DecisionView } from "../hud/DecisionView";
+import { DecisionDetails } from "../hud/DecisionDetails";
 import { Dialog } from "../hud/Dialog";
 import type { Decision } from "../protocol/decision";
 
@@ -13,8 +13,8 @@ interface CompareDialogProps {
 /** 모든 안을 견주어 보고 그 자리에서 고른다. */
 export function CompareDialog({ decision, bestId, busy, onChoose, onClose }: CompareDialogProps) {
   return (
-    <Dialog title={decision.topic} eyebrow="선택하면 바로 진행해요" onClose={onClose}>
-      <ul aria-label="선택 가능한 안" className="mb-6 flex flex-col gap-2">
+    <Dialog title={decision.topic} eyebrow="안을 선택하면 바로 진행해요" onClose={onClose}>
+      <ul aria-label="선택 가능한 안" className="mb-3 flex flex-col gap-2">
         {decision.options.map((option) => (
           <li key={option.id}>
             <button
@@ -34,7 +34,7 @@ export function CompareDialog({ decision, bestId, busy, onChoose, onClose }: Com
           </li>
         ))}
       </ul>
-      <DecisionView decision={decision} />
+      <DecisionDetails decision={decision} />
     </Dialog>
   );
 }

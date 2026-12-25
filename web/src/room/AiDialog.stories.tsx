@@ -28,7 +28,7 @@ type Story = StoryObj<typeof meta>;
 export const Default: Story = {
   name: "들어온 AI",
   play: async ({ args, canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole("button", { name: "연결 문장 재발급" }));
+    await userEvent.click(canvas.getByRole("button", { name: "연결 문장 다시 받기" }));
     await expect(args.onRenew).toHaveBeenCalledOnce();
     await expect(await canvas.findByText("NEWKEY1234", { exact: false })).toBeInTheDocument();
   },

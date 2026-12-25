@@ -7,6 +7,7 @@ const meta = {
   component: FirstAsks,
   args: {
     together: true,
+    topics: ["이번 주말에 뭐 하면 좋을까?", "여행 준비를 나눠서 해 줘"],
     onPick: fn(),
   },
 } satisfies Meta<typeof FirstAsks>;

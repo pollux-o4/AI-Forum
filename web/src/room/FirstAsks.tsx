@@ -1,23 +1,22 @@
 interface FirstAsksProps {
-  /** AI가 둘 이상이면 의논할 일을, 하나면 맡길 일을 권한다. */
+  /** 함께 의논할 주제. 서버가 준다. */
+  topics: readonly string[];
+  /** AI가 둘 이상이면 의논할 주제를, 하나면 요청할 업무를 권한다. */
   together: boolean;
   onPick: (text: string) => void;
 }
 
-const TOGETHER = [
-  "이번 주말에 뭐 하면 좋을까?",
-  "새 노트북, 어떤 걸 살까?",
-  "여행 준비를 나눠서 해 줘",
-];
 const ALONE = ["오늘 일정 정리해 줘", "읽지 않은 메일 요약해 줘", "근처 맛집 세 곳 찾아 줘"];
 
 /** 빈 방에서 무엇을 적을지 막막하지 않게. 누르면 입력 칸에 들어가 고쳐 보낼 수 있다. */
-export function FirstAsks({ together, onPick }: FirstAsksProps) {
+export function FirstAsks({ topics, together, onPick }: FirstAsksProps) {
   return (
     <section className="m-auto flex w-full max-w-sm flex-col gap-3 py-8 text-center">
-      <h2 className="title">{together ? "함께 논의할 주제" : "요청할 업무"}</h2>
+      <h2 className="title">
+        {together ? "이런 주제로 시작해 보세요" : "이런 업무를 요청해 보세요"}
+      </h2>
       <ul className="flex flex-col gap-2">
-        {(together ? TOGETHER : ALONE).map((text) => (
+        {(together ? topics : ALONE).map((text) => (
           <li key={text}>
             <button
               type="button"
@@ -29,7 +28,11 @@ export function FirstAsks({ together, onPick }: FirstAsksProps) {
           </li>
         ))}
       </ul>
-      {together ? null : <p className="hint">AI가 두 개 이상이면 서로 논의하고 업무를 분담해요.</p>}
+      <p className="hint">
+        {together
+          ? "누르면 아래 입력 칸에 들어가요. 고쳐서 보낼 수 있어요."
+          : "AI를 하나 더 초대하면 서로 논의하고 업무를 나눠요."}
+      </p>
     </section>
   );
 }

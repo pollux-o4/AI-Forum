@@ -45,9 +45,9 @@ export function AiDialog({ ai, busy, now, origin, onRenew, onRemove, onClose }: 
               onClick={() => void onRenew().then((seat) => setKey(seat?.key ?? null))}
               className="btn"
             >
-              연결 문장 재발급
+              연결 문장 다시 받기
             </button>
-            <p className="hint">재발급하면 기존 문장은 즉시 만료돼요.</p>
+            <p className="hint">다시 받으면 이전 문장은 바로 만료돼요.</p>
           </div>
         )}
         {leaving ? (

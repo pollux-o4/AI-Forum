@@ -14,13 +14,15 @@ interface FakeRoomHandle {
   acts: OwnerAct[];
 }
 
+const ROOM_STARTERS = ["이번 주말에 뭐 하면 좋을까?", "새 노트북, 어떤 걸 살까?"];
+
 export function fakeRooms(options: FakeRoomOptions = {}): FakeRoomHandle {
   const { view = null, empty = false, offline = false } = options;
   const acts: OwnerAct[] = [];
   const rooms = empty || !view ? [] : [view.room];
 
   const client: RoomClient = {
-    boot: async () => ({ account: fakeAccount({}), rooms }),
+    boot: async () => ({ account: fakeAccount({}), rooms, starters: ROOM_STARTERS }),
     open: async () => view as RoomView,
     create: async (title) => ({ id: "room-new", title, auto: false }),
     configure: async (id, title, auto) =>

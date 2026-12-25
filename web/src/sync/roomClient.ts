@@ -5,6 +5,8 @@ import { type ClientOptions, createRequester, encodeId } from "./request";
 export interface RoomBoot {
   account: Account;
   rooms: Room[];
+  /** 함께 의논해 볼 주제. 예시 AI는 이 주제에 맞는 말을 안다. */
+  starters: string[];
 }
 
 export function createRoomClient(options: ClientOptions = {}) {
