@@ -1,8 +1,9 @@
-import { useState } from "react";
-import { DecisionView } from "../hud/DecisionView";
-import { Dialog } from "../hud/Dialog";
+import { lazy, Suspense, useEffect, useState } from "react";
 import type { Decision } from "../protocol/decision";
 import type { Ask } from "../protocol/room";
+
+const loadCompare = () => import("./CompareDialog");
+const CompareDialog = lazy(() => loadCompare().then((m) => ({ default: m.CompareDialog })));
 
 interface ChoiceCardProps {
   decision: Decision;
@@ -15,6 +16,8 @@ interface ChoiceCardProps {
 /** 추천 하나와 단추 하나. 다른 안은 비교해 보고 싶을 때만 펼친다. */
 export function ChoiceCard({ decision, plans, busy, nameOf, onChoose }: ChoiceCardProps) {
   const [comparing, setComparing] = useState(false);
+  // 추천이 보인 뒤 미리 받아, 비교를 누르면 바로 열린다.
+  useEffect(() => void loadCompare(), []);
   const { options, recommended_id: bestId, tied_ids: tied = [] } = decision;
   const best = options.find((option) => option.id === bestId) ?? options[0];
   const jobs = plans?.[best.id] ?? [];
@@ -52,37 +55,17 @@ export function ChoiceCard({ decision, plans, busy, nameOf, onChoose }: ChoiceCa
           다른 안과 비교
         </button>
       </div>
-      {comparing ? (
-        <Dialog
-          title={decision.topic}
-          eyebrow="선택하면 바로 진행해요"
-          onClose={() => setComparing(false)}
-        >
-          <ul aria-label="선택 가능한 안" className="mb-6 flex flex-col gap-2">
-            {options.map((option) => (
-              <li key={option.id}>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => onChoose(option.id)}
-                  className="choice flex min-h-14 w-full items-center justify-between gap-3 px-4 py-2.5"
-                >
-                  <span className="min-w-0">
-                    <b className="block font-semibold">{option.title}</b>
-                    <span className="block text-sm leading-relaxed text-muted">
-                      {option.summary}
-                    </span>
-                  </span>
-                  <span className="shrink-0 text-sm font-semibold text-accent">
-                    {option.id === best.id ? "추천" : ""}
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-          <DecisionView decision={decision} />
-        </Dialog>
-      ) : null}
+      <Suspense fallback={null}>
+        {comparing ? (
+          <CompareDialog
+            decision={decision}
+            bestId={best.id}
+            busy={busy}
+            onChoose={onChoose}
+            onClose={() => setComparing(false)}
+          />
+        ) : null}
+      </Suspense>
     </section>
   );
 }
