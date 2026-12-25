@@ -111,13 +111,6 @@ jobs:
           TAG: ${{ needs.draft.outputs.tag }}
         run: gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest
 
-  deploy:
-    needs: publish
-    if: ${{ !cancelled() && needs.publish.result == 'success' }}
-    uses: ./.github/workflows/deploy.yml
-    secrets:
-      FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
-
   close-issues:
     needs: [draft, publish]
     if: ${{ !cancelled() && needs.publish.result == 'success' }}
