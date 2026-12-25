@@ -12,13 +12,13 @@
     "storybook": "storybook dev -p 6006 --no-open",
     "build:storybook": "storybook build -o storybook-static",
     "record": "node scenarios/record.mjs && biome check --write scenarios/recording.json",
+    "record:venues": "node scenarios/recordVenues.mjs",
     "check:biome": "biome check .",
     "format": "biome check --write .",
     "check:types": "tsc -b --noEmit",
     "check:knip": "knip",
     "check:deps": "depcruise src scenarios --config .dependency-cruiser.cjs",
-    "test:e2e": "playwright test",
-    "check:size": "size-limit"
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "preact": "11.3.0",
@@ -29,7 +29,6 @@
     "@axe-core/playwright": "^4.14.1",
     "@biomejs/biome": "^2.0.0",
     "@playwright/test": "^1.66.1",
-    "@size-limit/file": "^14.3.0",
     "@storybook/addon-a11y": "^11.0.7",
     "@storybook/addon-docs": "^11.0.7",
     "@storybook/addon-vitest": "^11.0.7",
@@ -43,38 +42,11 @@
     "dependency-cruiser": "^16.10.4",
     "fast-check": "^5.0.1",
     "knip": "^5.61.2",
-    "size-limit": "^14.3.0",
     "storybook": "^11.0.7",
     "tailwindcss": "^4.1.10",
     "typescript": "^5.9.3",
     "vite": "^6.3.5",
     "vite-plugin-pwa": "^2.0.0",
     "vitest": "^4.1.12"
-  },
-  "size-limit": [
-    {
-      "name": "포럼 첫 화면 스크립트",
-      "path": "../internal/webui/dist/assets/{index,App,liveSocket}-*.js",
-      "gzip": true,
-      "limit": "61 kB"
-    },
-    {
-      "name": "방 첫 화면 스크립트",
-      "path": "../internal/webui/dist/assets/{index,RoomApp,liveSocket,KeepAccount,Dialog}-*.js",
-      "gzip": true,
-      "limit": "26 kB"
-    },
-    {
-      "name": "첫 화면 스타일",
-      "path": "../internal/webui/dist/assets/index-*.css",
-      "gzip": true,
-      "limit": "9.2 kB"
-    },
-    {
-      "name": "웹 전체",
-      "path": "../internal/webui/dist/**/*.{js,css}",
-      "gzip": true,
-      "limit": "102 kB"
-    }
-  ]
+  }
 }

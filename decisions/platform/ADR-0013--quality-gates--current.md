@@ -16,7 +16,7 @@
 ## 선택
 - **브라우저 테스트**: Playwright + axe. 배포 바이너리를 테스트마다 빈 포트·새 DB로 띄운다. 여러 계층을 잇는 핵심 흐름만 두고, 재시도하지 않는다.
 - **Go 정적 분석**: golangci-lint. gofmt·go vet을 포함하므로 따로 부르지 않는다.
-- **웹 용량**: size-limit. 서버가 보내는 gzip 크기로 잰다.
+- **웹 용량**: `scripts/check-size.mjs`. 화면마다 처음 받는 양을 서버가 보내는 gzip 크기로 잰다.
 - **취약점**: govulncheck(실제로 호출하는 코드만 실패)와 `pnpm audit`(high 이상). 주 1회와 의존성 변경 때 실행한다.
 - **업데이트 제안**: Dependabot. Renovate는 `mise.toml`까지 다루지만 외부 앱에 저장소 권한을 줘야 한다.
 

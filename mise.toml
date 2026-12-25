@@ -96,9 +96,9 @@ run = [
 ]
 
 [tasks."check:size"]
-description = "Check web bundle budgets (web/package.json size-limit)"
+description = "Check what each screen downloads first (scripts/check-size.mjs)"
 depends = ["build:web"]
-run = "pnpm --dir web check:size"
+run = "node scripts/check-size.mjs"
 
 [tasks."check:workflows"]
 description = "Validate GitHub Actions workflows with actionlint"
