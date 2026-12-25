@@ -33,14 +33,14 @@ function waitingText({ status, topic, speakerCount }: StageControlsProps) {
     case "draft":
       return {
         title: topic,
-        body: `시작하면 연사 ${speakerCount}명이 토론하고, 끝나면 추천안을 정리해 드립니다.`,
+        body: `시작하면 연사 ${speakerCount}명이 토론한 뒤 추천안을 정리해요.`,
       };
     case "running":
-      return { title: "곧 시작합니다", body: "첫 발언을 준비하고 있어요." };
+      return { title: "곧 시작해요", body: "첫 발언을 준비하고 있어요." };
     case "paused":
-      return { title: "잠시 멈췄어요", body: "재개를 누르면 이어집니다." };
+      return { title: "일시정지했어요", body: "재개하면 계속 진행해요." };
     case "completed":
-      return { title: "포럼이 끝났어요", body: "토론 결과를 볼 수 있습니다." };
+      return { title: "포럼이 종료됐어요", body: "토론 결과를 확인하세요." };
   }
 }
 
@@ -49,7 +49,7 @@ function MainAction(props: StageControlsProps) {
   if (props.replaying) {
     return (
       <button type="button" onClick={props.onExitReplay} className="btn btn-primary flex-1">
-        실시간으로 돌아가기
+        실시간으로 이동
       </button>
     );
   }
@@ -118,7 +118,7 @@ function TransportDock(props: StageControlsProps) {
           title={paused ? "재개" : "일시정지"}
           className={`btn btn-icon ${paused ? "btn-primary" : ""}`}
         >
-          <Icon name={paused ? "play" : "pause"} filled={paused} />
+          <Icon name={paused ? "play" : "pause"} filled />
         </button>
       )}
       {props.watching || ended ? null : (
@@ -158,7 +158,7 @@ export function StageControls(props: StageControlsProps) {
             <div className="flex items-center justify-between gap-2">
               <SpeakerLine name={speakerName} act={event.speech_act} />
               {replaying ? (
-                <span className="text-sm font-medium text-accent">다시 보는 중</span>
+                <span className="text-sm font-medium text-accent">다시 보기</span>
               ) : props.scripted ? (
                 <span className="text-sm font-medium text-faint">예시 대본</span>
               ) : null}
@@ -173,9 +173,7 @@ export function StageControls(props: StageControlsProps) {
         )}
       </div>
       {props.watching && !replaying && status !== "completed" ? (
-        <p className="px-1 text-sm text-muted">
-          구경하는 중입니다. 진행은 포럼을 연 사람이 합니다.
-        </p>
+        <p className="px-1 text-sm text-muted">관람 중이에요. 진행은 개설자만 할 수 있어요.</p>
       ) : (
         <TransportDock {...props} />
       )}

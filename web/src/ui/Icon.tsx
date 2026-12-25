@@ -1,21 +1,28 @@
+// 24칸 격자, 굵기 2, 둥근 끝. 그림은 Lucide(ISC, lucide.dev)의 것을 한 줄로 옮겼다.
 const PATHS = {
-  check: "M5 12.5l4.5 4.5L19 7.5",
-  chevron: "M7 10l5 5 5-5",
-  close: "M7 7l10 10M17 7L7 17",
-  document: "M7 3.5h7l4 4v13H7zM10 12h5M10 16h5",
-  flame: "M12 3c1 4 5 5.5 5 10.5a5 5 0 0 1-10 0c0-2 1-3 2-4 .3 1.5 1 2 1.7 2C11.5 9 10.5 6 12 3z",
-  guest: "M10 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3.5 20a6.5 6.5 0 0 1 13 0M19 8v6M16 11h6",
-  next: "M6 5.5l9 6.5-9 6.5zM18.5 5.5v13",
-  panel: "M4 5h11v8H9l-3 3v-3H4zM18 9h2v8h-2v3l-3-3h-4",
-  pause: "M9 5.5v13M15 5.5v13",
+  bookmark: "M19 21l-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z",
+  check: "M20 6L9 17l-5-5",
+  chevron: "M6 9l6 6 6-6",
+  close: "M18 6L6 18M6 6l12 12",
+  document:
+    "M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7zM14 2v4a2 2 0 0 0 2 2h4M8 13h8M8 17h8M8 9h2",
+  flame:
+    "M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5s3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z",
+  guest:
+    "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0zM19 8v6M22 11h-6",
+  next: "M5 4l10 8-10 8zM19 5v14",
+  panel:
+    "M14 9a2 2 0 0 1-2 2H6l-4 4V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2zM18 9h2a2 2 0 0 1 2 2v11l-4-4h-6a2 2 0 0 1-2-2v-1",
+  pause:
+    "M7 4h2a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM15 4h2a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z",
   people:
-    "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 6.2M18 14.3a6.5 6.5 0 0 1 3.5 5.7",
-  play: "M8 5.5l10 6.5-10 6.5z",
-  plus: "M12 5.5v13M5.5 12h13",
-  present: "M4 4.5h16M5.5 4.5V15h13V4.5M12 15v5M9 20h6M9.5 11.5l2-2 1.5 1.5 2.5-3",
-  sliders: "M4 8h9M17 8h3M4 16h3M11 16h9M15 6v4M9 14v4",
-  trash: "M5 7.5h14M10 7.5v-3h4v3M7 7.5l.8 12h8.4l.8-12M10.5 11v5M13.5 11v5",
-  star: "M12 4l2.5 5.1 5.6.8-4 4 .9 5.6-5-2.7-5 2.7.9-5.6-4-4 5.6-.8z",
+    "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0zM22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75",
+  play: "M6 3l14 9-14 9z",
+  plus: "M5 12h14M12 5v14",
+  present: "M2 3h20M21 3v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V3M7 21l5-5 5 5",
+  sliders: "M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4",
+  trash:
+    "M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M10 11v6M14 11v6",
 } as const;
 
 type IconName = keyof typeof PATHS;
@@ -37,7 +44,7 @@ export function Icon({
       height={size}
       fill={filled ? "currentColor" : "none"}
       stroke="currentColor"
-      strokeWidth={1.8}
+      strokeWidth={2}
       strokeLinecap="round"
       strokeLinejoin="round"
       className="shrink-0"

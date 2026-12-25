@@ -18,7 +18,7 @@ test("twin_001 주요 화면에 접근성 위반이 없다", async ({ forum }) =
   // 새로 시작은 로비의 적는 곳으로 데려간다. 스크린 리더와 키보드가 바로 이어진다.
   await forum.page.getByRole("link", { name: "새로 시작" }).click();
   await expect(forum.page.getByRole("link", { name: "내 AI 방 만들기" })).toBeVisible();
-  await expect(forum.page.getByLabel("결정할 일")).toBeFocused();
+  await expect(forum.page.getByLabel("결정할 주제")).toBeFocused();
   expect(await violations()).toEqual([]);
   await forum.page.getByRole("link", { name: "계정", exact: true }).click();
   await expect(forum.page.getByRole("link", { name: "로그인하지 않고 계속하기" })).toBeVisible();
@@ -47,10 +47,10 @@ test("twin_001 방의 고르기 단계 화면에 접근성 위반과 가로 넘�
   appUrl,
 }) => {
   await page.goto(`${appUrl}/room`);
-  await page.getByRole("button", { name: "예시로 먼저 보기" }).click();
-  await page.getByLabel("부탁할 일").fill("점심 메뉴를 골라 줘");
-  await page.getByRole("button", { name: "묻기" }).click();
-  await expect(page.getByRole("button", { name: "이대로 진행" })).toBeVisible();
+  await page.getByRole("button", { name: "예시 체험" }).click();
+  await page.getByLabel("요청 내용").fill("점심 메뉴를 골라 줘");
+  await page.getByRole("button", { name: "논의 시작" }).click();
+  await expect(page.getByRole("button", { name: "추천안으로 진행" })).toBeVisible();
   const { violations } = await new AxeBuilder({ page }).analyze();
   expect(
     violations.map(({ id, nodes }) => `${id}: ${nodes.map((n) => n.target).join(", ")}`),
@@ -77,9 +77,25 @@ test("forum_006 첫 응답이 늦어도 계정은 하나만 열린다", async ({
     await route.continue();
   });
   await page.goto(appUrl);
-  await expect(page.getByLabel("결정할 일")).toBeVisible();
+  await expect(page.getByLabel("결정할 주제")).toBeVisible();
   expect(asked).toEqual(["/api/home"]);
   release();
   await expect(page.getByRole("link", { name: "내 AI 방 만들기" })).toBeVisible();
   expect(asked).not.toContain("/api/account");
+});
+
+test("twin_001 탭과 홈 화면의 아이콘이 모두 그림으로 열린다", async ({ page, appUrl, request }) => {
+  await page.goto(appUrl);
+  const links = page.locator('link[rel="icon"], link[rel="apple-touch-icon"]');
+  const manifest = await page.locator('link[rel="manifest"]').getAttribute("href");
+  const { icons } = await (await request.get(`${appUrl}${manifest}`)).json();
+  const files = [
+    ...(await links.evaluateAll((all) => all.map((link) => link.getAttribute("href") ?? ""))),
+    ...icons.map((icon: { src: string }) => icon.src),
+  ];
+  expect(files).toHaveLength(6);
+  // 없는 파일은 화면(HTML)으로 답하므로 상태가 아니라 종류를 본다.
+  for (const file of files) {
+    expect((await request.get(appUrl + file)).headers()["content-type"], file).toMatch(/^image\//);
+  }
 });

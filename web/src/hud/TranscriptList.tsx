@@ -17,13 +17,13 @@ export function TranscriptList(props: TranscriptListProps) {
   if (events.length === 0) {
     return (
       <p className="card py-10 text-center text-[0.9375rem] text-muted">
-        발언이 시작되면 여기에 차례로 기록됩니다.
+        발언이 시작되면 순서대로 기록돼요.
       </p>
     );
   }
   return (
     <>
-      <p className="hint mb-2 px-1">발언을 누르면 무대가 그 순간으로 돌아갑니다.</p>
+      <p className="hint mb-2 px-1">발언을 선택하면 해당 시점을 다시 볼 수 있어요.</p>
       <ol className="flex flex-col gap-2">
         {events.map((event) => {
           const bookmarked = bookmarkedIds.has(event.id);
@@ -56,7 +56,7 @@ export function TranscriptList(props: TranscriptListProps) {
                 className={`btn btn-plain btn-icon absolute top-3 right-3 ${bookmarked ? "text-accent" : ""}`}
               >
                 <span key={String(bookmarked)} className={bookmarked ? "animate-pop" : ""}>
-                  <Icon name="star" filled={bookmarked} />
+                  <Icon name="bookmark" filled={bookmarked} />
                 </span>
               </button>
             </li>

@@ -55,11 +55,22 @@ export default defineConfig(({ command }) => ({
         theme_color: "#0b0b0e",
         background_color: "#0b0b0e",
         display: "standalone",
-        icons: [{ src: "/icon.svg", sizes: "any", type: "image/svg+xml" }],
+        lang: "ko",
+        description: "관점이 다른 AI가 토론하고 추천안을 정리해요.",
+        icons: [
+          { src: "/icon-192.png", sizes: "192x192", type: "image/png" },
+          { src: "/icon-512.png", sizes: "512x512", type: "image/png" },
+          {
+            src: "/icon-maskable-512.png",
+            sizes: "512x512",
+            type: "image/png",
+            purpose: "maskable",
+          },
+        ],
       },
       workbox: {
         navigateFallbackDenylist: [/^\/api/, /^\/ws/, /^\/mcp/, /^\/seat/],
-        globPatterns: ["**/*.{js,css,html,svg,png,ico,webp}"],
+        globPatterns: ["**/*.{js,css,html,svg,webp}"],
       },
     }),
     {

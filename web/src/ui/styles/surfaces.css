@@ -97,7 +97,7 @@ dialog::backdrop {
 /* 로비의 카드. 휴대폰에서는 한 줄, 넓은 화면에서는 그림이 위로 간다. */
 @layer components {
   .logo {
-    @apply shrink-0 overflow-hidden rounded-[0.625rem];
+    @apply shrink-0 rounded-lg;
     transition: transform 240ms var(--ease-soft);
   }
   .logo:active {
