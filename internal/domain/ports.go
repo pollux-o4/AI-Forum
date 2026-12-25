@@ -3,6 +3,7 @@ package domain
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"time"
 )
@@ -133,7 +134,7 @@ type AccountStore interface {
 // AccountDeleter ends an account (FORUM-011).
 type AccountDeleter interface {
 	// DeleteAccount removes the account and everything that names it, all or nothing. What it spent
-	// stays without an owner, so the daily free pool does not refill.
+	// stays without an owner, so the daily free pool does not refill. Its identities wait for removal.
 	DeleteAccount(ctx context.Context, accountID string) error
 }
 
@@ -167,6 +168,26 @@ type IdentityProvider interface {
 	Methods() []string
 	StartURL(method, returnURL, challenge string) (string, error)
 	Exchange(ctx context.Context, code, verifier string) (Identity, error)
+}
+
+// ErrIdentityLeaving refuses a sign-in while the same identity is being deleted.
+var ErrIdentityLeaving = errors.New("identity is being deleted")
+
+// IdentityRemovalQueue holds the identities of deleted accounts until the provider has deleted them.
+type IdentityRemovalQueue interface {
+	PendingRemovals(ctx context.Context) ([]string, error)
+	// StartRemoval reports whether the removal is still wanted. AdoptIdentity cancels one that has not
+	// started, and returns ErrIdentityLeaving for one that has.
+	StartRemoval(ctx context.Context, subject string) (bool, error)
+	FinishRemoval(ctx context.Context, subject string) error
+}
+
+// IdentityRemover deletes a person at the sign-in provider. Both steps may be repeated.
+type IdentityRemover interface {
+	// Disconnect ends the connection to the social account. Signing in again restores it.
+	Disconnect(ctx context.Context, subject string) error
+	// DeleteUser cannot be undone.
+	DeleteUser(ctx context.Context, subject string) error
 }
 
 // Seat is a speaker's place taken by a guest who brings their own AI (FORUM-005).

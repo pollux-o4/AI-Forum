@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { Dialog } from "../hud/Dialog";
 import type { Account } from "../protocol/account";
-import { SUPPORT_EMAIL } from "../screens";
 
 interface DeleteAccountDialogProps {
   account: Account;
@@ -74,17 +73,8 @@ export function DeleteAccountDialog({
             {LOSSES.map((loss) => (
               <li key={loss}>{loss}</li>
             ))}
-            {account.email ? <li>이메일과 로그인 연결</li> : null}
+            {account.kept ? <li>로그인 정보와 연결</li> : null}
           </ul>
-          {account.kept ? (
-            <p className="hint">
-              로그인 인증 서비스에 남은 정보는{" "}
-              <a href={`mailto:${SUPPORT_EMAIL}`} className="underline underline-offset-2">
-                {SUPPORT_EMAIL}
-              </a>
-              로 삭제를 요청할 수 있어요.
-            </p>
-          ) : null}
           <label className="flex min-h-11 cursor-pointer items-center gap-3 font-medium text-label">
             <input
               type="checkbox"

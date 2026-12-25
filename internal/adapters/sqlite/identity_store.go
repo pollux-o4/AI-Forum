@@ -16,6 +16,9 @@ import (
 func (s *Store) AdoptIdentity(ctx context.Context, currentID string, id domain.Identity, at time.Time) (domain.Account, error) {
 	var result domain.Account
 	err := inTx(ctx, s.db, func(tx *sql.Tx) error {
+		if err := cancelRemoval(ctx, tx, id.Subject); err != nil {
+			return err
+		}
 		var ownerID string
 		err := tx.QueryRowContext(ctx, `SELECT account_id FROM identities WHERE subject = ?`, id.Subject).Scan(&ownerID)
 		if errors.Is(err, sql.ErrNoRows) {

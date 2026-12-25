@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"sync"
 	"syscall"
 	"time"
 
@@ -87,9 +88,17 @@ func serve(ctx context.Context, addr, dbPath string, pace time.Duration, freePoo
 	defer orch.StopAutoLoops()
 	rooms := app.NewRooms(store, hub, app.WithRoomPlayer(mock.RoomPlayer{}, 2*pace))
 	defer rooms.Close()
-	signIn, err := signInFromEnv()
+	signIn, remover, err := signInFromEnv()
 	if err != nil {
 		return err
+	}
+	identities := app.NewIdentityRemoval(store, remover)
+	if remover != nil {
+		ctx, stop := context.WithCancel(ctx)
+		var running sync.WaitGroup
+		running.Go(func() { identities.Run(ctx) })
+		defer running.Wait()
+		defer stop()
 	}
 	mcpCalls := app.NewRateLimiter(mcpCallsPerSecond, mcpCallsBurst)
 	svc := app.NewServiceWithStore(store)
@@ -105,7 +114,7 @@ func serve(ctx context.Context, addr, dbPath string, pace time.Duration, freePoo
 		Guests:      guests,
 		Rooms:       rooms,
 		Lobby:       app.NewLobby(orch, rooms, analyst),
-		Removal:     app.NewAccountRemoval(store, orch, rooms),
+		Removal:     app.NewAccountRemoval(store, identities.Wake, orch, rooms),
 		RoomMCP:     mcp.NewRoomServer(rooms, mcp.WithRateLimiter(mcpCalls)),
 		Identity:    signIn,
 		HostedReady: pool != nil,
@@ -140,12 +149,19 @@ func paymentsFromEnv() (domain.BillingGateway, error) {
 	return paddle, nil
 }
 
-func signInFromEnv() (domain.IdentityProvider, error) {
+// signInFromEnv returns a nil remover when the server may sign people in but not delete them. Their
+// removals then wait in the store until the key is set.
+func signInFromEnv() (domain.IdentityProvider, domain.IdentityRemover, error) {
 	supabase, err := identity.FromEnv(os.Getenv)
 	if err != nil || supabase == nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return supabase, nil
+	remover := supabase.Remover(os.Getenv)
+	if remover == nil {
+		log.Print("AIFORUM_SUPABASE_SECRET_KEY is not set: identities of deleted accounts stay at the provider")
+		return supabase, nil, nil
+	}
+	return supabase, remover, nil
 }
 
 func listen(ctx context.Context, addr string, handler http.Handler) error {

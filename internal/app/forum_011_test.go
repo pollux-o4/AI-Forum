@@ -12,6 +12,23 @@ import (
 	"ai-forum/internal/domain"
 )
 
+var errDown = errors.New("provider is down")
+
+// fakeRemover knows people by name; a set error is what that step answers.
+type fakeRemover struct {
+	people             map[string]bool
+	disconnect, remove error
+}
+
+func (f *fakeRemover) Disconnect(context.Context, string) error { return f.disconnect }
+
+func (f *fakeRemover) DeleteUser(_ context.Context, name string) error {
+	if f.remove == nil {
+		delete(f.people, name)
+	}
+	return f.remove
+}
+
 // 검증: FORUM-011.
 func TestForum011DeleteAccount(t *testing.T) {
 	app.RunFeature(t, "FORUM-011--delete-account.md", func(t *testing.T) app.Steps {
@@ -23,7 +40,11 @@ func TestForum011DeleteAccount(t *testing.T) {
 		t.Cleanup(orch.StopAutoLoops)
 		accounts, rooms := app.NewAccounts(store, nil), app.NewRooms(store, nil)
 		lobby := app.NewLobby(orch, rooms)
-		removal := app.NewAccountRemoval(store, orch, rooms)
+		provider := &fakeRemover{people: map[string]bool{}}
+		identities := app.NewIdentityRemoval(store, provider)
+		// 실제로는 뒤에서 돈다. 여기서는 순서를 정하려고 바로 돌린다.
+		pass := func() { _ = identities.Pass(ctx) }
+		removal := app.NewAccountRemoval(store, pass, orch, rooms)
 
 		var account domain.Account
 		var key, forumID string
@@ -31,6 +52,7 @@ func TestForum011DeleteAccount(t *testing.T) {
 		signIn := func(name string) {
 			fresh, _, err := accounts.Open(ctx)
 			must(t, err)
+			provider.people[name] = true
 			account, key, err = accounts.SignIn(ctx, fresh, domain.Identity{Subject: name, Email: name + "@example.com"})
 			must(t, err)
 		}
@@ -64,6 +86,29 @@ func TestForum011DeleteAccount(t *testing.T) {
 				signIn(a[0])
 				if spaces, err := lobby.Spaces(ctx, account.ID); err != nil || len(spaces) != 0 {
 					t.Fatalf("want an empty account, got %v %v", spaces, err)
+				}
+			},
+			"로그인 제공자가 응답하지 않는다": func([]string) { provider.disconnect = errDown },
+			"로그인 제공자가 지우다가 멈춘다": func([]string) { provider.remove = errDown },
+			"로그인 제공자가 다시 응답한다": func([]string) {
+				provider.disconnect, provider.remove = nil, nil
+				must(t, identities.Pass(ctx))
+			},
+			"로그인 제공자에 {}가 없다": func(a []string) {
+				if provider.people[a[0]] {
+					t.Fatalf("%s must be deleted", a[0])
+				}
+			},
+			"로그인 제공자에 {}가 있다": func(a []string) {
+				if !provider.people[a[0]] {
+					t.Fatalf("%s came back and must stay", a[0])
+				}
+			},
+			"{}로 로그인할 수 없다": func(a []string) {
+				fresh, _, err := accounts.Open(ctx)
+				must(t, err)
+				if _, _, err := accounts.SignIn(ctx, fresh, domain.Identity{Subject: a[0]}); !errors.Is(err, domain.ErrIdentityLeaving) {
+					t.Fatalf("want ErrIdentityLeaving, got %v", err)
 				}
 			},
 			"구독을 먼저 해지하라고 알린다": func([]string) {

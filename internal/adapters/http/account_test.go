@@ -71,7 +71,7 @@ func newAccountServer(t *testing.T, billing domain.BillingGateway, guests httpad
 		Guests:      guests,
 		Rooms:       rooms,
 		Lobby:       app.NewLobby(orch, rooms),
-		Removal:     app.NewAccountRemoval(store, orch, rooms),
+		Removal:     app.NewAccountRemoval(store, func() {}, orch, rooms),
 	})
 	srv := httptest.NewServer(handler)
 	t.Cleanup(srv.Close)

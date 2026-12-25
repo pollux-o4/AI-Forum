@@ -280,6 +280,16 @@ CREATE TABLE identities (
 CREATE INDEX idx_identities_account ON identities(account_id);
 `,
 	},
+	{
+		version: 6,
+		name:    "identity_removals",
+		sql: `
+CREATE TABLE identity_removals (
+	subject TEXT PRIMARY KEY,
+	started INTEGER NOT NULL DEFAULT 0
+);
+`,
+	},
 }
 
 // Migrate applies all pending versioned schema migrations idempotently.

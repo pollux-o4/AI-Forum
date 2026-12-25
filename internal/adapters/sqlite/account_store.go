@@ -299,6 +299,9 @@ ON CONFLICT (id) DO NOTHING`, spentByDeleted, string(domain.PlanFree), accountID
 		if _, err := tx.ExecContext(ctx, `UPDATE credit_ledger SET account_id = ? WHERE account_id = ?`, spentByDeleted, accountID); err != nil {
 			return fmt.Errorf("keep spent credits: %w", err)
 		}
+		if _, err := tx.ExecContext(ctx, `INSERT INTO identity_removals (subject) SELECT subject FROM identities WHERE account_id = ?`, accountID); err != nil {
+			return fmt.Errorf("queue identity removal: %w", err)
+		}
 		rows, err := tx.QueryContext(ctx, `DELETE FROM sessions WHERE owner_id = ? RETURNING id`, accountID)
 		if err != nil {
 			return fmt.Errorf("delete forums: %w", err)

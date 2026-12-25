@@ -21,12 +21,14 @@ type OwnedWork interface {
 // AccountRemoval deletes an account and everything it owns (FORUM-011).
 type AccountRemoval struct {
 	store domain.AccountDeleter
+	after func()
 	work  []OwnedWork
 }
 
-// NewAccountRemoval constructs an AccountRemoval that stops the given work first.
-func NewAccountRemoval(store domain.AccountDeleter, work ...OwnedWork) *AccountRemoval {
-	return &AccountRemoval{store: store, work: work}
+// NewAccountRemoval constructs an AccountRemoval that stops the given work first and calls
+// after once an account is gone.
+func NewAccountRemoval(store domain.AccountDeleter, after func(), work ...OwnedWork) *AccountRemoval {
+	return &AccountRemoval{store: store, after: after, work: work}
 }
 
 // Remove deletes the account. After a failure the account is still there, so it can be repeated.
@@ -39,7 +41,11 @@ func (r *AccountRemoval) Remove(ctx context.Context, account domain.Account) err
 			return fmt.Errorf("stop owned work: %w", err)
 		}
 	}
-	return r.store.DeleteAccount(ctx, account.ID)
+	if err := r.store.DeleteAccount(ctx, account.ID); err != nil {
+		return err
+	}
+	r.after()
+	return nil
 }
 
 // deleteEach deletes what is listed. Something already gone is what the caller wanted.

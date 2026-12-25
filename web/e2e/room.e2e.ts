@@ -190,8 +190,11 @@ test("forum_007 두 AI가 의견을 모아 추천하고 막힌 일을 넘긴다"
   expect(jobA.todo.map((d) => d.job?.title)).toContain("아이콘형 시안 만들기");
 });
 
-test("forum_009 카카오 로그인으로 보관한 방을 다른 기기에서 연다", async ({ browser }) => {
+test("forum_009 forum_011 로그인으로 보관한 방을 다른 기기에서 열고, 계정을 삭제하면 로그인 제공자에서도 지운다", async ({
+  browser,
+}) => {
   const challenges = new Map<string, string>();
+  const deleted: string[] = [];
   const authServer = http.createServer(async (req, res) => {
     const url = new URL(req.url ?? "/", "http://127.0.0.1");
     if (url.pathname === "/auth/v1/authorize") {
@@ -220,6 +223,14 @@ test("forum_009 카카오 로그인으로 보관한 방을 다른 기기에서 �
       res.end(JSON.stringify({ user: { id: "user-kakao-1", email: "user@example.com" } }));
       return;
     }
+    if (url.pathname.startsWith("/auth/v1/admin/users/")) {
+      if (req.method === "DELETE" && req.headers.apikey === "sb_secret_test") {
+        deleted.push(url.pathname.split("/").at(-1) ?? "");
+      }
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ identities: [] }));
+      return;
+    }
     res.writeHead(404);
     res.end();
   });
@@ -230,6 +241,7 @@ test("forum_009 카카오 로그인으로 보관한 방을 다른 기기에서 �
   const app = await launch(path.join(dir, "forum.db"), {
     AIFORUM_SUPABASE_URL: `http://127.0.0.1:${authPort}`,
     AIFORUM_SUPABASE_KEY: "test",
+    AIFORUM_SUPABASE_SECRET_KEY: "sb_secret_test",
   });
 
   try {
@@ -251,6 +263,13 @@ test("forum_009 카카오 로그인으로 보관한 방을 다른 기기에서 �
     await page2.getByRole("link", { name: "기존 계정으로 로그인" }).click();
     await page2.getByRole("link", { name: "카카오로 계속하기" }).click();
     await expect(page2.getByRole("button", { name: /보관할 AI/ })).toBeVisible();
+
+    await page2.goto(`${app.url}/login#delete`);
+    const dialog = page2.getByRole("dialog", { name: "계정 삭제" });
+    await dialog.getByRole("checkbox").check();
+    await dialog.getByRole("button", { name: "계정 삭제" }).click();
+    await expect(page2.getByText("계정을 삭제했어요.")).toBeVisible();
+    await expect.poll(() => deleted).toEqual(["user-kakao-1"]);
     await ctx2.close();
   } finally {
     await app.stop();
