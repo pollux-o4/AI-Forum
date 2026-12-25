@@ -58,18 +58,27 @@ run = "test -x ./bin/aiforum || mise run build; exec ./bin/aiforum"
 description = "Run Go API and Vite frontend together in development mode"
 run = 'trap "kill 0" EXIT; go run ./cmd/aiforum & pnpm --dir web dev & wait'
 
+# 서버는 화면 묶음을 품는다. 묶음을 함께 만드는 중이면 끝난 뒤에 읽는다.
 [tasks."check:go"]
+wait_for = ["build:web"]
 description = "Check Go formatting and static analysis (.golangci.yml)"
 run = "golangci-lint run ./..."
 
 [tasks."check:web"]
 description = "Run Biome, TypeScript, Knip, and dependency-cruiser checks"
-run = [
-  "pnpm --dir web check:biome",
-  "pnpm --dir web check:types",
-  "pnpm --dir web check:knip",
-  "pnpm --dir web check:deps",
-]
+depends = ["check:web:*"]
+
+[tasks."check:web:biome"]
+run = "pnpm --dir web check:biome"
+
+[tasks."check:web:types"]
+run = "pnpm --dir web check:types"
+
+[tasks."check:web:knip"]
+run = "pnpm --dir web check:knip"
+
+[tasks."check:web:deps"]
+run = "pnpm --dir web check:deps"
 
 [tasks."check:commits"]
 description = "Check commit messages since origin/main against commit-policy.mjs"
@@ -116,24 +125,23 @@ run = "pnpm --dir web test:e2e"
 description = "Run every story as a browser test with accessibility checks (ADR-0014)"
 run = "pnpm --dir web test:stories"
 
+[tasks."test:go"]
+wait_for = ["build:web"]
+description = "Run Go tests with the race detector, in a random order"
+run = "go test -race -shuffle=on ./..."
+
+[tasks."test:web"]
+description = "Run web unit tests"
+run = "pnpm --dir web test"
+
 [tasks.test]
 description = "Run Go, Web, and Script test suites"
-run = [
-  "go test -race ./...",
-  "pnpm --dir web test",
-  "mise run test:scripts",
-]
+depends = ["test:go", "test:web", "test:scripts"]
 
+# 서로 기대지 않는 검사는 함께 돌린다. 화면 묶음은 한 번만 만든다.
 [tasks.verify]
 description = "Merge gate SSoT shared by pre-push hook and GitHub Actions CI"
-run = [
-  "mise run check:commits",
-  "mise run check",
-  "mise run test",
-  "mise run test:stories",
-  "mise run check:size",
-  "mise run test:e2e",
-]
+depends = ["check:commits", "check", "test", "test:stories", "check:size", "test:e2e"]
 
 [tasks.report]
 description = "Generate visual HTML infographic report for recent work"
