@@ -33,8 +33,9 @@ func (h *apiHandler) registerRoomRoutes(mux *http.ServeMux) {
 			return
 		}
 		writeJSON(w, http.StatusOK, map[string]any{
-			"account": account,
-			"rooms":   append([]domain.Room{}, list...),
+			"account":  account,
+			"rooms":    append([]domain.Room{}, list...),
+			"starters": append([]string{}, h.opts.RoomStarters...),
 		})
 	})
 	mux.HandleFunc("GET /api/rooms", asOwner(func(r *http.Request, owner string, _ struct{}) (any, error) {

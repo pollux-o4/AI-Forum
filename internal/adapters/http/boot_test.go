@@ -74,7 +74,7 @@ func TestForum010EveryScreenOpensWithOneAnswer(t *testing.T) {
 	for path, empty := range map[string]string{
 		"/api/home":       `"spaces":[]`,
 		"/api/boot":       `"sessions":[]`,
-		"/api/rooms/boot": `"rooms":[]`,
+		"/api/rooms/boot": `"rooms":[],"starters":[]`,
 	} {
 		first := srv.do(t, visitor(t), http.MethodGet, path, nil, nil)
 		if first.status != http.StatusOK || first.header.Get("Cache-Control") != "no-store" || cookieValue(first.header) == "" {

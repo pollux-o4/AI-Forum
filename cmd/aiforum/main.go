@@ -105,19 +105,20 @@ func serve(ctx context.Context, addr, dbPath string, pace time.Duration, freePoo
 	svc.SetOrchestrator(orch)
 
 	return listen(ctx, addr, behindProxy(os.Getenv("AIFORUM_CLIENT_IP_HEADER"), httpadapter.NewHandlerWithOptions(svc, webui.DistFS(), httpadapter.HandlerOptions{
-		Hub:         hub,
-		MCPHandler:  mcp.NewServer(guests, mcp.WithRateLimiter(mcpCalls)),
-		Presets:     toPresetDTOs(mock.Presets()),
-		BuildLineup: mock.BuildLineupForTopic,
-		Accounts:    accounts,
-		Analyst:     analyst,
-		Guests:      guests,
-		Rooms:       rooms,
-		Lobby:       app.NewLobby(orch, rooms, analyst),
-		Removal:     app.NewAccountRemoval(store, identities.Wake, orch, rooms),
-		RoomMCP:     mcp.NewRoomServer(rooms, mcp.WithRateLimiter(mcpCalls)),
-		Identity:    signIn,
-		HostedReady: pool != nil,
+		Hub:          hub,
+		MCPHandler:   mcp.NewServer(guests, mcp.WithRateLimiter(mcpCalls)),
+		Presets:      toPresetDTOs(mock.Presets()),
+		BuildLineup:  mock.BuildLineupForTopic,
+		Accounts:     accounts,
+		Analyst:      analyst,
+		Guests:       guests,
+		Rooms:        rooms,
+		Lobby:        app.NewLobby(orch, rooms, analyst),
+		Removal:      app.NewAccountRemoval(store, identities.Wake, orch, rooms),
+		RoomMCP:      mcp.NewRoomServer(rooms, mcp.WithRateLimiter(mcpCalls)),
+		Identity:     signIn,
+		HostedReady:  pool != nil,
+		RoomStarters: mock.RoomStarters(),
 	})))
 }
 

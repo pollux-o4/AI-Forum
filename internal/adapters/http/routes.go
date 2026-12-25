@@ -41,7 +41,8 @@ type HandlerOptions struct {
 	RoomMCP  http.Handler            // where a room's AIs connect, at /mcp/room/{key}
 	Identity domain.IdentityProvider // nil: no sign-in buttons
 	// HostedReady says a model provider is configured, so "engine": "hosted" is honoured.
-	HostedReady bool
+	HostedReady  bool
+	RoomStarters []string
 }
 
 // NewHandler wires inbound HTTP/API boundaries and SPA static fallback (ADR-0007, ADR-0008).
