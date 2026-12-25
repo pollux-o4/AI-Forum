@@ -116,22 +116,18 @@ test("forum_007 두 AI가 의견을 모아 추천하고 막힌 일을 넘긴다"
     duty: rebutA.todo[0].id,
     pass: true,
   });
-  await callRoomTool(request, origin, keyB, "submit_work", {
+  // 마지막으로 답한 AI가 이어서 정리(organize)를 맡아 안 두 개와 할 일을 낸다.
+  const after = await callRoomTool<CheckResult>(request, origin, keyB, "submit_work", {
     duty: rebutB.todo[0].id,
     pass: true,
   });
-
-  // 정리(organize)를 맡은 AI가 안 두 개와 할 일을 낸다.
-  const afterA = await callRoomTool<CheckResult>(request, origin, keyA, "check_room");
-  const afterB = await callRoomTool<CheckResult>(request, origin, keyB, "check_room");
-  const briefDuty = afterA.todo[0] ?? afterB.todo[0];
-  const briefKey = afterA.todo[0] ? keyA : keyB;
+  const briefDuty = after.todo[0];
   expect(briefDuty?.do).toBe("organize");
   const idA = briefDuty.ais?.find((ai) => ai.name === "하나")?.id ?? "";
   const idB = briefDuty.ais?.find((ai) => ai.name === "두리")?.id ?? "";
   expect(idA && idB).toBeTruthy();
 
-  await callRoomTool(request, origin, briefKey, "submit_work", {
+  await callRoomTool(request, origin, keyB, "submit_work", {
     duty: briefDuty.id,
     brief: {
       criteria: [

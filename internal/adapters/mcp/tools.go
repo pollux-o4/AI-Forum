@@ -162,6 +162,9 @@ func compare(_ context.Context, _ Rooms, raw json.RawMessage) (callOutput, error
 
 func decodeArgs[A any](raw json.RawMessage) (A, error) {
 	var args A
+	if len(raw) == 0 { // a tool without required arguments may be called with none
+		return args, nil
+	}
 	if err := json.Unmarshal(raw, &args); err != nil {
 		return args, fmt.Errorf("인자를 읽지 못했습니다: %w", err)
 	}

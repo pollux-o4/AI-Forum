@@ -2,10 +2,17 @@ package domain
 
 import "slices"
 
-// The rounds of one discussion: opinions given blind, one rebuttal, one brief (FORUM-008).
+// The rounds of one discussion: opinions given blind, one rebuttal each, replies between the two sides
+// of a dispute, one brief (FORUM-008).
 
 func (a *Ask) enter(stage AskStage, p Post) {
 	a.Stage, a.StageAt, a.Since = stage, p.At, p.Seq
+	if stage != AskOpinion && a.heard == 0 {
+		a.heard = p.Seq
+	}
+	if stage != AskOpinion && stage != AskRebut && a.argued == 0 {
+		a.argued = p.Seq
+	}
 }
 
 func (a *Ask) voices() *[]Voice {
@@ -20,6 +27,8 @@ func (a *Ask) Missing() []string {
 	switch a.Stage {
 	case AskBrief:
 		return []string{a.Organizer}
+	case AskReply:
+		return slices.DeleteFunc(slices.Clone(a.Crew), func(id string) bool { return len(a.Points.OwedBy(id)) == 0 })
 	case AskOpinion, AskRebut:
 		var out []string
 		for _, id := range a.Crew {
@@ -40,7 +49,7 @@ func (a *Ask) CanSkip() bool {
 	switch a.Stage {
 	case AskOpinion:
 		return len(a.Opinions) > 0
-	case AskRebut:
+	case AskRebut, AskReply:
 		return true
 	case AskBrief:
 		return len(a.Crew) > 1
@@ -49,10 +58,18 @@ func (a *Ask) CanSkip() bool {
 	}
 }
 
+// tooLate reports whether this AI's opinion comes after its round, but before the brief is written.
+// It joins the others' as one more view: no stage is reopened and nobody is woken for it.
+func (a *Ask) tooLate(ai string) bool {
+	return (a.Stage == AskRebut || a.Stage == AskReply || a.Stage == AskBrief) &&
+		slices.Contains(a.late, ai) && !spoke(a.Opinions, ai)
+}
+
 // dismiss takes AIs out of this ask and goes on without them.
 func (a *Ask) dismiss(p Post, ais ...string) {
 	gone := func(id string) bool { return slices.Contains(ais, id) }
 	a.Crew = slices.DeleteFunc(slices.Clone(a.Crew), gone)
+	a.late = append(slices.Clone(a.late), ais...)
 	if a.Stage == AskBrief && gone(a.Organizer) {
 		a.Organizer = ""
 	}
@@ -62,7 +79,7 @@ func (a *Ask) dismiss(p Post, ais ...string) {
 // advance moves to the next stage once nobody is missing.
 func (a *Ask) advance(p Post) {
 	switch a.Stage {
-	case AskOpinion, AskRebut, AskBrief:
+	case AskOpinion, AskRebut, AskReply, AskBrief:
 	default:
 		return
 	}
@@ -78,6 +95,9 @@ func (a *Ask) advance(p Post) {
 		}
 	}
 	if a.Stage == AskRebut && len(a.Missing()) == 0 {
+		a.enter(AskReply, p)
+	}
+	if a.Stage == AskReply && len(a.Missing()) == 0 { // at once, when nothing is in dispute
 		a.enter(AskBrief, p)
 	}
 	if a.Stage == AskBrief && a.Organizer == "" {

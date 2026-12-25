@@ -2,10 +2,14 @@ package app
 
 import (
 	"ai-forum/internal/domain"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
+	"math/rand/v2"
 	"runtime"
+	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -44,6 +48,7 @@ func roomSteps(t *testing.T) steps {
 		w.answer("뮤즈", Submission{Gist: "정리", Brief: tripBrief(w, "제주도")})
 		w.must(w.last)
 	}
+	var received domain.Briefing
 	jobTitle := func(name string) string {
 		todo := w.todo(name)
 		if len(todo) == 0 || todo[0].Job == nil {
@@ -81,7 +86,60 @@ func roomSteps(t *testing.T) steps {
 		"사용자가 그 일을 {}에게 넘긴다": func(a []string) {
 			w.act(domain.Post{Kind: domain.PostHandOff, Ask: w.ask().Seq, Job: 1, To: w.ids[a[0]]})
 		},
-		"40분이 지난다":      func([]string) { w.now = w.now.Add(domain.StageWait) },
+		"{}분이 지난다": func(a []string) {
+			minutes, err := strconv.Atoi(a[0])
+			w.must(err)
+			w.now = w.now.Add(time.Duration(minutes) * time.Minute)
+		},
+		"{}은 자리에서 기다린다": func(a []string) { expect(t, a[0], w.look(a[0], nil).Next, domain.NextWait) },
+		"{}은 돌아가도 된다":   func(a []string) { expect(t, a[0], w.look(a[0], nil).Next, domain.NextDone) },
+		"{}이 기다리는 동안 {}가 의견 {}를 낸다": func(a []string) {
+			held := make(chan domain.Briefing)
+			go func() {
+				b, _ := w.Check(w.ctx, w.keys[a[0]], Look{Wait: true})
+				held <- b
+			}()
+			opinion(a[1], a[2])
+			received = <-held
+		},
+		"{}이 {}를 바로 받는다": func(a []string) {
+			if len(received.Todo) != 1 || received.Todo[0].Others[0].Gist != a[1] {
+				t.Fatalf("%s가 받은 것: %+v", a[0], received)
+			}
+		},
+		"이어서 보는 {}은 {}만 받는다": func(a []string) {
+			b := w.look(a[0], w.seen[a[0]])
+			expect(t, "user_says", b.Todo[0].UserSays+b.Todo[0].YourView, "")
+			expect(t, "others", b.Todo[0].Others[0].Gist, a[1])
+		},
+		"처음 보는 {}은 {}와 {}를 받는다": func(a []string) {
+			b := w.look(a[0], nil)
+			expect(t, "user_says", b.Todo[0].UserSays, a[1])
+			expect(t, "others", b.Todo[0].Others[0].Gist, a[2])
+		},
+		"{}가 {}의 의견에 {}라고 반론한다": func(a []string) {
+			w.answer(a[0], Submission{Gist: a[2]})
+			w.must(w.last)
+		},
+		"{}이 그 반론을 받아들인다": func(a []string) { w.answer(a[0], Submission{Pass: true}); w.must(w.last) },
+		"둘이 받아들이지 않고 계속 답한다": func([]string) {
+			for turn := 0; w.ask().Stage == domain.AskReply; turn++ {
+				w.answer([]string{"피클", "뮤즈"}[turn%2], Submission{Gist: "그래도 다르게 생각한다"})
+				w.must(w.last)
+			}
+		},
+		"쟁점 {}는 {} 상태다": func(a []string) {
+			p := w.ask().Points[0]
+			expect(t, "title", p.Title, a[0])
+			expect(t, "status", string(p.Status), a[1])
+		},
+		"{}가 늦게 의견 {}를 낸다": func(a []string) {
+			duty := domain.Duty{Kind: domain.DutyOpinion, Ask: w.ask().Seq}.ID()
+			_, err := w.Submit(w.ctx, w.keys[a[0]], Submission{Duty: duty, Gist: a[1]})
+			w.must(err)
+		},
+		"{}의 할 일은 정리다":  func(a []string) { expect(t, "duty", w.todo(a[0])[0].Do, domain.DutyOrganize) },
+		"다음은 정리다":       func([]string) { expect(t, "stage", w.ask().Stage, domain.AskBrief) },
 		"{}이 할 일을 가져간다": func(a []string) { w.todo(a[0]) },
 		"{}이 의견 {}를 낸다": func(a []string) { opinion(a[0], a[1]) },
 		"{}이 의견 {}를 두 번 낸다": func(a []string) {
@@ -184,15 +242,15 @@ func TestForum007KeyIsTheOnlyWayIn(t *testing.T) {
 	old := w.keys["피클"]
 	fresh, err := w.RenewKey(w.ctx, roomOwner, w.roomID, w.ids["피클"])
 	w.must(err)
-	if _, err := w.Check(w.ctx, old); !errors.Is(err, domain.ErrNotFound) {
+	if _, err := w.Check(w.ctx, old, Look{}); !errors.Is(err, domain.ErrNotFound) {
 		t.Fatalf("바꾼 뒤에도 이전 열쇠가 통한다: %v", err)
 	}
-	if _, err := w.Check(w.ctx, fresh.Key); err != nil {
+	if _, err := w.Check(w.ctx, fresh.Key, Look{}); err != nil {
 		t.Fatal(err)
 	}
 	_, err = w.RemoveAI(w.ctx, roomOwner, w.roomID, w.ids["피클"])
 	w.must(err)
-	if _, err := w.Check(w.ctx, fresh.Key); !errors.Is(err, domain.ErrNotFound) {
+	if _, err := w.Check(w.ctx, fresh.Key, Look{}); !errors.Is(err, domain.ErrNotFound) {
 		t.Fatalf("나간 AI의 열쇠가 통한다: %v", err)
 	}
 	if _, err := w.View(w.ctx, "acct-2", w.roomID); !errors.Is(err, domain.ErrNotFound) {
@@ -229,15 +287,116 @@ func TestData004FailedSaveLeavesNoTrace(t *testing.T) {
 	}
 }
 
-func TestForum007WaitingBellWakesOnWork(t *testing.T) {
-	w := newRoomWorld(t)
-	w.invite("피클")
-	rang := make(chan bool)
-	go func() { rings, _ := w.Ring(w.ctx, w.keys["피클"], time.Minute); rang <- rings }()
-	w.act(domain.Post{Kind: domain.PostAsk, Body: "일"})
-	if !<-rang {
-		t.Fatal("일이 생겼는데 기다리던 벨이 울리지 않았다")
+func TestCost002OneSeatHoldsFewAnswers(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		w := newRoomWorld(t)
+		w.after = time.After
+		w.invite("피클")
+		var held sync.WaitGroup
+		for range maxHeld {
+			held.Go(func() { _, _ = w.Ring(w.ctx, w.keys["피클"], time.Minute) })
+		}
+		synctest.Wait()
+		start := time.Now()
+		if _, err := w.Ring(w.ctx, w.keys["피클"], time.Minute); err != nil || time.Since(start) != 0 {
+			t.Fatalf("상한을 넘은 기다림이 %v 동안 붙들렸다 (%v)", time.Since(start), err)
+		}
+		held.Wait()
+		_, _ = w.Ring(w.ctx, w.keys["피클"], time.Minute)
+		if time.Since(start) != 2*time.Minute {
+			t.Fatal("자리가 비었는데 다시 기다리지 못했다")
+		}
+	})
+}
+
+// screen merges updates the way web/src/protocol/room.ts does.
+type screen struct {
+	RoomView
+	bytes, whole int
+}
+
+func (s *screen) Publish(_ string, payload any) {
+	next := payload.(RoomView)
+	raw, _ := json.Marshal(next)
+	s.bytes += len(raw)
+	if next.Since > 0 {
+		kept := slices.DeleteFunc(slices.Clone(s.Asks), func(a *domain.Ask) bool {
+			return slices.ContainsFunc(next.Asks, func(b *domain.Ask) bool { return a.Seq == b.Seq })
+		})
+		next.Asks = append(kept, next.Asks...)
+		slices.SortFunc(next.Asks, func(a, b *domain.Ask) int { return cmp.Compare(a.Seq, b.Seq) })
+		next.Since = 0
 	}
+	s.RoomView = next
+	raw, _ = json.Marshal(next)
+	s.whole += len(raw)
+}
+
+// Whatever happens in whatever order, a screen that only gets updates shows the same as a fresh one.
+func TestForum008UpdatesAddUpToTheWholeScreen(t *testing.T) {
+	t.Parallel()
+	var updates, whole int
+	for seed := range uint64(12) {
+		w := newRoomWorld(t)
+		s := &screen{}
+		w.events = s
+		w.invite("피클", "뮤즈", "소라")
+		names := []string{"피클", "뮤즈", "소라"}
+		rng := rand.New(rand.NewPCG(seed, 3))
+		for range 60 {
+			asks := w.view().Asks
+			switch act := rng.IntN(8); {
+			case act == 0 || len(asks) == 0:
+				to := ""
+				if rng.IntN(3) == 0 {
+					to = w.ids[names[rng.IntN(len(names))]]
+				}
+				_, _ = w.Act(w.ctx, roomOwner, w.roomID, domain.Post{Kind: domain.PostAsk, To: to, Body: "어디로 갈까?"})
+			case act == 1:
+				if rng.IntN(20) == 0 && len(w.view().AIs) == 3 {
+					_, err := w.RemoveAI(w.ctx, roomOwner, w.roomID, w.ids["소라"])
+					w.must(err)
+					names = names[:2]
+					break
+				}
+				kinds := []domain.PostKind{domain.PostStop, domain.PostSkip, domain.PostChoose, domain.PostConfirm, domain.PostRedo, domain.PostAdd}
+				ask := asks[rng.IntN(len(asks))].Seq
+				_, _ = w.Act(w.ctx, roomOwner, w.roomID, domain.Post{Kind: kinds[rng.IntN(len(kinds))], Ask: ask, Job: 1, Option: "win", Body: "다시"})
+			default:
+				name := names[rng.IntN(len(names))]
+				todo := w.todo(name)
+				if len(todo) == 0 {
+					continue
+				}
+				answer := Submission{Duty: todo[0].ID, Gist: "답", Pass: rng.IntN(3) == 0, Evidence: []string{"https://example.com"}}
+				if len(todo[0].Others) > 0 {
+					answer.On = todo[0].Others[0].Post
+				}
+				if todo[0].Do == domain.DutyOrganize {
+					answer.Brief = tripBrief(w, "제주도")
+				}
+				_, _ = w.Submit(w.ctx, w.keys[name], answer)
+			}
+			fresh, merged := mustJSON(t, w.view()), mustJSON(t, s.RoomView)
+			if fresh != merged {
+				t.Fatalf("seed %d: 합친 화면이 다르다\n%s\n%s", seed, merged, fresh)
+			}
+		}
+		updates, whole = updates+s.bytes, whole+s.whole
+	}
+	t.Logf("갱신 %d바이트, 통째 %d바이트", updates, whole)
+	if updates*2 > whole {
+		t.Fatalf("갱신 %d바이트가 통째로 보낼 때 %d바이트의 절반을 넘는다", updates, whole)
+	}
+}
+
+func mustJSON(t *testing.T, v any) string {
+	t.Helper()
+	raw, err := json.Marshal(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(raw)
 }
 
 func TestForum008SimultaneousAnswersAllCount(t *testing.T) {

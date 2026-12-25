@@ -4,6 +4,7 @@ import {
   type AiSeat,
   EXAMPLE_APP,
   EXAMPLE_NAMES,
+  mergeRoom,
   type OwnerAct,
   type Room,
   type RoomView,
@@ -15,7 +16,7 @@ import { useNotice } from "./useNotice";
 
 const FIRST_ROOM = "우리 방";
 
-/** 방 목록과 열어 둔 방 하나. 방의 상태는 서버가 통째로 보내므로 합치지 않고 새 것으로 바꾼다. */
+/** 방 목록과 열어 둔 방 하나. 서버는 바뀐 요청만 보내고, 놓친 것이 있으면 통째로 다시 받는다. */
 export function useRooms({ client, openSocket, boot, address }: RoomConnection) {
   const [rooms, setRooms] = useState<Room[] | null>(null);
   const [roomId, setRoomId] = useState<string | null>(null);
@@ -29,14 +30,24 @@ export function useRooms({ client, openSocket, boot, address }: RoomConnection) 
   const shown = useRef(view);
 
   /** 늦게 도착한 옛 상태가 새 상태를 덮지 않게 한다. */
-  const accept = useCallback((next: RoomView) => {
-    const prev = shown.current;
-    if (next.room.id !== current.current) return;
-    if (prev?.room.id === next.room.id && prev.seq > next.seq) return;
-    shown.current = next;
-    setView(next);
-    setRooms((prev) => prev?.map((room) => (room.id === next.room.id ? next.room : room)) ?? prev);
-  }, []);
+  const accept = useCallback(
+    (update: RoomView) => {
+      const prev = shown.current;
+      if (update.room.id !== current.current) return;
+      if (prev?.room.id === update.room.id && prev.seq > update.seq) return;
+      const next = mergeRoom(prev, update);
+      if (!next) {
+        client.open(update.room.id).then(accept, () => {});
+        return;
+      }
+      shown.current = next;
+      setView(next);
+      setRooms(
+        (prev) => prev?.map((room) => (room.id === next.room.id ? next.room : room)) ?? prev,
+      );
+    },
+    [client],
+  );
 
   useEffect(() => {
     (boot ?? Promise.resolve(null))

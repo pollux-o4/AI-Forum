@@ -28,16 +28,21 @@ type AIView struct {
 	SeenAt *time.Time `json:"seen_at,omitempty"`
 }
 
-// RoomView is the owner's screen. It is derived from the log and sent whole at every change.
+// RoomView is the owner's screen. It is derived from the log. An update carries only the asks that
+// changed after Since; a screen that knows less than that asks for the whole again.
 type RoomView struct {
-	Room domain.Room   `json:"room"`
-	Seq  int64         `json:"seq"`
-	AIs  []AIView      `json:"ais"`
-	Asks []*domain.Ask `json:"asks"`
+	Room domain.Room `json:"room"`
+	Seq  int64       `json:"seq"`
+	// Since is the post this update builds on. A whole view has none.
+	Since int64         `json:"since,omitempty"`
+	AIs   []AIView      `json:"ais"`
+	Asks  []*domain.Ask `json:"asks"`
 	// Names has every AI by id, also those that left.
 	Names map[string]string `json:"names"`
 	// Waits says for which AIs each open ask waits, by ask number.
 	Waits map[int64][]string `json:"waits"`
+	// Due says when each open ask goes on without them.
+	Due map[int64]time.Time `json:"due"`
 }
 
 // AISeat is a new place with the key that is shown once.
@@ -47,15 +52,19 @@ type AISeat struct {
 	Room RoomView      `json:"room"`
 }
 
-func (l *liveRoom) view() RoomView {
+// viewOf returns what changed after since, or everything when it is 0.
+func (r *Rooms) viewOf(l *liveRoom, since int64) RoomView {
 	v := RoomView{
-		Room: l.room, Seq: l.state.Seq, AIs: []AIView{}, Asks: []*domain.Ask{},
-		Names: maps.Clone(l.state.Names), Waits: map[int64][]string{},
+		Room: l.room, Seq: l.state.Seq, Since: since, AIs: []AIView{}, Asks: []*domain.Ask{},
+		Names: maps.Clone(l.state.Names), Waits: map[int64][]string{}, Due: map[int64]time.Time{},
 	}
 	for _, ai := range l.state.AIs {
 		v.AIs = append(v.AIs, l.aiView(ai))
 	}
 	for _, a := range l.state.Asks[max(0, len(l.state.Asks)-roomViewAsks):] {
+		if a.Moved <= since {
+			continue
+		}
 		c := a.Clone()
 		c.Yours = c.NeedsOwner()
 		v.Asks = append(v.Asks, c)
@@ -63,6 +72,9 @@ func (l *liveRoom) view() RoomView {
 	for _, a := range l.state.Open() {
 		if missing := a.Missing(); len(missing) > 0 {
 			v.Waits[a.Seq] = missing
+		}
+		if due, ok := l.due(a); ok {
+			v.Due[a.Seq] = due
 		}
 	}
 	return v

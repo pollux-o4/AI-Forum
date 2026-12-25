@@ -20,6 +20,10 @@ const (
 
 	// StageWait is how long a discussion waits for an AI that does not come.
 	StageWait = 40 * time.Minute
+	// WorkWait is how long it waits for an AI that picked its work up and then fell silent.
+	WorkWait = 5 * time.Minute
+	// StayFor is how long an AI stays in a discussion where nothing happens (ADR-0026).
+	StayFor = 3 * time.Minute
 	// RingAgainAfter is when the bell rings again for work that was picked up but never finished.
 	RingAgainAfter = time.Hour
 )
@@ -45,7 +49,7 @@ func (e RoomError) Error() string { return string(e) }
 // PostKind says what happened in a room.
 type PostKind string
 
-// The user asks, steers and judges; AIs give opinions, rebuttals, briefs and reports.
+// The user asks, steers and judges; AIs give opinions, rebuttals, replies, briefs and reports.
 const (
 	PostJoin    PostKind = "join"
 	PostLeave   PostKind = "leave"
@@ -53,6 +57,7 @@ const (
 	PostAdd     PostKind = "add"
 	PostOpinion PostKind = "opinion"
 	PostRebut   PostKind = "rebut"
+	PostReply   PostKind = "reply"
 	PostBrief   PostKind = "brief"
 	PostChoose  PostKind = "choose"
 	PostReport  PostKind = "report"
@@ -91,6 +96,7 @@ type Post struct {
 	From     string    `json:"from"`
 	Ask      int64     `json:"ask,omitempty"` // seq of the ask this belongs to
 	Job      int       `json:"job,omitempty"` // 1-based within the ask
+	On       int64     `json:"on,omitempty"`  // the opinion a rebuttal disputes, or the rebuttal a reply answers
 	To       string    `json:"to,omitempty"`
 	Gist     string    `json:"gist,omitempty"`
 	Body     string    `json:"body,omitempty"`

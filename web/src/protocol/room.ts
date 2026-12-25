@@ -1,4 +1,5 @@
 // 방 계약 (DATA-004). 단계·할 일·추천은 서버가 정하고, 화면은 받은 값을 보여 주기만 한다.
+import type { Point } from "./board";
 import type { Decision } from "./decision";
 
 export interface Room {
@@ -25,6 +26,9 @@ export interface Voice {
   pass?: boolean;
   /** 한 줄 요약 뒤에 긴 글이 있다. */
   more?: boolean;
+  /** 반론한 의견의 번호. 있으면 points에도 같은 번호의 쟁점이 있다. */
+  on?: number;
+  evidence?: string[];
 }
 
 export interface JobPlan {
@@ -46,11 +50,12 @@ export interface Ask {
   at: string;
   text: string;
   notes?: string[];
-  stage: "opinion" | "rebut" | "brief" | "choose" | "work" | "closed";
+  stage: "opinion" | "rebut" | "reply" | "brief" | "choose" | "work" | "closed";
   stage_at: string;
   crew?: string[];
   opinions?: Voice[];
   rebuts?: Voice[];
+  points?: Point[];
   organizer?: string;
   decision?: Decision;
   /** 대안마다 누가 무엇을 할지. 고르는 동안에만 온다. */
@@ -65,12 +70,24 @@ export interface Ask {
 export interface RoomView {
   room: Room;
   seq: number;
+  /** 이 갱신이 딛고 있는 번호. 있으면 asks에는 그 뒤에 바뀐 것만 있다. */
+  since?: number;
   ais: RoomAi[];
   asks: Ask[];
   /** 나간 AI까지, 모든 AI의 이름. */
   names: Record<string, string>;
   /** 진행 중인 일이 누구를 기다리는지. */
   waits: Record<string, string[]>;
+  /** 그 AI 없이 진행하는 시각. */
+  due: Record<string, string>;
+}
+
+/** 가진 화면에 갱신을 합친다. 딛고 있는 것이 없으면 null을 주어 통째로 다시 받게 한다. */
+export function mergeRoom(prev: RoomView | null, next: RoomView): RoomView | null {
+  if (!next.since) return next;
+  if (prev?.room.id !== next.room.id || prev.seq < next.since) return null;
+  const asks = new Map([...prev.asks, ...next.asks].map((ask) => [ask.seq, ask]));
+  return { ...next, since: undefined, asks: [...asks.values()].sort((a, b) => a.seq - b.seq) };
 }
 
 export interface AiSeat {
@@ -100,13 +117,15 @@ export const EXAMPLE_APP = "example";
 export const EXAMPLE_NAMES = ["차분이", "번쩍이"] as const;
 
 const LAST_WAIT_MIN = 10;
-/** domain.StageWait와 같다. */
-const STAGE_WAIT_MIN = 40;
 
 /** 의견이 하나라도 있으면 오지 않는 AI를 두고 갈 수 있다. */
 export function canSkip(ask: Ask): boolean {
   if (ask.stage === "opinion") return (ask.opinions ?? []).length > 0;
-  return ask.stage === "rebut" || (ask.stage === "brief" && (ask.crew ?? []).length > 1);
+  return (
+    ask.stage === "rebut" ||
+    ask.stage === "reply" ||
+    (ask.stage === "brief" && (ask.crew ?? []).length > 1)
+  );
 }
 
 /** 부른 지 한참 지나, 직접 깨우는 방법을 알려 줄 때가 되었는지. */
@@ -114,5 +133,5 @@ export const isSlow = (ask: Ask, now: number): boolean =>
   now - Date.parse(ask.stage_at) > LAST_WAIT_MIN * 60_000;
 
 /** 서버가 오지 않는 AI를 빼고 진행할 때가 지났는지. 누가 볼 때 진행되므로 화면이 다시 묻는다. */
-export const isOverdue = (ask: Ask, now: number): boolean =>
-  canSkip(ask) && now - Date.parse(ask.stage_at) >= STAGE_WAIT_MIN * 60_000;
+export const isOverdue = (view: RoomView | null, now: number): boolean =>
+  Object.values(view?.due ?? {}).some((due) => now >= Date.parse(due));

@@ -34,6 +34,7 @@ type Rooms struct {
 	player RoomPlayer
 	pace   time.Duration
 	now    func() time.Time
+	after  func(time.Duration) <-chan time.Time
 
 	mu   sync.Mutex
 	live map[string]*liveRoom
@@ -46,6 +47,11 @@ type RoomsOption func(*Rooms)
 // WithRoomClock injects the clock used for waiting limits.
 func WithRoomClock(now func() time.Time) RoomsOption { return func(r *Rooms) { r.now = now } }
 
+// WithRoomTimer injects the timer that ends a wait, so tests never wait on the wall clock.
+func WithRoomTimer(after func(time.Duration) <-chan time.Time) RoomsOption {
+	return func(r *Rooms) { r.after = after }
+}
+
 // WithRoomPlayer lets example AIs answer, pausing for pace before each answer.
 func WithRoomPlayer(player RoomPlayer, pace time.Duration) RoomsOption {
 	return func(r *Rooms) { r.player, r.pace = player, pace }
@@ -53,7 +59,7 @@ func WithRoomPlayer(player RoomPlayer, pace time.Duration) RoomsOption {
 
 // NewRooms constructs Rooms. A nil events sends nothing to open screens.
 func NewRooms(store domain.RoomStore, events domain.EventBroadcaster, opts ...RoomsOption) *Rooms {
-	r := &Rooms{store: store, events: events, now: time.Now, live: make(map[string]*liveRoom)}
+	r := &Rooms{store: store, events: events, now: time.Now, after: time.After, live: make(map[string]*liveRoom)}
 	for _, opt := range opts {
 		opt(r)
 	}
@@ -153,7 +159,7 @@ func (r *Rooms) DeleteAll(ctx context.Context, ownerID string) error {
 func (r *Rooms) View(ctx context.Context, ownerID, roomID string) (RoomView, error) {
 	var view RoomView
 	err := r.withRoom(ctx, ownerID, roomID, func(l *liveRoom) error {
-		view = l.view()
+		view = r.viewOf(l, 0)
 		return nil
 	})
 	return view, err
@@ -279,8 +285,7 @@ func (r *Rooms) change(ctx context.Context, ownerID, roomID string, fn func(*liv
 		if err := fn(l); err != nil {
 			return err
 		}
-		view = l.view()
-		r.announce(l, view)
+		view = r.announce(l)
 		return nil
 	})
 	return view, err

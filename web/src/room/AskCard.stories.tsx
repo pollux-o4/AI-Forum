@@ -1,7 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn } from "storybook/test";
 import {
+  chooseAsk,
   closedAsk,
+  disputedAsk,
   NOW,
   opinionAsk,
   pickle,
@@ -19,6 +21,7 @@ const meta = {
     ais: roomAis,
     names: roomNames,
     waits: [pickle.id],
+    due: "2026-12-23T10:00:00Z",
     busy: false,
     now: NOW,
     onAct: fn(async () => true),
@@ -40,6 +43,24 @@ export const Gathering: Story = {
   play: async ({ args, canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole("button", { name: "바로 진행" }));
     await expect(args.onAct).toHaveBeenCalledWith({ kind: "skip", ask: opinionAsk.seq });
+  },
+};
+
+export const Disputing: Story = {
+  name: "반론에 답하는 중",
+  args: { ask: disputedAsk },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText("의견 갈림")).toBeVisible();
+    await expect(canvas.getByText("정리됨")).toBeVisible();
+    await expect(canvas.getByText(/까지 기다린 뒤/)).toBeVisible();
+  },
+};
+
+export const Choosing: Story = {
+  name: "의견이 갈린 채로 선택",
+  args: { ask: { ...chooseAsk, points: disputedAsk.points }, waits: [], due: undefined },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText(/의견 갈림 1개/)).toBeVisible();
   },
 };
 

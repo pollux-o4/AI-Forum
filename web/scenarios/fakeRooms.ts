@@ -35,6 +35,7 @@ export function fakeRooms(options: FakeRoomOptions = {}): FakeRoomHandle {
         asks: [],
         names: { "ai-new": name },
         waits: {},
+        due: {},
       },
     }),
     renewKey: async (_roomId, aiId) => ({

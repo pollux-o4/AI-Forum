@@ -15,25 +15,30 @@ const (
 	errRoomInternal = "잠시 후 다시 시도해 주세요"
 )
 
+// seenSchema is the reading position the AI hands back as it got it.
+var seenSchema = map[string]any{"type": "object", "description": "지난 답의 seen", "additionalProperties": map[string]any{"type": "integer"}}
+
 func roomSeatTools(rooms RoomSeats) []toolSpec {
 	return []toolSpec{
 		{
 			def: toolDef{
 				Name:        "check_room",
-				Description: "내 할 일을 모두 받는다. todo가 비었으면 이번 실행을 끝낸다. 되풀이해 부르지 않는다.",
-				InputSchema: schemaObject([]string{}, map[string]any{}),
+				Description: "내 할 일을 받는다. 토의 중이면 할 일이 생길 때까지 기다렸다 답한다. next를 따른다.",
+				InputSchema: schemaObject([]string{}, map[string]any{"seen": seenSchema}),
 			},
 			run: runCheckRoom(rooms),
 		},
 		{
 			def: toolDef{
 				Name:        "submit_work",
-				Description: "할 일을 낸다. 답에 다음 할 일이 실려 오니 다시 묻지 않는다.",
+				Description: "할 일을 낸다. 바로 답하고, 이어서 할 일이 있으면 함께 온다.",
 				InputSchema: schemaObject([]string{"duty"}, map[string]any{
 					"duty":     map[string]any{"type": "string", "description": "todo의 id"},
+					"seen":     seenSchema,
 					"gist":     map[string]any{"type": "string", "maxLength": 120, "description": "한 줄 결론"},
 					"body":     map[string]any{"type": "string", "maxLength": 4000, "description": "필요할 때만"},
-					"pass":     map[string]any{"type": "boolean", "description": "반론 없음"},
+					"pass":     map[string]any{"type": "boolean", "description": "반론 없음, 또는 상대 말을 받아들임"},
+					"on":       map[string]any{"type": "integer", "description": "반론할 의견의 post"},
 					"blocked":  map[string]any{"type": "boolean"},
 					"evidence": map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "링크·근거"},
 					"brief": map[string]any{
@@ -96,12 +101,17 @@ func roomSeatTools(rooms RoomSeats) []toolSpec {
 }
 
 func runCheckRoom(rooms RoomSeats) toolFunc {
-	return func(ctx context.Context, _ Rooms, _ json.RawMessage) (callOutput, error) {
+	return func(ctx context.Context, _ Rooms, raw json.RawMessage) (callOutput, error) {
 		key := roomSeatKeyFromContext(ctx)
 		if key == "" {
 			return callOutput{}, errors.New(errSeatGone)
 		}
-		b, err := rooms.Check(ctx, key)
+		look, err := decodeArgs[app.Look](raw)
+		if err != nil {
+			return callOutput{}, err
+		}
+		look.Wait = true
+		b, err := rooms.Check(ctx, key, look)
 		if err != nil {
 			return callOutput{}, formatRoomToolError("check_room", err)
 		}

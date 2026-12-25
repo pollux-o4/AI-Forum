@@ -75,6 +75,45 @@ export const opinionAsk: Ask = {
   opinions: [opinionVoice],
 };
 
+/** 한 쟁점은 받아들여졌고, 다른 하나는 아직 답을 기다린다. */
+export const disputedAsk: Ask = {
+  ...opinionAsk,
+  stage: "reply",
+  opinions: [
+    { ...opinionVoice, evidence: ["https://www.letskorail.com/timetable"] },
+    { ai: pickle.id, seq: 12, gist: "경주는 1박이면 여유롭지만 비용이 조금 더 듭니다." },
+  ],
+  rebuts: [
+    { ai: pickle.id, seq: 13, on: 11, gist: "주말 오전 열차는 이미 매진이 많습니다.", more: true },
+    { ai: muse.id, seq: 14, on: 12, gist: "비수기라 숙박비는 크게 들지 않습니다." },
+  ],
+  points: [
+    {
+      id: "13",
+      title: "주말 오전 열차는 이미 매진이 많습니다.",
+      raised_by: pickle.id,
+      against: muse.id,
+      status: "contested",
+      stand: "7시 이전 열차는 아직 남아 있습니다.",
+      stand_by: muse.id,
+      evidence: ["https://www.letskorail.com/seats"],
+      moves: 1,
+      seq: 15,
+    },
+    {
+      id: "14",
+      title: "비수기라 숙박비는 크게 들지 않습니다.",
+      raised_by: muse.id,
+      against: pickle.id,
+      status: "settled",
+      stand: "맞습니다. 비용 차이는 작습니다.",
+      stand_by: pickle.id,
+      moves: 1,
+      seq: 16,
+    },
+  ],
+};
+
 export const chooseAsk: Ask = {
   seq: 2,
   at: "2026-12-23T09:10:00Z",
@@ -159,4 +198,5 @@ export const sampleRoomView: RoomView = {
   asks: [opinionAsk, chooseAsk, workAsk, closedAsk],
   names: roomNames,
   waits: { [opinionAsk.seq]: [pickle.id] },
+  due: { [opinionAsk.seq]: "2026-12-23T10:00:00Z" },
 };

@@ -76,7 +76,7 @@ export function RoomApp({ connect = connectToRooms }: { connect?: () => RoomConn
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const text = drafts[roomId] ?? "";
   const setText = (next: string) => setDrafts((prev) => ({ ...prev, [roomId]: next }));
-  const overdue = asks.some((ask) => isOverdue(ask, now));
+  const overdue = isOverdue(view, now);
   // biome-ignore lint/correctness/useExhaustiveDependencies: 시각이 바뀔 때만 다시 묻는다.
   useEffect(() => {
     if (overdue) desk.refresh();
@@ -116,6 +116,7 @@ export function RoomApp({ connect = connectToRooms }: { connect?: () => RoomConn
                     ais={ais}
                     names={view?.names ?? {}}
                     waits={view?.waits[ask.seq] ?? []}
+                    due={view?.due[ask.seq]}
                     busy={busy}
                     now={now}
                     onAct={desk.act}

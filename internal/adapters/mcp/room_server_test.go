@@ -16,17 +16,19 @@ import (
 
 type fakeRoomSeats struct {
 	gotKey   string
+	gotLook  app.Look
 	gotSub   app.Submission
 	gotSeq   int64
-	checkFn  func(ctx context.Context, key string) (domain.Briefing, error)
+	checkFn  func(ctx context.Context, key string, look app.Look) (domain.Briefing, error)
 	submitFn func(ctx context.Context, key string, s app.Submission) (domain.Briefing, error)
 	readFn   func(ctx context.Context, key string, seq int64) (domain.Post, error)
 }
 
-func (f *fakeRoomSeats) Check(ctx context.Context, key string) (domain.Briefing, error) {
+func (f *fakeRoomSeats) Check(ctx context.Context, key string, look app.Look) (domain.Briefing, error) {
 	f.gotKey = key
+	f.gotLook = look
 	if f.checkFn != nil {
-		return f.checkFn(ctx, key)
+		return f.checkFn(ctx, key, look)
 	}
 	return domain.Briefing{You: "피클", Todo: []domain.Task{}}, nil
 }
@@ -72,7 +74,13 @@ func postRoomRPC(t *testing.T, handler http.Handler, path string, payload map[st
 	return resp
 }
 
+// An AI that never saw this room learns everything from these two texts.
 func TestForum007RoomToolsListAndSize(t *testing.T) {
+	for _, kind := range []domain.DutyKind{domain.DutyOpinion, domain.DutyRebut, domain.DutyReply, domain.DutyOrganize, domain.DutyJob} {
+		if !strings.Contains(roomInstructions, string(kind)+": ") {
+			t.Fatalf("%s를 어떻게 하는지 안내하지 않는다", kind)
+		}
+	}
 	h := NewRoomServer(&fakeRoomSeats{})
 	resp := postRoomRPC(t, h, "/mcp/room/secret-1", map[string]any{
 		"jsonrpc": "2.0",
@@ -107,31 +115,6 @@ func TestForum007RoomToolsListAndSize(t *testing.T) {
 	}
 }
 
-func TestForum007RoomInitializeInstructions(t *testing.T) {
-	h := NewRoomServer(&fakeRoomSeats{})
-	resp := postRoomRPC(t, h, "/mcp/room/secret-1", map[string]any{
-		"jsonrpc": "2.0",
-		"id":      1,
-		"method":  "initialize",
-		"params":  map[string]any{"protocolVersion": DefaultProtocolVersion},
-	})
-	if resp.Error != nil {
-		t.Fatalf("unexpected rpc error: %+v", resp.Error)
-	}
-	raw, _ := json.Marshal(resp.Result)
-	var parsed struct {
-		Instructions string `json:"instructions"`
-	}
-	if err := json.Unmarshal(raw, &parsed); err != nil {
-		t.Fatalf("unmarshal init: %v", err)
-	}
-	for _, token := range []string{"opinion", "rebut", "organize", "job", "user_says", "user_added", "others", "승인"} {
-		if !strings.Contains(parsed.Instructions, token) {
-			t.Fatalf("instructions missing %q: %s", token, parsed.Instructions)
-		}
-	}
-}
-
 func TestForum007RoomKeyPassedAndInvalidKey(t *testing.T) {
 	const secret = "seat-secret-xyz"
 	fake := &fakeRoomSeats{}
@@ -150,7 +133,7 @@ func TestForum007RoomKeyPassedAndInvalidKey(t *testing.T) {
 		t.Fatalf("gotKey=%q want %q", fake.gotKey, secret)
 	}
 
-	fake.checkFn = func(context.Context, string) (domain.Briefing, error) {
+	fake.checkFn = func(context.Context, string, app.Look) (domain.Briefing, error) {
 		return domain.Briefing{}, domain.ErrNotFound
 	}
 	resp = postRoomRPC(t, h, "/mcp/room/"+secret, map[string]any{
@@ -222,5 +205,84 @@ func TestForum007RoomErrorsMaskInternal(t *testing.T) {
 	_ = json.Unmarshal(raw, &res)
 	if !res.IsError || res.Content[0].Text != "한 줄 결론을 적어 주세요" {
 		t.Fatalf("expected RoomError passthrough, got %+v", res)
+	}
+}
+
+func TestForum007RoomToolArguments(t *testing.T) {
+	cases := []struct {
+		name      string
+		tool      string
+		arguments any
+		hasArgs   bool
+		wantSeen  domain.Seen
+		wantOn    int64
+	}{
+		{
+			name:      "check_room_seen_object",
+			tool:      "check_room",
+			arguments: map[string]any{"seen": map[string]any{"1": 4}},
+			hasArgs:   true,
+			wantSeen:  domain.Seen{1: 4},
+		},
+		{
+			name:      "check_room_seen_json_string",
+			tool:      "check_room",
+			arguments: map[string]any{"seen": `{"1":4}`},
+			hasArgs:   true,
+			wantSeen:  domain.Seen{1: 4},
+		},
+		{
+			name:    "check_room_no_arguments",
+			tool:    "check_room",
+			hasArgs: false,
+		},
+		{
+			name:      "submit_work_on_and_seen",
+			tool:      "submit_work",
+			arguments: map[string]any{"duty": "1.rebut", "on": 2, "gist": "반론", "seen": map[string]any{"1": 3}},
+			hasArgs:   true,
+			wantSeen:  domain.Seen{1: 3},
+			wantOn:    2,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			fake := &fakeRoomSeats{}
+			h := NewRoomServer(fake)
+			params := map[string]any{"name": tc.tool}
+			if tc.hasArgs {
+				params["arguments"] = tc.arguments
+			}
+			resp := postRoomRPC(t, h, "/mcp/room/seat-key", map[string]any{
+				"jsonrpc": "2.0",
+				"id":      1,
+				"method":  "tools/call",
+				"params":  params,
+			})
+			if resp.Error != nil {
+				t.Fatalf("unexpected rpc error: %+v", resp.Error)
+			}
+			var gotLook app.Look
+			if tc.tool == "check_room" {
+				gotLook = fake.gotLook
+			} else {
+				gotLook = fake.gotSub.Look
+				if fake.gotSub.On != tc.wantOn {
+					t.Fatalf("on=%d want %d", fake.gotSub.On, tc.wantOn)
+				}
+			}
+			// 제출은 바로 답한다. 붙들다 앱이 먼저 끊으면 저장된 답을 실패로 본다.
+			if want := tc.tool == "check_room"; gotLook.Wait != want {
+				t.Fatalf("Wait=%v want %v", gotLook.Wait, want)
+			}
+			if len(gotLook.Seen) != len(tc.wantSeen) {
+				t.Fatalf("seen=%v want %v", gotLook.Seen, tc.wantSeen)
+			}
+			for k, v := range tc.wantSeen {
+				if gotLook.Seen[k] != v {
+					t.Fatalf("seen[%d]=%d want %d", k, gotLook.Seen[k], v)
+				}
+			}
+		})
 	}
 }

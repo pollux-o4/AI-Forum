@@ -18,6 +18,8 @@ type liveRoom struct {
 	state   domain.RoomState
 	seats   map[string]*domain.RoomSeat // by AI id
 	changed chan struct{}               // closed at every change, to release waiting bells
+	told    int64                       // open screens know the room up to this post
+	held    map[string]int              // answers held open, by AI id
 	waking  map[string]bool             // examples already on their way, by AI id
 }
 
@@ -29,7 +31,7 @@ func (r *Rooms) enter(ctx context.Context, roomID string) (*liveRoom, error) {
 		if len(r.live) >= liveRoomLimit {
 			r.dropQuietRooms()
 		}
-		l = &liveRoom{changed: make(chan struct{}), waking: make(map[string]bool)}
+		l = &liveRoom{changed: make(chan struct{}), held: make(map[string]int), waking: make(map[string]bool)}
 		r.live[roomID] = l
 	}
 	r.mu.Unlock()
@@ -80,20 +82,79 @@ func (r *Rooms) load(ctx context.Context, l *liveRoom, roomID string) error {
 // settle goes on without AIs that kept a discussion waiting too long. It runs whenever anyone looks,
 // so no timer has to survive a restart.
 func (r *Rooms) settle(ctx context.Context, l *liveRoom) error {
-	var overdue []domain.Post
+	moved := false
+	for {
+		overdue := l.overdue(r.now())
+		if overdue == nil {
+			break
+		}
+		if err := r.commit(ctx, l, *overdue); err != nil {
+			return err
+		}
+		moved = true
+	}
+	if moved {
+		r.announce(l)
+	}
+	return nil
+}
+
+// overdue finds one AI, or a whole crew, that is not worth waiting for any longer.
+func (l *liveRoom) overdue(now time.Time) *domain.Post {
 	for _, a := range l.state.Open() {
-		if a.CanSkip() && r.now().Sub(a.StageAt) >= domain.StageWait {
-			overdue = append(overdue, domain.Post{Kind: domain.PostSkip, From: domain.FromServer, Ask: a.Seq})
+		if !a.CanSkip() {
+			continue
+		}
+		missing := a.Missing()
+		late := slices.DeleteFunc(slices.Clone(missing), func(ai string) bool { return now.Before(l.waitsUntil(a, ai)) })
+		skip := domain.Post{Kind: domain.PostSkip, From: domain.FromServer, Ask: a.Seq}
+		switch len(late) {
+		case 0:
+			continue
+		case len(missing):
+			return &skip
+		default:
+			skip.To = late[0]
+			return &skip
 		}
 	}
-	if len(overdue) == 0 {
-		return nil
-	}
-	if err := r.commit(ctx, l, overdue...); err != nil {
-		return err
-	}
-	r.announce(l, l.view())
 	return nil
+}
+
+// waitsUntil is when the discussion goes on without this AI: sooner once it has picked its work up.
+func (l *liveRoom) waitsUntil(a *domain.Ask, ai string) time.Time {
+	until := a.StageAt.Add(domain.StageWait)
+	seat := l.seats[ai]
+	if seat == nil {
+		return until
+	}
+	for _, d := range l.state.Duties(ai) {
+		if d.Ask != a.Seq || d.Kind == domain.DutyJob || seat.ReadSeq < d.Since {
+			continue
+		}
+		started := a.StageAt
+		if seat.ReadAt.After(started) {
+			started = seat.ReadAt
+		}
+		if soon := started.Add(domain.WorkWait); soon.Before(until) {
+			until = soon
+		}
+	}
+	return until
+}
+
+// due is when the screen should look again, because someone will have waited long enough.
+func (l *liveRoom) due(a *domain.Ask) (time.Time, bool) {
+	var first time.Time
+	if !a.CanSkip() {
+		return first, false
+	}
+	for _, ai := range a.Missing() {
+		if until := l.waitsUntil(a, ai); first.IsZero() || until.Before(first) {
+			first = until
+		}
+	}
+	return first, !first.IsZero()
 }
 
 // commit applies the posts, adds what the rules decide by themselves, and stores everything at once.
@@ -160,10 +221,13 @@ func (r *Rooms) commitWithSeat(ctx context.Context, l *liveRoom, seat domain.Roo
 	return nil
 }
 
-func (r *Rooms) announce(l *liveRoom, view RoomView) {
+func (r *Rooms) announce(l *liveRoom) RoomView {
+	view := r.viewOf(l, l.told)
+	l.told = l.state.Seq
 	if r.events != nil {
 		r.events.Publish(l.room.ID, view)
 	}
+	return view
 }
 
 func (r *Rooms) forget(roomID string, l *liveRoom) {
@@ -212,7 +276,7 @@ func (r *Rooms) playExample(ctx context.Context, roomID, aiID string) {
 		return
 	}
 	defer l.mu.Unlock()
-	b := l.state.Briefing(aiID)
+	b := l.state.Briefing(aiID, nil, r.now())
 	if len(b.Todo) == 0 {
 		return // another round already did it
 	}
@@ -226,7 +290,7 @@ func (r *Rooms) playExample(ctx context.Context, roomID, aiID string) {
 	}
 	answer.Duty = b.Todo[0].ID
 	if err := r.commitSubmission(ctx, l, aiID, answer); err == nil {
-		r.announce(l, l.view())
+		r.announce(l)
 	}
 }
 

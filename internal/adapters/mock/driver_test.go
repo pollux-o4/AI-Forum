@@ -165,3 +165,60 @@ func TestPanelNeverRepeatsALineWithinARound(t *testing.T) {
 		said = append(said, turn)
 	}
 }
+
+// 검증: FORUM-008. 예시 AI 둘이 의견→반론→답변→정리까지 진행하면 쟁점 하나가 settled가 된다.
+func TestForum008RoomPlayerReachesSettledPoint(t *testing.T) {
+	player := RoomPlayer{}
+	var state domain.RoomState
+	for _, p := range []domain.Post{
+		{Seq: 1, Kind: domain.PostJoin, AI: &domain.RoomAI{ID: "ai-1", Name: "피클"}},
+		{Seq: 2, Kind: domain.PostJoin, AI: &domain.RoomAI{ID: "ai-2", Name: exampleRebutter}},
+		{Seq: 3, Kind: domain.PostAsk, Body: "어디로 갈까?"},
+	} {
+		if err := state.Apply(p); err != nil {
+			t.Fatal(err)
+		}
+	}
+	kinds := map[domain.DutyKind]domain.PostKind{
+		domain.DutyOpinion:  domain.PostOpinion,
+		domain.DutyRebut:    domain.PostRebut,
+		domain.DutyReply:    domain.PostReply,
+		domain.DutyOrganize: domain.PostBrief,
+	}
+	for seq := int64(4); state.Asks[0].Stage != domain.AskChoose; seq++ {
+		acted := false
+		for _, ai := range state.AIs {
+			b := state.Briefing(ai.ID, nil, state.At)
+			if len(b.Todo) == 0 {
+				continue
+			}
+			sub, err := player.Play(context.Background(), b)
+			if err != nil {
+				t.Fatal(err)
+			}
+			d, ok := domain.ParseDutyID(b.Todo[0].ID)
+			if !ok {
+				t.Fatalf("invalid duty id: %s", b.Todo[0].ID)
+			}
+			on := sub.On
+			if d.Kind == domain.DutyReply {
+				on = d.Point
+			}
+			if err := state.Apply(domain.Post{
+				Seq: seq, Kind: kinds[d.Kind], From: ai.ID, Ask: d.Ask, On: on,
+				Gist: sub.Gist, Pass: sub.Pass, Brief: sub.Brief,
+			}); err != nil {
+				t.Fatal(err)
+			}
+			acted = true
+			break
+		}
+		if !acted {
+			t.Fatalf("토의가 %s 단계에서 멈췄다", state.Asks[0].Stage)
+		}
+	}
+	points := state.Asks[0].Points
+	if len(points) != 1 || points[0].Status != domain.PointSettled {
+		t.Fatalf("쟁점 상태가 기대와 다르다: %+v", points)
+	}
+}

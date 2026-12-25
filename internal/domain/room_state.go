@@ -56,6 +56,11 @@ func (s *RoomState) Apply(p Post) error {
 		return err
 	}
 	s.Seq, s.At = p.Seq, p.At
+	for _, a := range s.open {
+		if a.Seq == p.Seq || a.Seq == p.Ask || p.Kind == PostLeave { // leaving touches every ask it was in
+			a.Moved = p.Seq
+		}
+	}
 	s.open = slices.DeleteFunc(s.open, func(a *Ask) bool { return a.Stage == AskClosed })
 	return nil
 }
@@ -67,6 +72,7 @@ var roomRules = map[PostKind]func(*RoomState, Post) error{
 	PostAdd:     (*RoomState).add,
 	PostOpinion: (*RoomState).voice,
 	PostRebut:   (*RoomState).voice,
+	PostReply:   (*RoomState).reply,
 	PostBrief:   (*RoomState).brief,
 	PostChoose:  (*RoomState).choose,
 	PostReport:  (*RoomState).report,
@@ -164,63 +170,12 @@ func (s *RoomState) add(p Post) error {
 	if len(a.Notes) > MaxNotes {
 		a.Notes = slices.Clone(a.Notes[1:])
 	}
-	a.Since = p.Seq
+	a.Since, a.noted = p.Seq, p.Seq
 	for i := range a.Jobs {
 		if a.Jobs[i].Status == JobAssigned {
 			a.Jobs[i].Since = p.Seq
 		}
 	}
-	return nil
-}
-
-// voice records an opinion or a rebuttal; the last one closes the stage.
-func (s *RoomState) voice(p Post) error {
-	a, err := s.openAsk(p)
-	if err != nil {
-		return err
-	}
-	if string(a.Stage) != string(p.Kind) || !a.owes(p.From) {
-		return ErrDutyOver
-	}
-	if strings.TrimSpace(p.Gist) == "" && !p.Pass {
-		return RoomError("한 줄 요약(gist)을 입력해 주세요")
-	}
-	voices := a.voices()
-	*voices = append(*voices, Voice{AI: p.From, Seq: p.Seq, Gist: p.Gist, Pass: p.Pass, More: p.Body != ""})
-	a.advance(p)
-	return nil
-}
-
-func (s *RoomState) brief(p Post) error {
-	a, err := s.openAsk(p)
-	if err != nil {
-		return err
-	}
-	if a.Stage != AskBrief || a.Organizer != p.From {
-		return ErrDutyOver
-	}
-	if p.Brief == nil {
-		return RoomError("대안 비교표(criteria, options)를 입력해 주세요")
-	}
-	decision, err := Decide(a.Text, p.Brief.DecisionDraft)
-	if err != nil {
-		return RoomError("비교표를 고쳐 주세요: " + err.Error())
-	}
-	plans := make(map[string][]JobPlan, len(decision.Options))
-	for _, o := range decision.Options {
-		jobs := p.Brief.Jobs[o.ID]
-		if len(jobs) > MaxOptionJobs {
-			return RoomError("대안 하나에 할 일은 4개까지 등록할 수 있어요")
-		}
-		for _, j := range jobs {
-			if err := s.checkPlan(j); err != nil {
-				return err
-			}
-		}
-		plans[o.ID] = jobs
-	}
-	a.Decision, a.Plans = &decision, plans
-	a.enter(AskChoose, p)
 	return nil
 }
 
@@ -248,7 +203,7 @@ func (s *RoomState) choose(p Post) error {
 	if !ok {
 		return RoomError("존재하지 않는 대안이에요")
 	}
-	a.Chosen, a.Plans = p.Option, nil
+	a.Chosen, a.Plans, a.picked = p.Option, nil, p.Seq
 	for _, plan := range jobs {
 		job := Job{JobPlan: plan, Status: JobAssigned, Since: p.Seq}
 		if _, here := s.AI(plan.To); !here {
@@ -340,24 +295,6 @@ func (s *RoomState) giveBack(p Post) error {
 		s.open = append(s.open, a)
 		slices.SortFunc(s.open, func(x, y *Ask) int { return int(x.Seq - y.Seq) })
 	}
-	return nil
-}
-
-// skip goes on without the AIs that have not answered the current stage.
-func (s *RoomState) skip(p Post) error {
-	a, err := s.openAsk(p)
-	if err != nil {
-		return err
-	}
-	if !a.CanSkip() {
-		return RoomError("아직 접수된 의견이 없어 진행할 수 없어요")
-	}
-	if a.Stage == AskRebut && len(a.Rebuts) == 0 { // everyone gave an opinion, so anyone can write the brief
-		a.enter(AskBrief, p)
-		a.advance(p)
-		return nil
-	}
-	a.dismiss(p, a.Missing()...)
 	return nil
 }
 

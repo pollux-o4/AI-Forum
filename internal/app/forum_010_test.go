@@ -3,13 +3,13 @@ package app_test
 import (
 	"context"
 	"errors"
-	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"ai-forum/internal/adapters/sqlite"
+	"ai-forum/internal/adapters/sqlite/dbtest"
 	"ai-forum/internal/app"
 	"ai-forum/internal/domain"
 )
@@ -46,13 +46,11 @@ func (d *blockingDriver) GenerateTurn(ctx context.Context, req domain.TurnContex
 func TestForum010Lobby(t *testing.T) {
 	app.RunFeature(t, "FORUM-010--lobby.md", func(t *testing.T) app.Steps {
 		ctx := context.Background()
-		store, err := sqlite.Open(filepath.Join(t.TempDir(), "forum.db"))
-		must(t, err)
-		t.Cleanup(func() { _ = store.Close() })
+		store := dbtest.Open(t, sqlite.Open)
 
 		now := time.Now().UTC().Add(time.Minute)
 		tick := func() time.Time {
-			now = now.Add(time.Minute)
+			now = now.Add(time.Second)
 			return now
 		}
 
@@ -143,13 +141,13 @@ func TestForum010Lobby(t *testing.T) {
 				_, err := rooms.Act(ctx, owner, roomID, domain.Post{Kind: domain.PostAsk, Body: "어디로 갈까?"})
 				must(t, err)
 				for _, s := range []app.AISeat{s1, s2} {
-					b, err := rooms.Check(ctx, s.Key)
+					b, err := rooms.Check(ctx, s.Key, app.Look{})
 					must(t, err)
 					_, err = rooms.Submit(ctx, s.Key, app.Submission{Duty: b.Todo[0].ID, Gist: "의견"})
 					must(t, err)
 				}
 				for _, s := range []app.AISeat{s1, s2} {
-					b, err := rooms.Check(ctx, s.Key)
+					b, err := rooms.Check(ctx, s.Key, app.Look{})
 					must(t, err)
 					_, err = rooms.Submit(ctx, s.Key, app.Submission{Duty: b.Todo[0].ID, Gist: "반박", Pass: true})
 					must(t, err)
@@ -157,7 +155,7 @@ func TestForum010Lobby(t *testing.T) {
 				var org app.AISeat
 				var todo domain.Task
 				for _, s := range []app.AISeat{s1, s2} {
-					b, err := rooms.Check(ctx, s.Key)
+					b, err := rooms.Check(ctx, s.Key, app.Look{})
 					must(t, err)
 					if len(b.Todo) > 0 {
 						org, todo = s, b.Todo[0]
@@ -249,7 +247,7 @@ func TestForum010Lobby(t *testing.T) {
 			},
 			"{}의 열쇠로 들어갈 수 없다": func(a []string) {
 				key := keysByAI[a[0]]
-				if _, err := rooms.Check(ctx, key); !errors.Is(err, domain.ErrNotFound) {
+				if _, err := rooms.Check(ctx, key, app.Look{}); !errors.Is(err, domain.ErrNotFound) {
 					t.Fatalf("want ErrNotFound for deleted AI key, got %v", err)
 				}
 			},

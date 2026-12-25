@@ -141,16 +141,18 @@ type roomWorld struct {
 	roomID string
 	ids    map[string]string // name -> AI id
 	keys   map[string]string // name -> seat key
+	seen   map[string]domain.Seen
 	last   error
+	timeUp chan time.Time // sends when a held answer has waited long enough
 }
 
 func newRoomWorld(t *testing.T) *roomWorld {
 	t.Helper()
 	w := &roomWorld{
 		t: t, ctx: context.Background(), store: newMemRoomStore(),
-		now: time.Date(2026, 12, 23, 9, 0, 0, 0, time.UTC), ids: map[string]string{}, keys: map[string]string{},
+		now: time.Date(2026, 12, 23, 9, 0, 0, 0, time.UTC), ids: map[string]string{}, keys: map[string]string{}, seen: map[string]domain.Seen{}, timeUp: make(chan time.Time),
 	}
-	w.Rooms = NewRooms(w.store, nil, WithRoomClock(func() time.Time { return w.now }))
+	w.Rooms = NewRooms(w.store, nil, WithRoomClock(func() time.Time { return w.now }), WithRoomTimer(func(time.Duration) <-chan time.Time { return w.timeUp }))
 	room, err := w.Create(w.ctx, roomOwner, "여행")
 	w.must(err)
 	w.roomID = room.ID
@@ -194,9 +196,16 @@ func (w *roomWorld) ask() *domain.Ask {
 
 func (w *roomWorld) todo(name string) []domain.Task {
 	w.t.Helper()
-	b, err := w.Check(w.ctx, w.keys[name])
+	return w.look(name, nil).Todo
+}
+
+// look remembers the reading position, as an app that is still in its run would.
+func (w *roomWorld) look(name string, seen domain.Seen) domain.Briefing {
+	w.t.Helper()
+	b, err := w.Check(w.ctx, w.keys[name], Look{Seen: seen})
 	w.must(err)
-	return b.Todo
+	w.seen[name] = b.Seen
+	return b
 }
 
 // answer does the AI's first duty and remembers a refusal instead of failing.

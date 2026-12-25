@@ -14,12 +14,15 @@ type RoomPlayer struct{}
 
 var _ app.RoomPlayer = RoomPlayer{}
 
+// exampleRebutter disagrees once, so that a visitor sees a point being settled.
+const exampleRebutter = "번쩍이"
+
 // exampleViews give each example AI its own angle, by the name the screen gives it.
 var exampleViews = map[string]string{
-	"번쩍이": "한 번에 완료하는 방식이 효율적입니다. 오늘 안에 가능합니다.",
+	exampleRebutter: "한 번에 완료하는 방식이 효율적입니다. 오늘 안에 가능합니다.",
 }
 
-const exampleView = "단계적으로 시작 방식이 안전합니다. 복구도 쉽습니다."
+const exampleView = "단계적으로 시작하는 방식이 안전합니다. 복구도 쉽습니다."
 
 // Play implements app.RoomPlayer.
 func (RoomPlayer) Play(ctx context.Context, b domain.Briefing) (app.Submission, error) {
@@ -31,7 +34,12 @@ func (RoomPlayer) Play(ctx context.Context, b domain.Briefing) (app.Submission, 
 	case domain.DutyOpinion:
 		return app.Submission{Gist: cmp.Or(exampleViews[b.You], exampleView)}, nil
 	case domain.DutyRebut:
+		if b.You == exampleRebutter && len(task.Others) > 0 {
+			return app.Submission{On: task.Others[0].Post, Gist: "나눠서 하면 준비를 두 번 해야 합니다."}, nil
+		}
 		return app.Submission{Pass: true}, nil
+	case domain.DutyReply:
+		return app.Submission{Pass: true, Gist: "맞습니다. 준비는 한 번에 하고 실행만 나누겠습니다."}, nil
 	case domain.DutyOrganize:
 		return app.Submission{Gist: "두 의견을 표로 비교했습니다.", Brief: exampleBrief(task.AIs)}, nil
 	default:

@@ -10,7 +10,6 @@ import (
 	"net/http/cookiejar"
 	"net/http/httptest"
 	"net/url"
-	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
@@ -19,6 +18,7 @@ import (
 	"github.com/coder/websocket"
 
 	"ai-forum/internal/adapters/sqlite"
+	"ai-forum/internal/adapters/sqlite/dbtest"
 	"ai-forum/internal/app"
 	"ai-forum/internal/domain"
 )
@@ -33,15 +33,12 @@ type roomSite struct {
 
 func newRoomSite(t *testing.T) *roomSite {
 	t.Helper()
-	store, err := sqlite.Open(filepath.Join(t.TempDir(), "rooms.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
+	store := dbtest.Open(t, sqlite.Open)
 	hub := NewHub()
 	srv := httptest.NewServer(NewHandlerWithOptions(app.NewServiceWithStore(store), nil, HandlerOptions{
 		Hub: hub, Accounts: app.NewAccounts(store, nil), Rooms: app.NewRooms(store, hub),
 	}))
-	t.Cleanup(func() { srv.Close(); _ = store.Close() })
+	t.Cleanup(srv.Close)
 	s := &roomSite{t: t, Server: srv, owner: browser()}
 	call[accountView](s, s.owner, http.MethodGet, "/api/account", nil, http.StatusOK)
 	s.room = "/api/rooms/" + call[domain.Room](s, s.owner, http.MethodPost, "/api/rooms", map[string]string{"title": "여행"}, http.StatusOK).ID
@@ -187,5 +184,56 @@ func TestForum008OpenScreenFollowsTheRoom(t *testing.T) {
 	s.open(seat, http.StatusOK)
 	if state := next().AIs[0].State; state != app.AIWorking {
 		t.Fatalf("일을 가져갔는데 상태가 %s이다", state)
+	}
+}
+
+// 검증: FORUM-007, FORUM-008. 기다리는 화면, Refresh 헤더, 반론 대상 선택과 답변 흐름.
+func TestForum008SeatRebutWaitAndRefresh(t *testing.T) {
+	s := newRoomSite(t)
+	first := s.seat("피클")
+	second := s.seat("뮤즈")
+	s.act(domain.Post{Kind: domain.PostAsk, Body: "어디로 갈까?"})
+
+	// 첫 AI가 의견을 먼저 내면 대기 문구와 Refresh 헤더를 받는다.
+	s.submit(first, url.Values{"gist": {"제주도"}}, http.StatusSeeOther)
+	req, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, s.URL+first, nil)
+	resp, err := browser().Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := io.ReadAll(resp.Body)
+	_ = resp.Body.Close()
+	if !strings.Contains(string(raw), "토의가 진행 중입니다") {
+		t.Fatalf("대기 문구가 없다: %s", raw)
+	}
+	if resp.Header.Get("Refresh") == "" {
+		t.Fatal("Refresh 헤더가 없다")
+	}
+
+	// ?wait=1로 열어 두면 두 번째 AI가 의견을 내는 즉시 돌아온다.
+	waited := make(chan string, 1)
+	go func() {
+		waited <- s.open(first+"?wait=1", http.StatusOK)
+	}()
+	s.submit(second, url.Values{"gist": {"부산"}}, http.StatusSeeOther)
+	firstPage := <-waited
+	if !strings.Contains(firstPage, `<select`) || !strings.Contains(firstPage, `name="on"`) {
+		t.Fatalf("반론 대상 선택이 없다: %s", firstPage)
+	}
+
+	// 피클이 뮤즈의 의견에 반론하면 뮤즈 화면에 "답할 반론"이 뜬다.
+	target := regexp.MustCompile(`name="on"[^>]*><option value="(\d+)"`).FindStringSubmatch(firstPage)[1]
+	s.submit(first, url.Values{"on": {target}, "gist": {"거리가 멀다"}}, http.StatusSeeOther)
+	s.submit(second, url.Values{"pass": {"1"}}, http.StatusSeeOther)
+	secondPage := s.open(second, http.StatusOK)
+	if !strings.Contains(secondPage, "답할 반론") {
+		t.Fatalf("상대 화면에 답할 반론이 없다: %s", secondPage)
+	}
+
+	// 뮤즈가 pass로 받아들이면 단계가 brief로 넘어간다.
+	s.submit(second, url.Values{"pass": {"1"}}, http.StatusSeeOther)
+	view := call[app.RoomView](s, s.owner, http.MethodGet, s.room, nil, http.StatusOK)
+	if got := view.Asks[0].Stage; got != domain.AskBrief {
+		t.Fatalf("반론을 받아들였는데 단계가 %s이다", got)
 	}
 }

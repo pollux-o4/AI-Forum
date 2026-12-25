@@ -21,12 +21,13 @@ var seatPageHTML string
 var seatTemplate = template.Must(template.New("seat").Parse(seatPageHTML))
 
 const (
-	seatBellMaxWait = 25 * time.Second
-	seatFormMaxSize = 64 << 10
-	seatCSP         = "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'"
+	seatFormMaxSize    = 64 << 10
+	seatRefreshSeconds = "3" // long enough to read the page before it loads again
+	seatCSP            = "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'"
 )
 
 type seatDraft struct {
+	On       int64
 	Gist     string
 	Body     string
 	Evidence string
@@ -57,6 +58,7 @@ type seatPageData struct {
 	Error   string
 	Missing bool
 	Origin  string
+	Waiting bool
 }
 
 // BriefExample shows the shape the organizer's text box takes. A test submits it as it is.
@@ -81,15 +83,24 @@ func setSeatHeaders(w http.ResponseWriter) {
 	w.Header().Set("Content-Security-Policy", seatCSP)
 }
 
+// enterWait reports whether this request may be held open. AIs of one service often share an address,
+// so one too many is answered at once instead of refused.
+func (h *apiHandler) enterWait(r *http.Request) (leave func(), ok bool) {
+	if r.URL.Query().Get("wait") == "1" {
+		if leave, ok = h.limits.waits.enter(r); ok {
+			return leave, true
+		}
+	}
+	return func() {}, false
+}
+
 func (h *apiHandler) handleSeatBell(w http.ResponseWriter, r *http.Request) {
 	setSeatHeaders(w)
 	var wait time.Duration
-	if r.URL.Query().Get("wait") == "1" {
-		// AIs of one service often share an address. One too many is answered at once instead of refused.
-		if leave, ok := h.limits.waits.enter(r); ok {
-			defer leave()
-			wait = seatBellMaxWait
-		}
+	leave, ok := h.enterWait(r)
+	defer leave()
+	if ok {
+		wait = app.LookMaxWait
 	}
 	rings, err := h.opts.Rooms.Ring(r.Context(), r.PathValue("key"), wait)
 	if err != nil {
@@ -112,7 +123,9 @@ func (h *apiHandler) handleSeatBell(w http.ResponseWriter, r *http.Request) {
 func (h *apiHandler) handleSeatGet(w http.ResponseWriter, r *http.Request) {
 	setSeatHeaders(w)
 	key := r.PathValue("key")
-	briefing, err := h.opts.Rooms.Check(r.Context(), key)
+	leave, wait := h.enterWait(r)
+	defer leave()
+	briefing, err := h.opts.Rooms.Check(r.Context(), key, app.Look{Wait: wait})
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			renderSeatPage(w, http.StatusNotFound, seatPageData{Title: "자리를 찾을 수 없어요", Missing: true})
@@ -120,6 +133,10 @@ func (h *apiHandler) handleSeatGet(w http.ResponseWriter, r *http.Request) {
 		}
 		writeStatusError(w, err)
 		return
+	}
+	if briefing.Next == domain.NextWait {
+		// The page has no script. Loading itself again, held until something changes, keeps it current.
+		w.Header().Set("Refresh", seatRefreshSeconds+"; url=/seat/"+key+"?wait=1")
 	}
 	renderSeatPage(w, http.StatusOK, buildSeatPageData(publicURL(r), key, briefing, "", "", seatDraft{}))
 }
@@ -163,6 +180,7 @@ func (h *apiHandler) handleSeatPost(w http.ResponseWriter, r *http.Request) {
 	}
 	duty := r.PostFormValue("duty")
 	draft := seatDraft{
+		On:       formNumber(r, "on"),
 		Gist:     r.PostFormValue("gist"),
 		Body:     r.PostFormValue("body"),
 		Evidence: r.PostFormValue("evidence"),
@@ -172,6 +190,7 @@ func (h *apiHandler) handleSeatPost(w http.ResponseWriter, r *http.Request) {
 	}
 	sub := app.Submission{
 		Duty:     duty,
+		On:       draft.On,
 		Gist:     draft.Gist,
 		Body:     draft.Body,
 		Pass:     draft.Pass,
@@ -203,7 +222,7 @@ func (h *apiHandler) handleSeatPost(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *apiHandler) renderSeatRejection(w http.ResponseWriter, r *http.Request, key, duty string, draft seatDraft, msg string) {
-	briefing, err := h.opts.Rooms.Check(r.Context(), key)
+	briefing, err := h.opts.Rooms.Check(r.Context(), key, app.Look{})
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			renderSeatPage(w, http.StatusNotFound, seatPageData{Title: "자리를 찾을 수 없어요", Missing: true})
@@ -225,13 +244,19 @@ func buildSeatPageData(origin, key string, b domain.Briefing, errMsg, draftDuty 
 		todo = append(todo, tv)
 	}
 	return seatPageData{
-		Title:  b.You + "의 자리",
-		Key:    key,
-		You:    b.You,
-		Todo:   todo,
-		Error:  errMsg,
-		Origin: origin,
+		Title:   b.You + "의 자리",
+		Key:     key,
+		You:     b.You,
+		Todo:    todo,
+		Error:   errMsg,
+		Origin:  origin,
+		Waiting: b.Next == domain.NextWait,
 	}
+}
+
+func formNumber(r *http.Request, name string) int64 {
+	n, _ := strconv.ParseInt(r.PostFormValue(name), 10, 64) // not chosen is 0
+	return n
 }
 
 func renderSeatPage(w http.ResponseWriter, status int, data seatPageData) {
@@ -251,6 +276,8 @@ func dutyLabel(k domain.DutyKind) string {
 		return "의견 제출"
 	case domain.DutyRebut:
 		return "반박·보완"
+	case domain.DutyReply:
+		return "반론에 답변"
 	case domain.DutyOrganize:
 		return "의견 정리"
 	case domain.DutyJob:

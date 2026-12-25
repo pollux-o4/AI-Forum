@@ -7,6 +7,7 @@ import (
 	"math/rand/v2"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -42,7 +43,7 @@ func (w *roomWalk) someone() string { return fmt.Sprintf("ai%d", w.IntN(4)) }
 
 func (w *roomWalk) next() Post {
 	kinds := []PostKind{
-		PostJoin, PostLeave, PostAsk, PostAsk, PostAdd, PostAdd, PostAdd, PostAdd, PostOpinion, PostRebut, PostBrief, PostChoose,
+		PostJoin, PostLeave, PostAsk, PostAsk, PostAdd, PostAdd, PostAdd, PostAdd, PostOpinion, PostRebut, PostReply, PostBrief, PostChoose,
 		PostReport, PostConfirm, PostRedo, PostHandOff, PostSkip, PostStop,
 	}
 	p := Post{
@@ -64,7 +65,13 @@ func (w *roomWalk) next() Post {
 		switch missing := a.Missing(); {
 		case len(missing) > 0:
 			p.From = missing[w.IntN(len(missing))]
-			p.Kind = map[AskStage]PostKind{AskOpinion: PostOpinion, AskRebut: PostRebut, AskBrief: PostBrief}[a.Stage]
+			p.Kind = map[AskStage]PostKind{AskOpinion: PostOpinion, AskRebut: PostRebut, AskReply: PostReply, AskBrief: PostBrief}[a.Stage]
+			if a.Stage == AskRebut {
+				p.On = a.Opinions[w.IntN(len(a.Opinions))].Seq
+			}
+			if owed := a.Points.OwedBy(p.From); a.Stage == AskReply {
+				p.On, _ = strconv.ParseInt(owed[w.IntN(len(owed))].ID, 10, 64)
+			}
 		case a.Stage == AskChoose:
 			p.Kind = PostChoose
 		default:
@@ -189,7 +196,7 @@ func TestRoomInvariantsUnderAnyOrder(t *testing.T) {
 			t.Fatalf("seed %d: 다시 적용한 상태가 다르다\n%s\n%s", seed, got, want)
 		}
 	}
-	for _, stage := range []AskStage{AskOpinion, AskRebut, AskBrief, AskChoose, AskWork, AskClosed} {
+	for _, stage := range []AskStage{AskOpinion, AskRebut, AskReply, AskBrief, AskChoose, AskWork, AskClosed} {
 		if reached[stage] == 0 {
 			t.Errorf("임의 순서가 %s 단계에 닿지 못해 검사가 비어 있다", stage)
 		}
@@ -223,7 +230,7 @@ func checkRoom(t *testing.T, seed uint64, s *RoomState, reached map[AskStage]int
 		}
 	}
 	for _, ai := range s.AIs {
-		b := s.Briefing(ai.ID)
+		b := s.Briefing(ai.ID, nil, s.At)
 		if n := briefingRunes(b); n > BriefingMaxRunes {
 			t.Fatalf("seed %d: 따라잡기 %d자가 상한 %d자를 넘었다", seed, n, BriefingMaxRunes)
 		}
@@ -236,6 +243,81 @@ func checkRoom(t *testing.T, seed uint64, s *RoomState, reached map[AskStage]int
 			}
 		}
 	}
+}
+
+// An AI that keeps its reading position ends up with exactly what one that starts over is told, and is
+// never told the same thing twice (FORUM-007).
+func TestForum007UnseenPartsAddUpToTheWhole(t *testing.T) {
+	t.Parallel()
+	partial := 0
+	for seed := range uint64(150) {
+		w := &roomWalk{Rand: rand.New(rand.NewPCG(seed, 11))}
+		seen, known := map[string]Seen{}, map[string]map[string]bool{}
+		for range 80 {
+			if err := w.state.Apply(w.next()); err != nil || w.IntN(3) == 0 {
+				continue // looking only now and then: news has to wait for the next look
+			}
+			for _, ai := range w.state.AIs {
+				if known[ai.ID] == nil {
+					known[ai.ID] = map[string]bool{}
+				}
+				fresh := w.state.Briefing(ai.ID, seen[ai.ID], w.state.At)
+				seen[ai.ID] = fresh.Seen
+				for _, fact := range factsOf(fresh) {
+					if known[ai.ID][fact] {
+						t.Fatalf("seed %d: %s에게 두 번 전했다: %s", seed, ai.ID, fact)
+					}
+					known[ai.ID][fact] = true
+				}
+				for _, task := range fresh.Todo { // the dispute to answer is always there, so it may repeat
+					if task.About != nil {
+						known[ai.ID][disputeFact(task, *task.About)] = true
+					}
+				}
+				for fact := range known[ai.ID] { // a finished ask is forgotten; reopened, it is told again
+					ask, _ := strconv.ParseInt(strings.Fields(fact)[0], 10, 64)
+					if _, following := fresh.Seen[ask]; !following {
+						delete(known[ai.ID], fact)
+					}
+				}
+				whole := w.state.Briefing(ai.ID, nil, w.state.At)
+				if len(factsOf(fresh)) < len(factsOf(whole)) {
+					partial++
+				}
+				for _, fact := range factsOf(whole) {
+					if !known[ai.ID][fact] {
+						t.Fatalf("seed %d: %s에게 전하지 않은 것이 있다: %s", seed, ai.ID, fact)
+					}
+				}
+			}
+		}
+	}
+	if partial == 0 {
+		t.Fatal("줄어든 답이 한 번도 없어 검사가 비어 있다")
+	}
+}
+
+func disputeFact(task Task, d Dispute) string {
+	ask, _, _ := strings.Cut(task.ID, ".")
+	return fmt.Sprint(ask, " dispute ", d.Post, d.Last, d.LastBy, d.Status)
+}
+
+// factsOf lists what a briefing tells about other AIs' words and the user's.
+func factsOf(b Briefing) []string {
+	var facts []string
+	for _, task := range b.Todo {
+		ask, _, _ := strings.Cut(task.ID, ".")
+		if task.UserSays != "" {
+			facts = append(facts, ask+" says")
+		}
+		for _, line := range task.Others {
+			facts = append(facts, fmt.Sprint(ask, " line ", line.Post))
+		}
+		for _, d := range task.Disputes {
+			facts = append(facts, disputeFact(task, d))
+		}
+	}
+	return facts
 }
 
 func twice(voices []Voice) bool {
@@ -262,6 +344,29 @@ func movable(s *RoomState, a *Ask) bool {
 	}
 	missing := a.Missing()
 	return len(missing) > 0 && !slices.ContainsFunc(missing, func(id string) bool { _, here := s.AI(id); return !here })
+}
+
+// Posts written under the earlier rules must still apply, or their room cannot be opened.
+func TestData004EarlierLogsStillOpen(t *testing.T) {
+	var s RoomState
+	for i, p := range []Post{
+		{Kind: PostJoin, AI: &RoomAI{ID: "ai0", Name: "가"}},
+		{Kind: PostJoin, AI: &RoomAI{ID: "ai1", Name: "나"}},
+		{Kind: PostAsk, From: FromUser, Body: "어디로 갈까?"},
+		{Kind: PostOpinion, From: "ai0", Ask: 3, Gist: "제주도", Evidence: strings.Split("1 2 3 4 5 6 7", " ")},
+		{Kind: PostOpinion, From: "ai1", Ask: 3, Gist: "부산"},
+		{Kind: PostRebut, From: "ai0", Ask: 3, Gist: "멀다"}, // rebuttals did not name an opinion
+		{Kind: PostRebut, From: "ai1", Ask: 3, Pass: true},
+		{Kind: PostBrief, From: "ai1", Ask: 3, Brief: testBrief("ai0", "ai1")},
+	} {
+		p.Seq, p.At = int64(i+1), roomStart
+		if err := s.Apply(p); err != nil {
+			t.Fatalf("%d번째 %s 기록을 거절했다: %v", p.Seq, p.Kind, err)
+		}
+	}
+	if stage := s.Asks[0].Stage; stage != AskChoose {
+		t.Fatalf("예전 기록의 단계가 %s이다", stage)
+	}
 }
 
 func TestCost002FullRoomTakesNoNewAsk(t *testing.T) {
@@ -303,7 +408,7 @@ func TestCost001BriefingStaysShortInALongRoom(t *testing.T) {
 			put(Post{Kind: PostChoose, From: FromUser, Ask: ask, Option: "a"})
 		}
 		put(Post{Kind: PostAsk, From: FromUser, To: "ai0", Body: "정리해 줘"})
-		raw, err := json.Marshal(s.Briefing("ai0"))
+		raw, err := json.Marshal(s.Briefing("ai0", nil, s.At))
 		if err != nil {
 			t.Fatal(err)
 		}

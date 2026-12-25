@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { PointRow } from "../hud/PointRow";
+import type { Point } from "../protocol/board";
 import {
   type Ask,
   canSkip,
@@ -7,11 +9,12 @@ import {
   type RoomAi,
   type Voice,
 } from "../protocol/room";
-import { describeSince } from "../protocol/time";
+import { clockTime, describeSince } from "../protocol/time";
 import { Composer } from "../ui/Composer";
 import { Fold } from "../ui/Fold";
 import { ChoiceCard } from "./ChoiceCard";
 import { JobRow } from "./JobRow";
+import { ReadMore } from "./ReadMore";
 import { VoiceLine } from "./VoiceLine";
 
 interface AskCardProps {
@@ -21,15 +24,20 @@ interface AskCardProps {
   names: Readonly<Record<string, string>>;
   /** 이 일이 지금 기다리는 AI. */
   waits: readonly string[];
+  /** 그 AI 없이 진행하는 시각. */
+  due?: string;
   busy: boolean;
   now: number;
   onAct: (act: OwnerAct) => Promise<boolean>;
   onRead: (seq: number) => Promise<string | null>;
 }
 
+/** AI끼리 이야기하는 단계. */
+const TALKING: ReadonlySet<Ask["stage"]> = new Set(["opinion", "rebut", "reply", "brief"]);
 const STAGES: Record<Ask["stage"], string> = {
   opinion: "의견 수렴 중",
   rebut: "반론 검토 중",
+  reply: "반론에 답변 중",
   brief: "의견 정리 중",
   choose: "선택 필요",
   work: "작업 중",
@@ -50,7 +58,7 @@ function headline(ask: Ask, ais: readonly RoomAi[]): string {
 
 /** 부탁 하나와 그 뒤에 일어난 모든 것. 새 글이 아래로 흩어지지 않고 이 자리에서 바뀐다. */
 export function AskCard(props: AskCardProps) {
-  const { ask, ais, names, waits, busy, now } = props;
+  const { ask, ais, names, waits, due, busy, now } = props;
   const [open, setOpen] = useState<"add" | "stop" | null>(null);
   const name = (id: string) => names[id];
   const act = (kind: OwnerAct["kind"], rest: Partial<OwnerAct> = {}) =>
@@ -61,11 +69,28 @@ export function AskCard(props: AskCardProps) {
         key={voice.seq}
         name={name(voice.ai)}
         gist={voice.gist}
+        evidence={voice.evidence}
         onRead={voice.more ? () => props.onRead(voice.seq) : undefined}
       />
     );
-  const voices = [...(ask.opinions ?? []), ...(ask.rebuts ?? [])].filter((voice) => !voice.pass);
-  const talking = ask.stage === "opinion" || ask.stage === "rebut" || ask.stage === "brief";
+  const said = [...(ask.opinions ?? []), ...(ask.rebuts ?? [])].filter((voice) => !voice.pass);
+  const voices = said.filter((voice) => !voice.on);
+  const points = ask.points ?? [];
+  const contested = points.filter((point) => point.status !== "settled").length;
+  const dispute = (point: Point) => {
+    const seq = Number(point.id);
+    return (
+      <div key={point.id} className="border-l-2 border-line pl-4">
+        <PointRow point={point} nameOf={name}>
+          {said.some((voice) => voice.seq === seq && voice.more) ? (
+            <ReadMore onRead={() => props.onRead(seq)} />
+          ) : null}
+        </PointRow>
+      </div>
+    );
+  };
+  const talk = [...voices.map(line), ...points.map(dispute)];
+  const talking = TALKING.has(ask.stage);
   const closed = ask.stage === "closed";
   const chosen = ask.decision?.options.find((option) => option.id === ask.chosen);
   const direct = !ask.decision;
@@ -97,17 +122,15 @@ export function AskCard(props: AskCardProps) {
             <b className="font-semibold">{chosen.title}</b>
           </p>
         ) : null}
-        {talking ? voices.map(line) : null}
+        {talking ? talk : null}
         {talking && waits.length > 0 ? (
           <div className="flex flex-col gap-2">
             <p className="text-sm leading-relaxed text-muted">
               <b className="font-semibold text-label">{waits.map(name).join(", ")}</b> 응답 대기 중
-              {isSlow(ask, now) ? (
-                <span className="block">
-                  해당 앱에서 “방 확인해 줘”라고 요청하면 바로 응답해요. 40분이 지나면 접수된
-                  의견으로 진행해요.
-                </span>
-              ) : null}
+              {due ? <br /> : null}
+              {due ? `${clockTime(due)}까지 기다린 뒤 접수된 의견으로 진행해요.` : null}
+              {isSlow(ask, now) ? <br /> : null}
+              {isSlow(ask, now) ? "해당 앱에서 “방 확인해 줘”라고 요청하면 바로 응답해요." : null}
             </p>
             {canSkip(ask) ? (
               <button
@@ -154,8 +177,12 @@ export function AskCard(props: AskCardProps) {
             {reported > 1 ? "모두 확인" : "확인"}
           </button>
         ) : null}
-        {!talking && voices.length > 0 ? (
-          <Fold title={`접수된 의견 ${voices.length}개`}>{voices.map(line)}</Fold>
+        {!talking && talk.length > 0 ? (
+          <Fold
+            title={`접수된 의견 ${voices.length}개${contested > 0 ? `, 의견 갈림 ${contested}개` : ""}`}
+          >
+            {talk}
+          </Fold>
         ) : null}
 
         {closed ? null : open === "add" ? (
