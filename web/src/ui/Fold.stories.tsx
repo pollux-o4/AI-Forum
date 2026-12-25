@@ -16,7 +16,9 @@ type Story = StoryObj<typeof meta>;
 export const Open: Story = {
   name: "눌러서 펼치기",
   play: async ({ canvas, userEvent }) => {
+    await expect(canvas.queryByText("펼치면 보이는 내용입니다.")).toBeNull();
     await userEvent.click(canvas.getByText("자세한 설명"));
-    await expect(canvas.getByText("펼치면 보이는 내용입니다.")).toBeVisible();
+    await expect(await canvas.findByText("펼치면 보이는 내용입니다.")).toBeVisible();
   },
 };
+export const Card: Story = { name: "묶음 하나로", args: { card: true } };

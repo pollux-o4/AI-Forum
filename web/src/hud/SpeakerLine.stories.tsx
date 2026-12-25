@@ -12,6 +12,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Default: Story = { name: "기본" };
+export const WithView: Story = { name: "관점까지", args: { view: "기회와 성장 관점" } };
 export const Acts: Story = {
   name: "말의 종류",
   render: ({ name }) => (

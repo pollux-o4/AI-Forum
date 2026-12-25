@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { createForum } from "./createForum";
-import type { NewForum } from "./hud/ForumForm";
 import type { Analysis } from "./protocol/account";
 import type { Home, Space } from "./protocol/home";
+import type { NewForum } from "./protocol/newForum";
 import { formatKoreanError } from "./sessionErrors";
 import type { HomeClient } from "./sync/homeClient";
 import { useAccount } from "./useAccount";

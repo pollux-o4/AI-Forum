@@ -1,27 +1,24 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { AccountLink } from "./hud/AccountLink";
-import type { FirstDraft } from "./hud/ForumForm";
 import { Notice } from "./hud/Notice";
+import { later } from "./later";
 import { AskHero } from "./lobby/AskHero";
-import { RemoveDialog } from "./lobby/RemoveDialog";
 import { SpaceList } from "./lobby/SpaceList";
 import { Plans } from "./Plans";
 import { takePreloaded } from "./preloaded";
-import type { Analysis } from "./protocol/account";
+import { type Account, type Analysis, describeCost } from "./protocol/account";
 import type { Home, Space } from "./protocol/home";
+import { type FirstDraft, newForum } from "./protocol/newForum";
 import { forumHref, NEW, roomHref } from "./screens";
 import { createHomeClient } from "./sync/homeClient";
 import { AppBar } from "./ui/AppBar";
 import { type LobbyConnection, useLobby } from "./useLobby";
 import { useTitle } from "./useTitle";
 
-const loadCreator = () => import("./hud/SessionCreatorModal");
-const SessionCreatorModal = lazy(() =>
-  loadCreator().then((m) => ({ default: m.SessionCreatorModal })),
-);
-const DecisionDialog = lazy(() =>
-  import("./hud/DecisionDialog").then((m) => ({ default: m.DecisionDialog })),
-);
+const loadDialogs = () => import("./lobby/dialogs");
+const SessionCreatorModal = later(() => loadDialogs().then((m) => m.SessionCreatorModal));
+const DecisionDialog = later(() => loadDialogs().then((m) => m.DecisionDialog));
+const RemoveDialog = later(() => loadDialogs().then((m) => m.RemoveDialog));
 
 const connectToLobby = (): LobbyConnection => ({
   client: createHomeClient(),
@@ -38,6 +35,11 @@ type Open =
 const hrefOf = ({ kind, id }: Space) =>
   kind === "forum" ? forumHref(id) : kind === "room" ? roomHref(id) : undefined;
 
+const startNote = ({ hosted, costs, allowance }: Account) =>
+  hosted
+    ? describeCost(costs.forum, allowance.left)
+    : "예시 대본으로 진행돼요. 실제 분석이 아니에요.";
+
 /** connect는 화면이 사는 동안 바뀌지 않는 함수여야 한다. */
 export function LobbyApp({ connect = connectToLobby }: { connect?: () => LobbyConnection }) {
   const connection = useMemo(connect, [connect]);
@@ -50,9 +52,25 @@ export function LobbyApp({ connect = connectToLobby }: { connect?: () => LobbyCo
   const waiting = spaces.reduce((sum, { yours = 0 }) => sum + yours, 0);
   const now = useMemo(() => (home ? Date.now() : 0), [home]);
   useTitle("", waiting);
-  // 첫 화면을 그린 뒤 미리 받아, 적고 나면 창이 바로 열린다.
+  const enter = (id: string | null) => {
+    if (id) connection.go(forumHref(id));
+    return id !== null;
+  };
+  /** 추천 주제를 고치지 않고 시작하면 그 주제에 맞춘 연사와 무대가 따라온다. */
+  const draftOf = (topic: string): FirstDraft =>
+    home?.starters.find((starter) => starter.topic === topic) ?? { topic };
+  const start = async (topic: string) => {
+    if (!account) return false;
+    const { hosted, allowance, costs } = account;
+    if (hosted && allowance.left < costs.forum) {
+      billing.openPlans(true);
+      return false;
+    }
+    return enter(await lobby.create(newForum(draftOf(topic), hosted)));
+  };
+  // 첫 화면을 그린 뒤 미리 받아, 누르면 창이 바로 열린다.
   useEffect(() => {
-    if (home) void loadCreator();
+    if (home) SessionCreatorModal.preload();
   }, [home]);
 
   return (
@@ -80,7 +98,11 @@ export function LobbyApp({ connect = connectToLobby }: { connect?: () => LobbyCo
         <AskHero
           starters={home?.starters ?? []}
           autoFocus={window.location.hash === NEW}
-          onAsk={(first) => setOpen({ kind: "creator", first })}
+          note={account ? startNote(account) : undefined}
+          otherWay={account?.hosted ? "다른 방식으로 시작" : "무대와 연사 고르기"}
+          busy={billing.working}
+          onStart={start}
+          onChoose={(topic) => setOpen({ kind: "creator", first: draftOf(topic) })}
         />
         {home ? (
           <SpaceList
@@ -108,25 +130,20 @@ export function LobbyApp({ connect = connectToLobby }: { connect?: () => LobbyCo
         ) : null}
       </main>
 
-      <Suspense fallback={null}>
-        {open?.kind === "creator" && account ? (
-          <SessionCreatorModal
-            first={open.first}
-            account={account}
-            busy={billing.working}
-            onClose={close}
-            onCreate={async (input) => {
-              const id = await lobby.create(input);
-              if (id) connection.go(forumHref(id));
-            }}
-            onAnalyze={lobby.analyze}
-            onOpenPlans={billing.openPlans}
-          />
-        ) : null}
-        {open?.kind === "analysis" ? (
-          <DecisionDialog decision={open.analysis.decision} onClose={close} />
-        ) : null}
-      </Suspense>
+      {open?.kind === "creator" && account ? (
+        <SessionCreatorModal
+          first={open.first}
+          account={account}
+          busy={billing.working}
+          onClose={close}
+          onCreate={async (input) => enter(await lobby.create(input))}
+          onAnalyze={lobby.analyze}
+          onOpenPlans={billing.openPlans}
+        />
+      ) : null}
+      {open?.kind === "analysis" ? (
+        <DecisionDialog decision={open.analysis.decision} onClose={close} />
+      ) : null}
       {open?.kind === "remove" ? (
         <RemoveDialog
           space={open.space}

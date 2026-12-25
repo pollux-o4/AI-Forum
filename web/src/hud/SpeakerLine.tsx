@@ -12,13 +12,27 @@ const TONES: Partial<Record<SpeechAct, string>> = {
   answer: "text-good",
 };
 
-export function SpeakerLine({ name, act }: { name: string; act: SpeechAct }) {
+interface SpeakerLineProps {
+  name: string;
+  act: SpeechAct;
+  /** 어떤 관점의 연사인지. */
+  view?: string;
+}
+
+export function SpeakerLine({ name, act, view }: SpeakerLineProps) {
   return (
-    <span className="flex items-center gap-2.5">
+    <span className="flex min-w-0 items-center gap-2.5">
       <Avatar name={name} />
-      <span className="title">{name}</span>
-      <span className={`text-sm font-medium ${TONES[act] ?? "text-muted"}`}>
-        {SPEECH_ACT_LABELS[act]}
+      <span className="min-w-0">
+        <span className="flex items-baseline gap-2">
+          <span className="title">{name}</span>
+          <span className={`text-sm font-medium ${TONES[act] ?? "text-muted"}`}>
+            {SPEECH_ACT_LABELS[act]}
+          </span>
+        </span>
+        {view ? (
+          <span className="block truncate text-[0.8125rem] leading-tight text-muted">{view}</span>
+        ) : null}
       </span>
     </span>
   );

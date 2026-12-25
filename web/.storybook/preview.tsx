@@ -1,5 +1,9 @@
 import type { Preview } from "@storybook/react-vite";
+import { configure } from "storybook/test";
 import "../src/index.css";
+
+// 나중에 받는 조각은 컴퓨터가 바쁘면 1초를 넘긴다. 조건이 맞는 순간 바로 넘어가므로 느려지지 않는다.
+configure({ asyncUtilTimeout: 5_000 });
 
 const APP_KEYS = "ai-forum:";
 

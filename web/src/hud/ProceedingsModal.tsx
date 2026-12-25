@@ -1,5 +1,6 @@
 import { type ReactNode, useState } from "react";
 import type { FollowUp, ForumProceedings } from "../protocol/forum";
+import { Fold } from "../ui/Fold";
 import { DecisionView } from "./DecisionView";
 import { Dialog } from "./Dialog";
 import { PointRow } from "./PointRow";
@@ -17,14 +18,16 @@ interface SectionProps<T> {
   title: string;
   items: readonly T[] | undefined;
   empty?: string;
+  /** 이미 묶음 안에 있다. */
+  plain?: boolean;
   keyOf: (item: T) => string;
   children: (item: T) => ReactNode;
 }
 
-function Section<T>({ title, items = [], empty, keyOf, children }: SectionProps<T>) {
+function Section<T>({ title, items = [], empty, plain, keyOf, children }: SectionProps<T>) {
   if (items.length === 0 && !empty) return null;
   return (
-    <section className="rounded-3xl bg-fill p-5">
+    <section className={plain ? "" : "rounded-3xl bg-fill p-5"}>
       <h3 className="title">{title}</h3>
       {items.length === 0 ? <p className="hint mt-2">{empty}</p> : null}
       <ul className="mt-2.5 flex flex-col gap-3 text-[0.9375rem] leading-relaxed text-muted">
@@ -51,16 +54,13 @@ export function ProceedingsModal(props: ProceedingsModalProps) {
       eyebrow="토론 결과"
       onClose={props.onClose}
       actions={
-        <button type="button" onClick={props.onDownloadMarkdown} className="btn btn-primary">
-          파일 저장
+        <button type="button" onClick={props.onDownloadMarkdown} className="btn">
+          파일로 저장
         </button>
       }
     >
       <div className="flex flex-col gap-3">
         {proceedings.decision ? <DecisionView decision={proceedings.decision} /> : null}
-        <Section title="핵심 질문" items={proceedings.frame.core_questions} keyOf={self}>
-          {self}
-        </Section>
         <Section
           title="정리된 쟁점"
           items={settled}
@@ -83,30 +83,40 @@ export function ProceedingsModal(props: ProceedingsModalProps) {
                   onClick={() => followUp(point.title)}
                   className="btn btn-plain -ml-3 self-start"
                 >
-                  이 주제로 새 포럼<span className="sr-only">: {point.title}</span>
+                  이 쟁점으로 토론<span className="sr-only">: {point.title}</span>
                 </button>
               ) : null}
             </PointRow>
           )}
         </Section>
-        <Section title="근거" items={proceedings.key_evidence} keyOf={(item) => item.id}>
-          {(item) => (
-            <>
-              {item.summary}
-              {item.source_ref ? <span className="hint"> ({item.source_ref})</span> : null}
-            </>
-          )}
-        </Section>
-        <Section title="추천이 많은 질문" items={proceedings.top_qa} keyOf={(item) => item.id}>
-          {(item) => (
-            <>
-              <strong className="font-medium text-label">
-                {item.prompt} <span className="text-accent">추천 {item.upvotes}</span>
-              </strong>
-              {item.answer ? <p>{item.answer.elevated_synthesis}</p> : null}
-            </>
-          )}
-        </Section>
+        <Fold card title="토론 내용 더 보기">
+          <Section plain title="핵심 질문" items={proceedings.frame.core_questions} keyOf={self}>
+            {self}
+          </Section>
+          <Section plain title="근거" items={proceedings.key_evidence} keyOf={(item) => item.id}>
+            {(item) => (
+              <>
+                {item.summary}
+                {item.source_ref ? <span className="hint"> ({item.source_ref})</span> : null}
+              </>
+            )}
+          </Section>
+          <Section
+            plain
+            title="추천이 많은 질문"
+            items={proceedings.top_qa}
+            keyOf={(item) => item.id}
+          >
+            {(item) => (
+              <>
+                <strong className="font-medium text-label">
+                  {item.prompt} <span className="text-accent">추천 {item.upvotes}</span>
+                </strong>
+                {item.answer ? <p>{item.answer.elevated_synthesis}</p> : null}
+              </>
+            )}
+          </Section>
+        </Fold>
         {onFollowUp ? (
           <form
             onSubmit={(event) => {
@@ -118,11 +128,11 @@ export function ProceedingsModal(props: ProceedingsModalProps) {
             <div>
               <h3 className="title">이어서 논의</h3>
               <p id="follow-up-hint" className="hint mt-1">
-                정리된 쟁점과 남은 쟁점을 이어받아 새 포럼을 만들어요.
+                지금까지 정리한 내용을 이어받아 새 포럼을 열어요.
               </p>
             </div>
             <label className="flex flex-col gap-1.5 text-sm font-medium">
-              실행 결과 (선택)
+              실제로 해 본 결과 (선택)
               <input
                 value={outcome}
                 onChange={(event) => setOutcome(event.target.value)}
@@ -133,7 +143,7 @@ export function ProceedingsModal(props: ProceedingsModalProps) {
               />
             </label>
             <button type="submit" className="btn btn-tint self-start">
-              후속 포럼 만들기
+              이어서 토론하기
             </button>
           </form>
         ) : null}

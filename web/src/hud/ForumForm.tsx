@@ -1,50 +1,25 @@
 import { type FormEvent, useState } from "react";
-import { type Participant, type VenueTheme, validateLineupDiversity } from "../protocol/forum";
+import { validateLineupDiversity } from "../protocol/forum";
+import { type FirstDraft, type NewForum, newForum, TOPIC_LIMIT } from "../protocol/newForum";
 import { Icon } from "../ui/Icon";
 import { Segmented } from "../ui/Segmented";
 import { DEFAULT_PARTICIPANTS, LineupEditor } from "./LineupEditor";
-import { TOPIC_LIMIT } from "./QuickAnalysisForm";
 import { VenuePicker } from "./VenuePicker";
 
-export type Speech = "hosted" | "demo";
-
-export interface NewForum {
-  topic: string;
-  /** 예시 고민을 고치지 않고 그대로 쓸 때. */
-  starterId?: string;
-  venueTheme: VenueTheme;
-  /** 고르지 않으면 서버가 관점이 다른 연사들을 앉힌다. */
-  participants?: Participant[];
-  engine: Speech;
-}
-
-/** 로비에서 적거나 고른 것. */
-export interface FirstDraft {
-  topic: string;
-  id?: string;
-  venue?: VenueTheme;
-}
-
-/** 포럼을 열 때 정하는 것. 창을 오가도 남도록 창이 들고 있는다. */
+/** 창을 오가도 남도록 창이 들고 있는다. */
 export function useForumDraft(hosted: boolean, first: FirstDraft) {
-  const [starterId, setStarterId] = useState(first.id);
-  const [topic, setTopic] = useState(first.topic);
-  const [venueTheme, setVenueTheme] = useState<VenueTheme>(first.venue ?? "hd2d_hall");
-  const [participants, setParticipants] = useState<Participant[]>();
-  const [engine, setEngine] = useState<Speech>(hosted ? "hosted" : "demo");
-  const lineupError = participants ? validateLineupDiversity(participants) : null;
+  const [value, setValue] = useState(() => newForum(first, hosted));
+  const set = (patch: Partial<NewForum>) => setValue((now) => ({ ...now, ...patch }));
+  const topic = value.topic.trim();
+  const lineupError = value.participants ? validateLineupDiversity(value.participants) : null;
   return {
+    set,
     lineupError,
-    ready: topic.trim() !== "" && lineupError === null,
-    value: { topic: topic.trim(), starterId, venueTheme, participants, engine },
-    topic,
-    writeTopic: (next: string) => {
-      setTopic(next);
-      setStarterId(undefined);
-    },
-    setVenueTheme,
-    setParticipants,
-    setEngine,
+    ready: topic !== "" && lineupError === null,
+    topic: value.topic,
+    value: { ...value, topic },
+    /** 추천 주제를 고치면 더는 그 주제가 아니다. */
+    writeTopic: (next: string) => set({ topic: next, starterId: undefined }),
   };
 }
 
@@ -84,18 +59,16 @@ export function ForumForm({ draft, hosted, onSubmit }: ForumFormProps) {
             label="발언 방식"
             options={SPEECHES}
             value={value.engine}
-            onChange={draft.setEngine}
+            onChange={(engine) => draft.set({ engine })}
           />
           {value.engine === "demo" ? (
             <p className="hint">정해진 대본으로 진행 과정을 체험해요. 실제 분석이 아니에요.</p>
           ) : null}
         </div>
       ) : (
-        <p className="hint">
-          이 서버에는 AI가 연결되지 않아 예시 대본으로 진행해요. 시작한 뒤 내 AI를 초대할 수 있어요.
-        </p>
+        <p className="hint">예시 대본으로 진행돼요. 시작한 뒤 내 AI를 연사로 초대할 수 있어요.</p>
       )}
-      <VenuePicker value={value.venueTheme} onChange={draft.setVenueTheme} />
+      <VenuePicker value={value.venueTheme} onChange={(venueTheme) => draft.set({ venueTheme })} />
       <details
         className="group rounded-3xl bg-fill p-4 sm:p-5"
         open={lineupError ? true : undefined}
@@ -112,13 +85,16 @@ export function ForumForm({ draft, hosted, onSubmit }: ForumFormProps) {
           </p>
         ) : null}
         {value.participants ? (
-          <LineupEditor participants={value.participants} onChange={draft.setParticipants} />
+          <LineupEditor
+            participants={value.participants}
+            onChange={(participants) => draft.set({ participants })}
+          />
         ) : (
           <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
             <p className="hint">선택하지 않으면 관점이 다른 연사로 자동 구성해요.</p>
             <button
               type="button"
-              onClick={() => draft.setParticipants(DEFAULT_PARTICIPANTS)}
+              onClick={() => draft.set({ participants: DEFAULT_PARTICIPANTS })}
               className="btn"
             >
               직접 선택

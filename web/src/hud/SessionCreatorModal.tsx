@@ -1,9 +1,10 @@
 import { useState } from "react";
-import type { Account, Analysis } from "../protocol/account";
+import { type Account, type Analysis, describeCost } from "../protocol/account";
+import type { FirstDraft, NewForum } from "../protocol/newForum";
 import { Segmented } from "../ui/Segmented";
 import { DecisionDialog } from "./DecisionDialog";
 import { Dialog } from "./Dialog";
-import { type FirstDraft, ForumForm, type NewForum, useForumDraft } from "./ForumForm";
+import { ForumForm, useForumDraft } from "./ForumForm";
 import { QuickAnalysisForm } from "./QuickAnalysisForm";
 
 interface SessionCreatorModalProps {
@@ -14,38 +15,34 @@ interface SessionCreatorModalProps {
   /** 성공하면 그 포럼으로 간다. 실패하면 입력한 내용을 그대로 둔다. */
   onCreate: (input: NewForum) => void;
   onAnalyze: (topic: string) => Promise<Analysis | null>;
-  /** 이용량이 모자라거나 다른 길이 필요할 때. */
+  /** 이용량이 모자랄 때. */
   onOpenPlans: (blocked: boolean) => void;
 }
 
 const WAYS = [
-  { id: "quick", label: "빠른 분석" },
-  { id: "forum", label: "토론 관람" },
+  { id: "quick", label: "빠른 분석", start: "분석 시작", busy: "전문가 검토 중…" },
+  { id: "forum", label: "토론", start: "토론 시작", busy: "시작 중" },
 ] as const;
 
-/** 시작하는 한 곳. 결과만 볼지, 토론을 지켜볼지 먼저 고른다. */
+/** 토론 없이 결과만 보거나, 무대와 연사를 직접 고르고 싶을 때. 서버에 AI가 없으면 분석은 고를 수 없다. */
 export function SessionCreatorModal(props: SessionCreatorModalProps) {
   const { account, busy, onOpenPlans } = props;
-  const { hosted, costs } = account;
+  const { hosted, costs, allowance } = account;
   const [way, setWay] = useState<(typeof WAYS)[number]["id"]>(hosted ? "quick" : "forum");
   const [result, setResult] = useState<Analysis | null>(null);
   const draft = useForumDraft(hosted, props.first);
 
   const quick = way === "quick";
-  const paid = hosted && (quick || draft.value.engine === "hosted");
-  const cost = quick ? costs.quick : costs.forum;
-  const { left } = account.allowance;
-  const short = paid && left < cost;
-  const ready = quick ? hosted && draft.value.topic !== "" : draft.ready;
+  const words = WAYS.find(({ id }) => id === way) ?? WAYS[1];
+  const cost = quick || draft.value.engine === "hosted" ? costs[way] : 0;
+  const short = allowance.left < cost;
+  const ready = quick ? draft.value.topic !== "" : draft.ready;
 
-  const analyze = async () => {
+  const start = async () => {
     if (!ready || busy) return;
     if (short) return onOpenPlans(true);
-    const made = await props.onAnalyze(draft.value.topic);
-    if (made) setResult(made);
-  };
-  const create = () => {
-    if (ready && !busy) props.onCreate(draft.value);
+    if (!quick) return props.onCreate(draft.value);
+    setResult(await props.onAnalyze(draft.value.topic));
   };
 
   if (result) {
@@ -66,73 +63,50 @@ export function SessionCreatorModal(props: SessionCreatorModalProps) {
   return (
     <Dialog
       key="form"
-      title="새로 시작"
+      title={hosted ? "다른 방식으로 시작" : "무대와 연사 고르기"}
       onClose={props.onClose}
       actions={
         <div className="flex w-full flex-wrap items-center justify-end gap-x-4 gap-y-2">
-          {paid ? (
-            <button
-              type="button"
-              onClick={() => onOpenPlans(short)}
-              className={`btn btn-plain tabular-nums ${short ? "text-alert" : ""}`}
-            >
-              {quick ? "이용량" : "시작 시 이용량"} {cost} · 잔여 {left}
-            </button>
-          ) : quick ? null : (
-            <button type="button" onClick={() => onOpenPlans(false)} className="btn btn-plain">
-              이용 방법
-            </button>
-          )}
-          {quick && !hosted ? (
-            <button
-              type="button"
-              onClick={() => onOpenPlans(false)}
-              className="btn btn-primary w-full sm:w-auto"
-            >
-              내 AI 이용 방법
-            </button>
-          ) : quick && short ? (
-            <button
-              type="button"
-              onClick={() => onOpenPlans(true)}
-              className="btn btn-primary w-full sm:w-auto"
-            >
-              계속 이용하는 방법
-            </button>
-          ) : (
-            <button
-              type="submit"
-              form={quick ? "quick-analysis" : "new-forum"}
-              disabled={!ready || busy}
-              className="btn btn-primary w-full sm:w-auto sm:min-w-40"
-            >
-              {quick ? (
-                busy ? (
-                  <span className="animate-breathe">전문가 검토 중…</span>
-                ) : (
-                  "분석 시작"
-                )
-              ) : busy ? (
-                "시작 중"
-              ) : (
-                "토론 시작"
-              )}
-            </button>
-          )}
+          {cost > 0 ? (
+            <span className={`text-sm tabular-nums ${short ? "text-alert" : "text-muted"}`}>
+              {describeCost(cost, allowance.left)}
+            </span>
+          ) : null}
+          <button
+            type="submit"
+            form={quick ? "quick-analysis" : "new-forum"}
+            disabled={!ready || busy}
+            className="btn btn-primary w-full sm:w-auto sm:min-w-40"
+          >
+            {busy ? (
+              <span className="animate-breathe">{words.busy}</span>
+            ) : short ? (
+              "계속 이용하는 방법"
+            ) : (
+              words.start
+            )}
+          </button>
         </div>
       }
     >
       <div className="flex flex-col gap-7">
-        <Segmented label="시작 방식" options={WAYS} value={way} onChange={setWay} disabled={busy} />
+        {hosted ? (
+          <Segmented
+            label="시작 방식"
+            options={WAYS}
+            value={way}
+            onChange={setWay}
+            disabled={busy}
+          />
+        ) : null}
         {quick ? (
           <QuickAnalysisForm
             topic={draft.topic}
-            hosted={hosted}
             onTopicChange={draft.writeTopic}
-            onSubmit={() => void analyze()}
+            onSubmit={() => void start()}
           />
         ) : (
-          <ForumForm draft={draft} hosted={hosted} onSubmit={create} />
+          <ForumForm draft={draft} hosted={hosted} onSubmit={() => void start()} />
         )}
       </div>
     </Dialog>

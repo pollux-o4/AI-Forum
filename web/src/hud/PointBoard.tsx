@@ -1,8 +1,11 @@
 import type { Carried, Point } from "../protocol/board";
+import { CarriedNote } from "./CarriedNote";
 import { PointRow } from "./PointRow";
 
 interface PointBoardProps {
   points: readonly Point[];
+  /** 포럼이 끝나 더는 바뀌지 않는다. */
+  ended?: boolean;
   /** 이어받은 지난 포럼. */
   carried?: Carried;
   /** 지금 말하고 있는 쟁점. */
@@ -16,33 +19,11 @@ interface PointBoardProps {
 
 /** 지금까지 무엇이 정리됐고 무엇이 남았는지. 읽던 자리가 움직이지 않도록 나온 순서를 지킨다. */
 export function PointBoard(props: PointBoardProps) {
-  const { points, carried, currentId, replayId } = props;
+  const { points, ended, carried, currentId, replayId } = props;
   const settled = points.filter(({ status }) => status === "settled").length;
-  if (points.length === 0) {
-    return (
-      <p className="card py-10 text-center text-[0.9375rem] text-muted">
-        발표가 시작되면 쟁점과 결론이 정리돼요.
-      </p>
-    );
-  }
   return (
     <section aria-label="쟁점" className="flex flex-col gap-3">
-      {carried ? (
-        <dl className="flex flex-col gap-1 border-l-2 border-line pl-4 text-[0.9375rem] leading-relaxed [&_dt]:text-[0.8125rem] [&_dt]:text-muted">
-          {carried.chosen ? (
-            <div>
-              <dt>지난 추천안</dt>
-              <dd>{carried.chosen}</dd>
-            </div>
-          ) : null}
-          {carried.outcome ? (
-            <div>
-              <dt>실행 결과</dt>
-              <dd className="break-words">{carried.outcome}</dd>
-            </div>
-          ) : null}
-        </dl>
-      ) : null}
+      {carried ? <CarriedNote carried={carried} /> : null}
       <div className="px-1">
         <p className="text-sm text-muted">
           쟁점 {points.length}개 중{" "}
@@ -51,7 +32,7 @@ export function PointBoard(props: PointBoardProps) {
         <div aria-hidden="true" className="mt-2 h-1 overflow-hidden rounded-full bg-fill-strong">
           <div
             className="h-full origin-left rounded-full bg-good transition-transform duration-700 ease-soft"
-            style={{ transform: `scaleX(${settled / points.length})` }}
+            style={{ transform: `scaleX(${settled / Math.max(1, points.length)})` }}
           />
         </div>
       </div>
@@ -61,7 +42,12 @@ export function PointBoard(props: PointBoardProps) {
           const shown = event !== undefined && event === replayId;
           return (
             <li key={point.id} className="rounded-3xl bg-fill p-4 sm:p-5">
-              <PointRow point={point} nameOf={props.nameOf} current={point.id === currentId}>
+              <PointRow
+                point={point}
+                nameOf={props.nameOf}
+                current={!ended && point.id === currentId}
+                ended={ended}
+              >
                 {event ? (
                   <button
                     type="button"

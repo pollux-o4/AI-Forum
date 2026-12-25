@@ -1,146 +1,84 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
+import { ForumIntro } from "./hud/ForumIntro";
 import { PointBoard } from "./hud/PointBoard";
 import { Tabs } from "./hud/Tabs";
 import { TranscriptList } from "./hud/TranscriptList";
-import type { Guest } from "./protocol/account";
-import type { VenueTheme } from "./protocol/forum";
-import { QaBoard } from "./qa/QaBoard";
-import { mcpAddress } from "./sessionUrl";
-import type { useForumSession } from "./useForumSession";
+import type { JoinPanelProps } from "./JoinPanel";
+import { later } from "./later";
 
-const loadTools = () => import("./ToolsPanel");
-const ToolsPanel = lazy(() => loadTools().then((m) => ({ default: m.ToolsPanel })));
+const JoinPanel = later(() => import("./JoinPanel").then((m) => m.JoinPanel));
 
-const TABS = [
-  { id: "qa", label: "질문" },
-  { id: "points", label: "쟁점" },
-  { id: "transcript", label: "발언 기록" },
-  { id: "tools", label: "진행 도구" },
-] as const;
-type Tab = (typeof TABS)[number]["id"];
-type Forum = ReturnType<typeof useForumSession>;
+type Tab = "summary" | "transcript" | "join";
 
-/** 손님은 도구를 열 때와 발언이 늘 때만 확인한다. 따로 되풀이해 묻지 않는다. */
-function useGuests({ snapshot, mine, listGuests }: Forum, shown: boolean): readonly Guest[] {
-  const [guests, setGuests] = useState<{ forum: string; list: readonly Guest[] } | null>(null);
-  const forum = snapshot?.session.id;
-  const spoken = snapshot?.stage_events?.length ?? 0;
-  // biome-ignore lint/correctness/useExhaustiveDependencies: 발언이 늘 때마다 다시 읽는다.
-  useEffect(() => {
-    if (!shown || !forum || !mine) return;
-    let stale = false;
-    listGuests(forum).then(
-      (list) => !stale && setGuests({ forum, list }),
-      () => {},
-    );
-    return () => {
-      stale = true;
-    };
-  }, [shown, forum, spoken, listGuests, mine]);
-  return guests?.forum === forum ? (guests?.list ?? []) : [];
-}
-
-interface ForumToolsProps {
-  forum: Forum;
-  venue: VenueTheme;
-  onVenueChange: (venue: VenueTheme) => void;
+interface ForumToolsProps extends JoinPanelProps {
   replayId: string | null;
   onReplay: (id: string | null) => void;
-  speakerName: (id: string) => string;
-  onCheer: () => void;
 }
 
-/** 무대 옆의 탭. 포럼을 바꿔도 보던 탭이 남도록 언제나 자리를 지킨다. */
-export function ForumTools(props: ForumToolsProps) {
-  const { forum, venue, replayId, speakerName } = props;
-  const { snapshot, mine, busy } = forum;
+/** 무대 옆의 탭. 시작 전에는 앞으로 일어날 일만 알려 준다(FORUM-013). */
+export function ForumTools({ replayId, onReplay, ...join }: ForumToolsProps) {
+  const { forum, speakerName } = join;
+  const { snapshot, mine } = forum;
   const session = snapshot?.session;
-  const [tab, setTab] = useState<Tab>("qa");
-  const [bookmarkedIds, setBookmarkedIds] = useState<ReadonlySet<string>>(new Set());
-  const guests = useGuests(forum, tab === "tools");
+  const [tab, setTab] = useState<Tab>("summary");
 
-  // 첫 화면이 그려진 뒤 미리 받아, 도구 탭을 열 때 빈 칸이 보이지 않는다.
+  // 첫 화면이 그려진 뒤 미리 받아, 탭을 누르면 바로 보인다.
   useEffect(() => {
-    if (session?.id) void loadTools();
+    if (session?.id) JoinPanel.preload();
   }, [session?.id]);
 
   if (!session) return null;
   const events = snapshot.stage_events ?? [];
-  const replay = (id: string) => props.onReplay(id === replayId ? null : id);
-  const locked = session.status === "completed" || !mine;
-  const toggleBookmark = (id: string) => {
-    const next = new Set(bookmarkedIds);
-    if (!next.delete(id)) next.add(id);
-    setBookmarkedIds(next);
-  };
+  const ended = session.status === "completed";
+  const points = snapshot.points ?? [];
+  const intro = (
+    <ForumIntro
+      blueprint={session.blueprint}
+      carried={(snapshot.frame ?? session.frame)?.carried}
+    />
+  );
+  const replay = (id: string) => onReplay(id === replayId ? null : id);
 
   return (
     <aside className="holds-scroll min-w-0 lg:col-span-5">
-      <Tabs
-        label="포럼 도구"
-        tabs={mine ? TABS : TABS.filter(({ id }) => id !== "tools")}
-        active={tab}
-        onChange={setTab}
-      >
-        {tab === "qa" ? (
-          <QaBoard
-            items={snapshot.qa_items ?? []}
-            busy={busy}
-            readOnly={!mine}
-            speakerName={speakerName}
-            onSubmitQuestion={forum.submitQuestion}
-            onAddContribution={forum.addContribution}
-            onUpvote={(id) => {
-              props.onCheer();
-              void forum.upvote(id);
-            }}
-            onMerge={forum.merge}
-            onDefer={forum.defer}
-            onRequestAnswer={forum.requestAnswer}
-          />
-        ) : tab === "points" ? (
-          <PointBoard
-            points={snapshot.points ?? []}
-            carried={(snapshot.frame ?? session.frame)?.carried}
-            currentId={session.status === "completed" ? undefined : events.at(-1)?.issue_id}
-            nameOf={speakerName}
-            eventOf={(point) => events.find((event) => event.seq === point.seq)?.id}
-            replayId={replayId}
-            onReplay={replay}
-          />
-        ) : tab === "transcript" ? (
-          <TranscriptList
-            events={events}
-            speakerName={speakerName}
-            bookmarkedIds={bookmarkedIds}
-            replayEventId={replayId}
-            onSelectReplay={replay}
-            onToggleBookmark={toggleBookmark}
-          />
-        ) : (
-          <Suspense fallback={null}>
-            <ToolsPanel
-              key={session.id}
-              invite={{
-                disabled: forum.account.working || locked,
-                mcpUrl: mcpAddress(),
-                guests,
-                speakerName,
-                onInvite: () => forum.invite(session.id),
-              }}
-              intervene={{
-                venue,
-                toneLevel: forum.toneLevel,
-                disabled: busy || locked,
-                onVenueChange: props.onVenueChange,
-                onToneCommit: forum.setTone,
-                onIntervene: forum.intervene,
-                onInsertPhase: forum.insertPhase,
-              }}
+      {session.status === "draft" ? (
+        intro
+      ) : (
+        <Tabs<Tab>
+          label="포럼 내용"
+          tabs={[
+            { id: "summary", label: "요약" },
+            { id: "transcript", label: "기록" },
+            { id: "join", label: mine ? "참여" : "질문" },
+          ]}
+          active={tab}
+          onChange={setTab}
+        >
+          {tab === "summary" && points.length === 0 && !ended ? (
+            intro
+          ) : tab === "summary" ? (
+            <PointBoard
+              points={points}
+              ended={ended}
+              carried={(snapshot.frame ?? session.frame)?.carried}
+              currentId={events.at(-1)?.issue_id}
+              nameOf={speakerName}
+              eventOf={(point) => events.find((event) => event.seq === point.seq)?.id}
+              replayId={replayId}
+              onReplay={replay}
             />
-          </Suspense>
-        )}
-      </Tabs>
+          ) : tab === "transcript" ? (
+            <TranscriptList
+              events={events}
+              speakerName={speakerName}
+              replayEventId={replayId}
+              onSelectReplay={replay}
+            />
+          ) : (
+            <JoinPanel {...join} />
+          )}
+        </Tabs>
+      )}
     </aside>
   );
 }

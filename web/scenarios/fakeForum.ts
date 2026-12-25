@@ -172,15 +172,6 @@ export function fakeConnection(situation: Situation = {}): ForumConnection {
             return change({}, { status: "paused" });
           case "resume":
             return change({}, { status: "running" });
-          case "user_speech":
-            return speak({
-              ...answerEvent,
-              id: `user-${++serial}`,
-              speaker_id: "user",
-              speech_act: "claim",
-              body: content ?? "",
-              inner_thought: undefined,
-            });
           case "insert_phase": {
             const phases = [...session.blueprint.phases];
             const template = phases[session.current_phase_index];

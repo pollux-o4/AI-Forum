@@ -1,11 +1,5 @@
 import { type CSSProperties, useEffect, useState } from "react";
-import {
-  type ForumStage,
-  type InterventionKind,
-  VENUE_CATALOG,
-  type VenueTheme,
-} from "../protocol/forum";
-import { Composer } from "../ui/Composer";
+import { type ForumStage, VENUE_CATALOG, type VenueTheme } from "../protocol/forum";
 import { Icon } from "../ui/Icon";
 import { Segmented } from "../ui/Segmented";
 
@@ -15,14 +9,9 @@ interface InterventionBarProps {
   disabled: boolean;
   onVenueChange: (venue: VenueTheme) => void;
   onToneCommit: (level: number) => void;
-  onIntervene: (kind: InterventionKind, content?: string) => void;
+  onSummonGuest: () => void;
   onInsertPhase: (stage: ForumStage, title: string) => void;
 }
-
-const WAYS = [
-  { id: "user_speech", label: "직접 발언", placeholder: "발언 내용" },
-  { id: "inject_issue", label: "쟁점 제시", placeholder: "토론할 쟁점" },
-] as const;
 
 const VENUES = VENUE_CATALOG.map(({ id, shortName, accent }) => ({
   id,
@@ -33,31 +22,6 @@ const VENUES = VENUE_CATALOG.map(({ id, shortName, accent }) => ({
     </>
   ),
 }));
-
-/** 적던 말은 방식을 바꿔도 남는다. */
-function StepIn({ disabled, onIntervene }: Pick<InterventionBarProps, "disabled" | "onIntervene">) {
-  const [way, setWay] = useState<(typeof WAYS)[number]["id"]>("user_speech");
-  const placeholder = WAYS.find((item) => item.id === way)?.placeholder ?? "";
-  return (
-    <section className="card flex flex-col gap-3">
-      <h2 className="title">토론 참여</h2>
-      <Segmented
-        label="참여 방식"
-        options={WAYS}
-        value={way}
-        onChange={setWay}
-        disabled={disabled}
-      />
-      <Composer
-        label={placeholder}
-        placeholder={placeholder}
-        submitLabel="보내기"
-        disabled={disabled}
-        onSubmit={(content) => onIntervene(way, content)}
-      />
-    </section>
-  );
-}
 
 const MIN = -50;
 const MAX = 50;
@@ -114,14 +78,15 @@ function ToneSlider({
   );
 }
 
+/** 드물게 바꾸는 진행 설정. */
 export function InterventionBar(props: InterventionBarProps) {
-  const { disabled, onIntervene, onInsertPhase } = props;
+  const { disabled, onInsertPhase } = props;
   const additions = [
     {
       icon: "guest",
       label: "연사 추가",
       detail: "새로운 관점의 연사를 초대해요",
-      run: () => onIntervene("summon_guest"),
+      run: props.onSummonGuest,
     },
     {
       icon: "present",
@@ -138,7 +103,6 @@ export function InterventionBar(props: InterventionBarProps) {
   ] as const;
   return (
     <div className="flex flex-col gap-3">
-      <StepIn disabled={disabled} onIntervene={onIntervene} />
       <ToneSlider level={props.toneLevel} disabled={disabled} onCommit={props.onToneCommit} />
       <section aria-label="순서 추가" className="card row-divided py-1! sm:py-2!">
         {additions.map((item) => (

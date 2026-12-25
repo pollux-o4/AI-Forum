@@ -6,7 +6,7 @@ import {
   QUESTION_KIND_LABELS,
 } from "../protocol/labels";
 import { AnswerView } from "./AnswerView";
-import { ContributionForm } from "./QuestionForm";
+import { ContributionForm } from "./ContributionForm";
 import { UpvoteButton } from "./UpvoteButton";
 
 export interface QaActions {
@@ -19,15 +19,19 @@ export interface QaActions {
 
 interface QaCardProps extends QaActions {
   item: QaBoardItem;
-  mergeCandidates: readonly QaBoardItem[];
+  /** 함께 답변을 기다리는 다른 질문. 있을 때만 추천으로 순서를 정하고 통합할 수 있다. */
+  rivals: readonly QaBoardItem[];
+  answering?: boolean;
   busy: boolean;
   readOnly?: boolean;
   speakerName: (id: string) => string;
 }
 
+/** 질문, 상태, 답변. 드물게 쓰는 것은 "더 보기"에 둔다. */
 export function QaCard({
   item,
-  mergeCandidates,
+  rivals,
+  answering,
   busy,
   readOnly,
   speakerName,
@@ -37,20 +41,27 @@ export function QaCard({
   const [more, setMore] = useState(false);
   const status = item.status ?? "open";
   const isOpen = status === "open";
-  const canAnswer = isOpen || status === "deferred";
+  const canAnswer = !answering && (isOpen || status === "deferred");
   const toggle = (next: "contribute" | "merge") => setPanel(panel === next ? null : next);
 
   return (
     <li className="card flex items-start gap-4">
-      <UpvoteButton
-        count={item.upvotes}
-        disabled={readOnly || status === "merged"}
-        onUpvote={() => actions.onUpvote(item.id)}
-      />
+      {isOpen && rivals.length > 0 ? (
+        <UpvoteButton
+          count={item.upvotes}
+          disabled={readOnly === true}
+          onUpvote={() => actions.onUpvote(item.id)}
+        />
+      ) : null}
       <div className="min-w-0 flex-1">
         <p className="text-base leading-relaxed font-semibold tracking-[-0.01em]">{item.prompt}</p>
         <p className="hint mt-0.5">
-          {QUESTION_KIND_LABELS[item.kind]} · {QA_STATUS_LABELS[status]}
+          {QUESTION_KIND_LABELS[item.kind]} ·{" "}
+          {answering ? (
+            <span className="animate-breathe text-accent">답변 준비 중…</span>
+          ) : (
+            QA_STATUS_LABELS[status]
+          )}
           {item.merged_from?.length ? ` · 유사 질문 ${item.merged_from.length}개 포함` : ""}
         </p>
         {item.contributions?.length ? (
@@ -68,8 +79,8 @@ export function QaCard({
         {item.answer ? (
           <AnswerView answer={item.answer} speaker={speakerName(item.answer.speaker_id)} />
         ) : null}
-        <div hidden={readOnly} className="mt-3 flex flex-wrap gap-1">
-          {canAnswer ? (
+        {canAnswer && !readOnly ? (
+          <div className="mt-3 flex flex-wrap gap-1">
             <button
               type="button"
               disabled={busy}
@@ -78,18 +89,6 @@ export function QaCard({
             >
               답변 요청
             </button>
-          ) : null}
-          {status === "merged" ? null : (
-            <button
-              type="button"
-              aria-expanded={panel === "contribute"}
-              onClick={() => toggle("contribute")}
-              className="btn btn-plain"
-            >
-              의견 추가
-            </button>
-          )}
-          {isOpen ? (
             <button
               type="button"
               aria-expanded={more}
@@ -98,29 +97,41 @@ export function QaCard({
             >
               더 보기
             </button>
-          ) : null}
-          {more && isOpen && mergeCandidates.length > 0 ? (
-            <button
-              type="button"
-              aria-expanded={panel === "merge"}
-              onClick={() => toggle("merge")}
-              className="btn btn-plain"
-            >
-              통합
-            </button>
-          ) : null}
-          {more && isOpen ? (
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => actions.onDefer(item.id)}
-              className="btn btn-plain"
-            >
-              보류
-            </button>
-          ) : null}
-        </div>
-        {panel === "contribute" ? (
+            {more ? (
+              <>
+                <button
+                  type="button"
+                  aria-expanded={panel === "contribute"}
+                  onClick={() => toggle("contribute")}
+                  className="btn btn-plain"
+                >
+                  의견 추가
+                </button>
+                {isOpen && rivals.length > 0 ? (
+                  <button
+                    type="button"
+                    aria-expanded={panel === "merge"}
+                    onClick={() => toggle("merge")}
+                    className="btn btn-plain"
+                  >
+                    통합
+                  </button>
+                ) : null}
+                {isOpen ? (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => actions.onDefer(item.id)}
+                    className="btn btn-plain"
+                  >
+                    보류
+                  </button>
+                ) : null}
+              </>
+            ) : null}
+          </div>
+        ) : null}
+        {panel === "contribute" && canAnswer ? (
           <ContributionForm
             busy={busy}
             onAdd={(input) => {
@@ -129,13 +140,13 @@ export function QaCard({
             }}
           />
         ) : null}
-        {panel === "merge" ? (
+        {panel === "merge" && isOpen && !answering ? (
           <div className="animate-rise mt-3 flex flex-col gap-2 rounded-3xl bg-fill p-4">
             <p className="hint">
               이 질문과 통합할 유사 질문을 선택하세요. 추천과 의견도 함께 이동하며, 다시 분리할 수
               없어요.
             </p>
-            {mergeCandidates.map((candidate) => (
+            {rivals.map((candidate) => (
               <button
                 key={candidate.id}
                 type="button"

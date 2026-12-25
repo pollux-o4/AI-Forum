@@ -44,7 +44,7 @@ export function Dialog({ title, eyebrow, actions, children, onClose }: DialogPro
       }}
       className="scroll-area bg-raised outline-none text-label shadow-2xl"
     >
-      <header className="sticky top-0 z-10 flex items-center justify-between gap-3 bg-raised/95 px-5 pt-5 pb-3 sm:px-7 sm:pt-6">
+      <header className="sticky top-0 z-10 flex items-center justify-between gap-3 bg-raised px-5 pt-5 pb-3 sm:px-7 sm:pt-6">
         <div className="min-w-0">
           {eyebrow ? <p className="text-sm font-medium text-accent">{eyebrow}</p> : null}
           <h2 className="text-xl leading-snug font-bold tracking-[-0.02em] sm:text-2xl">{title}</h2>
@@ -55,7 +55,7 @@ export function Dialog({ title, eyebrow, actions, children, onClose }: DialogPro
       </header>
       <div className="px-5 pt-2 pb-6 sm:px-7">{children}</div>
       {actions ? (
-        <footer className="sticky bottom-0 z-10 flex justify-end gap-2 bg-raised/95 px-5 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:px-7">
+        <footer className="sticky bottom-0 z-10 flex justify-end gap-2 bg-raised px-5 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:px-7">
           {actions}
         </footer>
       ) : null}

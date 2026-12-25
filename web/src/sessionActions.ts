@@ -1,13 +1,11 @@
 import type { Dispatch, MutableRefObject, SetStateAction } from "react";
 import type { ForumClient } from "./connection";
+import { isPlaying, type PlaybackStep, toPlay, toSpeakOnce, toStop } from "./playback";
 import type {
   ContributionKind,
-  ControlMode,
   FollowUp,
   ForumStage,
-  InterventionKind,
   QaBoardItem,
-  QuestionKind,
   SessionSnapshot,
   StageCommand,
 } from "./protocol/forum";
@@ -22,6 +20,8 @@ interface SessionActionDeps {
   latest: MutableRefObject<{ sessionId: string | null; snapshot: SessionSnapshot | null }>;
   setPending: Dispatch<SetStateAction<number>>;
   setSpeaking: Dispatch<SetStateAction<number>>;
+  /** 지금 답하고 있는 질문. */
+  setAnsweringId: Dispatch<SetStateAction<string | null>>;
   setNotice: Dispatch<SetStateAction<string | null>>;
   setToneLevel: Dispatch<SetStateAction<number>>;
   /** 새로 만든 포럼으로 들어간다. */
@@ -37,6 +37,7 @@ export function createSessionActions(deps: SessionActionDeps) {
     latest,
     setPending,
     setSpeaking,
+    setAnsweringId,
     setNotice,
     setToneLevel,
     enter,
@@ -77,39 +78,40 @@ export function createSessionActions(deps: SessionActionDeps) {
         setSpeaking((n) => n - 1);
       }
     };
-  const step = speak((sessionId) => client.stepSession(sessionId));
-  /** 이어지는 요청이 실패해도 이미 반영된 서버 상태는 화면에 남긴다. */
-  const thenStep = (sessionId: string, next: SessionSnapshot) => {
-    if (latest.current.sessionId === sessionId) toSnapshot(next);
-    return step(sessionId);
-  };
-  const toBoard = (item: QaBoardItem) => sync.current?.applyQaItem(item);
-  const act = async (
-    call: (sessionId: string) => Promise<SessionSnapshot>,
-    quiet = false,
-  ): Promise<boolean> => run(call, toSnapshot, quiet);
-  const ask = async (
-    call: (sessionId: string) => Promise<QaBoardItem>,
-    quiet = false,
+  /** 여러 요청을 차례로 보낸다. 하나가 실패해도 앞서 반영된 서버 상태는 화면에 남긴다. */
+  const follow = async (
+    sessionId: string,
+    calls: readonly ((sessionId: string) => Promise<SessionSnapshot>)[],
   ): Promise<void> => {
-    await run(call, toBoard, quiet);
+    for (const call of calls) {
+      const next = await call(sessionId);
+      if (latest.current.sessionId === sessionId) toSnapshot(next);
+    }
+  };
+  const step = speak((sessionId) => client.stepSession(sessionId));
+  type Plan = (session: SessionSnapshot["session"]) => readonly PlaybackStep[];
+  const change = (plan: Plan) =>
+    (latest.current.snapshot ? plan(latest.current.snapshot.session) : []).map(
+      (move) => (id: string) =>
+        "mode" in move
+          ? client.setControlMode(id, move.mode)
+          : client.sendIntervention(id, { kind: move.signal }),
+    );
+  const toBoard = (item: QaBoardItem) => sync.current?.applyQaItem(item);
+  const act = (call: (sessionId: string) => Promise<SessionSnapshot>) => run(call, toSnapshot);
+  const ask = (call: (sessionId: string) => Promise<QaBoardItem>, quiet = false) =>
+    run(call, toBoard, quiet);
+  const requestAnswer = async (itemId: string): Promise<void> => {
+    setAnsweringId(itemId);
+    await ask(speak((id) => client.answerQaItem(id, itemId)));
+    setAnsweringId((now) => (now === itemId ? null : now));
   };
 
   return {
-    /** 직접 진행 방식이면 첫 발언까지 이어서, 누른 결과가 바로 무대에 보이게 한다. */
-    start: () =>
-      act(async (id) => {
-        const started = await client.startSession(id);
-        const manual = started.session.control_mode === "manual_intervention";
-        return manual ? thenStep(id, started) : started;
-      }),
-    nextTurn: () => act(step),
-    togglePause: () =>
-      act((id) => {
-        const paused = latest.current.snapshot?.session.status === "paused";
-        return client.sendIntervention(id, { kind: paused ? "resume" : "pause" });
-      }),
-    setMode: (mode: ControlMode) => act((id) => client.setControlMode(id, mode)),
+    start: () => run((id) => follow(id, [...change(toPlay), client.startSession])),
+    play: () => run((id) => follow(id, change(toPlay))),
+    pause: () => run((id) => follow(id, change(toStop))),
+    nextTurn: () => run((id) => follow(id, [...change(toSpeakOnce), step])),
 
     /** 서버는 논조를 현재 값에 더하므로, 마지막으로 확정한 값과의 차이만 보낸다. */
     async setTone(level: number): Promise<void> {
@@ -136,19 +138,13 @@ export function createSessionActions(deps: SessionActionDeps) {
         setNotice("이미 종료된 포럼이에요.");
         return;
       }
-      const speaksNow =
-        session.status !== "paused" && session.control_mode === "manual_intervention";
-      const sent = await act(async (id) => {
-        const next = await client.sendIntervention(id, toIntervention(command));
-        return speaksNow ? thenStep(id, next) : next;
-      });
-      if (sent && session.status === "paused") {
-        setNotice("일시정지 중이에요. 재개하면 바로 발언해요.");
-      }
+      const point = (id: string) => client.sendIntervention(id, toIntervention(command));
+      // 재생 중이면 다음 차례에, 멈춰 있으면 바로 말한다.
+      const now = isPlaying(session) ? [] : [step];
+      await run((id) => follow(id, [...change(toSpeakOnce), point, ...now]));
     },
 
-    intervene: (kind: InterventionKind, content?: string) =>
-      act((id) => client.sendIntervention(id, { kind, content })),
+    summonGuest: () => act((id) => client.sendIntervention(id, { kind: "summon_guest" })),
     insertPhase: (stage: ForumStage, title: string) =>
       act((id) =>
         client.sendIntervention(id, {
@@ -165,20 +161,24 @@ export function createSessionActions(deps: SessionActionDeps) {
         }),
       ),
 
-    submitQuestion: (input: { kind: QuestionKind; prompt: string }) =>
-      ask((id) =>
-        client.submitQaItem(id, {
-          kind: input.kind,
-          prompt: input.prompt,
-        }),
-      ),
+    /** 적으면 등록하고 바로 답변을 받는다(FORUM-002). 답변하지 못해도 등록한 말은 남는다. */
+    async say(prompt: string): Promise<boolean> {
+      const kind = /[?？]\s*$/.test(prompt) ? "deeper_question" : "counter_opinion";
+      let item: QaBoardItem | undefined;
+      const registered = await ask(async (id) => {
+        item = await client.submitQaItem(id, { kind, prompt });
+        return item;
+      });
+      if (registered && item) void requestAnswer(item.id);
+      return registered;
+    },
     addContribution: (itemId: string, input: { kind: ContributionKind; body: string }) =>
       ask((id) => client.addQaContribution(id, itemId, input)),
     upvote: (itemId: string) => ask((id) => client.upvoteQaItem(id, itemId, { delta: 1 }), true),
     merge: (targetId: string, sourceId: string) =>
       ask((id) => client.mergeQaItems(id, targetId, sourceId)),
     defer: (itemId: string) => ask((id) => client.deferQaItem(id, itemId)),
-    requestAnswer: (itemId: string) => ask(speak((id) => client.answerQaItem(id, itemId))),
+    requestAnswer,
 
     async downloadMarkdown(): Promise<void> {
       await run(

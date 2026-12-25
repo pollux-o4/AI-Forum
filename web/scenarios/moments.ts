@@ -3,6 +3,7 @@ import type { Point } from "../src/protocol/board";
 import type {
   Decision,
   HigherOrderAnswer,
+  QaBoardItem,
   SessionSnapshot,
   SessionStatus,
   StageEvent,
@@ -46,6 +47,9 @@ export const LAST_FRAME = tape.frames.length - 1;
 export const { starters, answer, answerEvent } = tape;
 /** 끝난 포럼의 비교 결과. */
 export const decision = tape.last.proceedings?.decision as Decision;
+export const questions: readonly QaBoardItem[] = (tape.last.qa_items ?? []).map(
+  ({ answer: _, ...item }) => ({ ...item, status: "open" }),
+);
 export const events: readonly StageEvent[] = tape.last.stage_events ?? [];
 
 export function frameAt(index: number): SessionSnapshot {
@@ -63,11 +67,14 @@ export function frameAt(index: number): SessionSnapshot {
     },
     points: frame.points,
     stage_events: events.slice(0, frame.events),
-    qa_items: draft.qa_items?.map((item) =>
-      frame.answered.includes(item.id)
-        ? (last.qa_items?.find((answered) => answered.id === item.id) ?? item)
-        : item,
-    ),
+    qa_items:
+      frame.stage === "qa"
+        ? (last.qa_items ?? []).map((item) =>
+            frame.answered.includes(item.id)
+              ? item
+              : { ...item, status: "open" as const, answer: undefined },
+          )
+        : [],
     proceedings: done ? last.proceedings : undefined,
   });
 }

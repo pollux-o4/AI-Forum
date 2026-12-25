@@ -25,10 +25,10 @@ export const NothingSettled: Story = {
   args: { proceedings: { ...proceedings, points: [] } },
 };
 export const FollowUp: Story = {
-  name: "실행 결과를 적고 후속 포럼 만들기",
+  name: "해 본 결과를 적고 이어서 토론하기",
   play: async ({ args, canvas, userEvent }) => {
-    await userEvent.type(canvas.getByLabelText("실행 결과 (선택)"), "생각보다 비쌌다");
-    await userEvent.click(canvas.getByRole("button", { name: "후속 포럼 만들기" }));
+    await userEvent.type(canvas.getByLabelText("실제로 해 본 결과 (선택)"), "생각보다 비쌌다");
+    await userEvent.click(canvas.getByRole("button", { name: "이어서 토론하기" }));
     await expect(args.onFollowUp).toHaveBeenCalledWith({
       topic: undefined,
       outcome: "생각보다 비쌌다",
@@ -44,7 +44,7 @@ export const OnePoint: Story = {
     },
   },
   play: async ({ args, canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole("button", { name: /이 주제로 새 포럼/ }));
+    await userEvent.click(canvas.getByRole("button", { name: /이 쟁점으로 토론/ }));
     await expect(args.onFollowUp).toHaveBeenCalledWith({
       topic: "전환 비용은 누가 부담하는가",
       outcome: undefined,

@@ -6,7 +6,7 @@ import type { Analysis } from "../protocol/account";
 import { SessionCreatorModal } from "./SessionCreatorModal";
 
 const meta = {
-  title: "조합/새로 시작",
+  title: "조합/다른 방식으로 시작",
   component: SessionCreatorModal,
   tags: ["!autodocs"],
   args: {
@@ -52,7 +52,7 @@ export const Quick: Story = {
   play: async ({ args, canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole("button", { name: "분석 시작" }));
     await expect(args.onAnalyze).toHaveBeenCalledWith("이사를 갈까?");
-    await expect(await canvas.findByText("추천이 바뀌는 조건")).toBeInTheDocument();
+    await expect(await canvas.findByText("점수 근거")).toBeInTheDocument();
   },
 };
 export const Thinking: Story = {

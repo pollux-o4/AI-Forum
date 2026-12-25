@@ -45,6 +45,10 @@ export interface Guest {
   guest_name: string;
 }
 
+/** 이용량을 쓰는 단추 곁에 적는 말(FORUM-006). */
+export const describeCost = (cost: number, left: number): string =>
+  `이용량 ${cost} 사용 · 남은 이용량 ${left}`;
+
 /** 남은 양을 할 수 있는 일로 풀어 쓴다. 토큰이나 점수보다 쉽게 가늠된다. */
 export function describeCredits(credits: number, costs: Account["costs"]): string {
   const quick = Math.floor(credits / costs.quick);

@@ -1,22 +1,14 @@
-import {
-  type CSSProperties,
-  lazy,
-  Suspense,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { connectToServer, type ForumConnection } from "./connection";
 import { ForumTools } from "./ForumTools";
 import { AccountLink } from "./hud/AccountLink";
 import { Notice } from "./hud/Notice";
 import { StageControls } from "./hud/StageControls";
-import { StageHint } from "./hud/StageHint";
-import { TimelineBar } from "./hud/TimelineBar";
 import { TopBar } from "./hud/TopBar";
+import { later } from "./later";
 import { Plans } from "./Plans";
+import { isPlaying } from "./playback";
+import { describeCost } from "./protocol/account";
 import {
   type StageCommand,
   type StageEvent,
@@ -24,26 +16,26 @@ import {
   type VenueTheme,
 } from "./protocol/forum";
 import { forumSpace } from "./protocol/home";
-import { shortName } from "./protocol/labels";
+import { describeView, shortName } from "./protocol/labels";
 import { LOBBY, NEW } from "./screens";
-import { rebuttalOpponents } from "./snapshotViews";
-import { readLocal, writeLocal } from "./storage";
+import { rebuttalOpponents, shownPhase } from "./snapshotViews";
 import type { SyncConnectionState } from "./sync/liveSocket";
+import { Steps } from "./ui/Steps";
 import { useForumSession } from "./useForumSession";
 import { useStage } from "./useStage";
 import { useTitle } from "./useTitle";
 
-const loadPopover = () => import("./hud/CharacterPopover");
-const CharacterPopover = lazy(() => loadPopover().then((m) => ({ default: m.CharacterPopover })));
-const ProceedingsModal = lazy(() =>
-  import("./hud/ProceedingsModal").then((m) => ({ default: m.ProceedingsModal })),
+const CharacterPopover = later(() =>
+  import("./hud/CharacterPopover").then((m) => m.CharacterPopover),
+);
+const ProceedingsModal = later(() =>
+  import("./hud/ProceedingsModal").then((m) => m.ProceedingsModal),
 );
 
 const SYNC_NOTICES: Partial<Record<SyncConnectionState, string>> = {
   reconnecting: "재연결 중",
   offline: "연결 끊김",
 };
-const HINT_KEY = "ai-forum:hint-seen";
 const NO_EVENTS: readonly StageEvent[] = [];
 
 /** connect는 앱이 사는 동안 바뀌지 않는 함수여야 한다. */
@@ -59,7 +51,6 @@ export function App({ connect = connectToServer }: { connect?: () => ForumConnec
   const [showsResult, setShowsResult] = useState(false);
   const [replayId, setReplayId] = useState<string | null>(null);
   const [venueChoice, setVenueChoice] = useState<{ sessionId: string; venue: VenueTheme }>();
-  const [hintSeen, setHintSeen] = useState(() => readLocal(HINT_KEY) !== null);
 
   // 목록에 이미 장소가 있으므로 스냅샷을 기다리지 않고, 모를 때는 다른 장소를 잠깐 비추지 않는다.
   const active = session
@@ -74,6 +65,7 @@ export function App({ connect = connectToServer }: { connect?: () => ForumConnec
   useTitle(active?.title);
   const replayEvent = events.find((event) => event.id === replayId) ?? null;
   const shownEvent = replayEvent ?? events.at(-1) ?? null;
+  const speaker = session?.participants.find(({ id }) => id === shownEvent?.speaker_id);
   const proceedings = snapshot?.proceedings ?? session?.proceedings ?? null;
   const speakerName = useCallback(
     (id: string) => {
@@ -83,32 +75,26 @@ export function App({ connect = connectToServer }: { connect?: () => ForumConnec
     [session?.participants],
   );
 
-  const dismissHint = () => {
-    writeLocal(HINT_KEY, 1);
-    setHintSeen(true);
-  };
   /** 무대에 지시하면 다시 보기를 끝내고 지금으로 돌아온다. */
   const direct = (command: StageCommand) => {
     setReplayId(null);
     void forum.direct(command);
   };
   // 첫 화면을 그린 뒤 미리 받아 두어, 연사를 누르면 바로 열린다.
-  useEffect(() => void loadPopover(), []);
+  useEffect(() => CharacterPopover.preload(), []);
   const host = useRef<HTMLDivElement>(null);
   const stage = useStage(host, {
     snapshot,
     venue: forum.loading ? null : venue,
     replayEvent,
-    onCommand: (command) => {
-      if (!mine) return;
-      dismissHint();
-      direct(command);
-    },
+    onCommand: (command) => mine && direct(command),
   });
 
   const glow = VENUE_CATALOG.find((item) => item.id === venue)?.accent;
   const empty = !forum.loading && !forum.activeSessionId;
+  const draft = active?.status === "draft";
   const ended = active?.status === "completed";
+  const decision = proceedings?.decision;
   const openResult = proceedings ? () => setShowsResult(true) : undefined;
 
   return (
@@ -150,12 +136,10 @@ export function App({ connect = connectToServer }: { connect?: () => ForumConnec
         <div hidden={empty} className="grid gap-6 lg:grid-cols-12 lg:items-start lg:gap-8">
           <div className="relative flex min-w-0 flex-col gap-4 lg:sticky lg:top-[var(--bar-height)] lg:col-span-7 lg:h-[var(--view-height)]">
             {forum.loading || active ? (
-              <TimelineBar
-                blueprint={session?.blueprint}
-                currentPhaseIndex={
-                  ended ? Number.MAX_SAFE_INTEGER : (session?.current_phase_index ?? 0)
-                }
-                events={events}
+              <Steps
+                label="진행 단계"
+                steps={session?.blueprint.phases ?? []}
+                current={shownPhase(session, shownEvent, replayEvent !== null)}
               />
             ) : null}
             {/* 낮은 창에서도 발언과 진행 독이 함께 보이도록 무대 너비를 높이에 맞춘다. */}
@@ -172,43 +156,43 @@ export function App({ connect = connectToServer }: { connect?: () => ForumConnec
               ) : null}
             </div>
             {stage.selection && session ? (
-              <Suspense fallback={null}>
-                <CharacterPopover
-                  key={stage.selection.participant.id}
-                  selection={stage.selection}
-                  opponents={rebuttalOpponents(snapshot, stage.selection.participant.id)}
-                  disabled={forum.busy || ended || !mine}
-                  onCommand={direct}
-                  onClose={stage.clearSelection}
-                />
-              </Suspense>
+              <CharacterPopover
+                key={stage.selection.participant.id}
+                selection={stage.selection}
+                opponents={rebuttalOpponents(snapshot, stage.selection.participant.id)}
+                disabled={forum.busy || draft || ended || !mine}
+                onCommand={direct}
+                onClose={stage.clearSelection}
+              />
             ) : null}
             {session ? (
               <StageControls
                 key={session.id}
                 topic={session.topic}
-                speakerCount={session.participants.length}
+                pick={decision?.options.find(({ id }) => id === decision.recommended_id)}
                 onOpenResult={openResult}
                 event={shownEvent}
                 speakerName={speakerName(shownEvent?.speaker_id ?? "")}
+                view={speaker && describeView(speaker)}
                 issue={snapshot.points?.find(({ id }) => id === shownEvent?.issue_id)?.title}
                 replaying={replayEvent !== null}
                 status={session.status}
-                mode={session.control_mode}
+                playing={isPlaying(session)}
                 busy={forum.busy}
                 speaking={forum.speaking}
                 scripted={session.engine === "demo"}
                 watching={!mine}
+                cost={
+                  session.engine !== "demo" && billing.account?.hosted
+                    ? describeCost(billing.account.costs.forum, billing.account.allowance.left)
+                    : undefined
+                }
                 onStart={forum.start}
                 onNextTurn={forum.nextTurn}
-                onPauseToggle={forum.togglePause}
-                onModeChange={forum.setMode}
+                onPlay={forum.play}
+                onPause={forum.pause}
                 onExitReplay={() => setReplayId(null)}
               />
-            ) : null}
-            {/* 끌 수 있는 때, 발언을 읽는 흐름을 막지 않는 자리에서만 알려 준다. */}
-            {mine && !hintSeen && session?.status === "running" ? (
-              <StageHint onClose={dismissHint} />
             ) : null}
           </div>
 
@@ -224,24 +208,22 @@ export function App({ connect = connectToServer }: { connect?: () => ForumConnec
         </div>
       </main>
 
-      <Suspense fallback={null}>
-        {showsResult && proceedings ? (
-          <ProceedingsModal
-            proceedings={proceedings}
-            onClose={() => setShowsResult(false)}
-            onDownloadMarkdown={forum.downloadMarkdown}
-            speakerName={speakerName}
-            onFollowUp={
-              mine
-                ? (next) => {
-                    setShowsResult(false);
-                    void forum.followUp(next);
-                  }
-                : undefined
-            }
-          />
-        ) : null}
-      </Suspense>
+      {showsResult && proceedings ? (
+        <ProceedingsModal
+          proceedings={proceedings}
+          onClose={() => setShowsResult(false)}
+          onDownloadMarkdown={forum.downloadMarkdown}
+          speakerName={speakerName}
+          onFollowUp={
+            mine
+              ? (next) => {
+                  setShowsResult(false);
+                  void forum.followUp(next);
+                }
+              : undefined
+          }
+        />
+      ) : null}
       <Plans billing={billing} />
     </div>
   );

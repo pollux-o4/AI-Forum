@@ -26,7 +26,7 @@ export const FirstVisit: Story = {
     await expect(
       await canvas.findByRole("heading", { name: "어떤 결정이 필요하세요?" }),
     ).toBeVisible();
-    await expect(canvas.getByRole("heading", { name: "예시 포럼" })).toBeVisible();
+    await expect(canvas.getByRole("list", { name: "추천 주제" })).toBeVisible();
     await expect(canvas.getByRole("link", { name: "내 AI 방 만들기" })).toBeVisible();
   },
 };
@@ -40,12 +40,12 @@ export const WaitingForMe: Story = {
 };
 
 export const AskKeepsTopic: Story = {
-  name: "질문을 적고 시작하면 창에 그대로 있다",
+  name: "질문을 적고 다른 방식으로 시작하면 창에 그대로 있다",
   args: { credits: 7 },
   play: async ({ canvas, userEvent }) => {
     const input = await canvas.findByLabelText("결정할 주제");
     await userEvent.type(input, QUESTION);
-    await userEvent.click(canvas.getByRole("button", { name: "시작" }));
+    await userEvent.click(canvas.getByRole("button", { name: "다른 방식으로 시작" }));
     const field = await screen.findByLabelText("어떤 결정이 필요하세요?");
     await expect(field).toHaveValue(QUESTION);
   },
@@ -57,10 +57,10 @@ export const QuickAnalysis: Story = {
   play: async ({ canvas, userEvent }) => {
     const input = await canvas.findByLabelText("결정할 주제");
     await userEvent.type(input, QUESTION);
-    await userEvent.click(canvas.getByRole("button", { name: "시작" }));
+    await userEvent.click(canvas.getByRole("button", { name: "다른 방식으로 시작" }));
     await userEvent.click(await screen.findByRole("button", { name: "분석 시작" }));
     const result = await screen.findByRole("dialog", { name: QUESTION });
-    await expect(within(result).getByText("추천이 바뀌는 조건")).toBeInTheDocument();
+    await expect(within(result).getByText("추천안")).toBeInTheDocument();
     await expect(await canvas.findByRole("button", { name: "남은 이용량 6" })).toBeInTheDocument();
   },
 };
@@ -71,7 +71,7 @@ export const SpentAllowance: Story = {
   play: async ({ canvas, userEvent }) => {
     const input = await canvas.findByLabelText("결정할 주제");
     await userEvent.type(input, QUESTION);
-    await userEvent.click(canvas.getByRole("button", { name: "시작" }));
+    await userEvent.click(canvas.getByRole("button", { name: "다른 방식으로 시작" }));
     const field = await screen.findByLabelText("어떤 결정이 필요하세요?");
     await userEvent.click(screen.getByRole("button", { name: "계속 이용하는 방법" }));
     await expect(await screen.findByText("계속 이용 가능")).toBeInTheDocument();

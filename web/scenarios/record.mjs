@@ -47,9 +47,13 @@ try {
   });
 
   const { starters } = await call("GET", "/home");
-  const [{ id }] = await call("GET", "/sessions");
   // 한 장면씩 떠야 하므로 자동 진행을 끄고 녹화한다.
-  const draft = await call("POST", `/sessions/${id}/mode`, { control_mode: "manual_intervention" });
+  const draft = await call("POST", "/sessions", {
+    preset_id: starters[0].id,
+    engine: "demo",
+    control_mode: "manual_intervention",
+  });
+  const id = draft.session.id;
   const frames = [frameOf(draft)];
   await call("POST", `/sessions/${id}/start`);
   let last = draft;
@@ -59,11 +63,18 @@ try {
     frames.push(frameOf(last));
   }
 
-  // 답변은 진행 순서와 상관없이 부를 수 있으므로 다른 포럼에서 따로 받는다.
-  const other = await call("POST", "/sessions", { preset_id: starters[0].id });
+  // 질문은 질의응답 단계에서 생기므로 그 단계까지 진행한 뒤 답을 받는다.
+  let other = await call("POST", "/sessions", {
+    preset_id: starters[0].id,
+    engine: "demo",
+    control_mode: "manual_intervention",
+  });
   const qa = `/sessions/${other.session.id}`;
   await call("POST", `${qa}/start`);
-  await call("POST", `${qa}/step`);
+  for (let steps = 0; !other.qa_items?.length; steps++) {
+    if (steps >= MAX_STEPS) throw new Error("질문이 생기지 않는다");
+    other = await call("POST", `${qa}/step`);
+  }
   const { answer } = await call("POST", `${qa}/qa/${other.qa_items[0].id}/answer`, {});
   const { stage_events } = await call("GET", `${qa}/snapshot`);
   const answerEvent = stage_events.findLast((event) => event.speech_act === "answer");

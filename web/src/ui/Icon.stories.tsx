@@ -2,12 +2,10 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Icon } from "./Icon";
 
 const NAMES = [
-  "bookmark",
   "check",
   "chevron",
   "close",
   "document",
-  "flame",
   "guest",
   "next",
   "panel",
@@ -23,7 +21,7 @@ const NAMES = [
 const meta = {
   title: "부품/아이콘",
   component: Icon,
-  args: { name: "bookmark", size: 24 },
+  args: { name: "document", size: 24 },
   argTypes: { name: { control: "select", options: NAMES } },
 } satisfies Meta<typeof Icon>;
 export default meta;

@@ -28,16 +28,40 @@ export function SpaceList(props: SpaceListProps) {
   const active = filter !== "all" && kinds.includes(filter) ? filter : "all";
   const chosen = active === "all" ? spaces : spaces.filter(({ kind }) => kind === active);
 
-  /** 서버가 넣어 둔 예시만 있다. 아직 이어서 할 것이 없다. */
-  const newcomer =
-    spaces.length === 0 ||
-    (spaces.length === 1 && spaces[0].kind === "forum" && spaces[0].status === "draft");
+  const newRoom = (
+    <li className="space-card space-new">
+      <span aria-hidden="true" className="space-cover">
+        <Icon name="plus" size={28} />
+      </span>
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <h3 className="title">
+          <a href={props.newRoomHref} className="space-link">
+            내 AI 방 만들기
+          </a>
+        </h3>
+        <p className="text-sm leading-relaxed text-muted">
+          이용 중인 AI를 초대하면 서로 논의하고 업무를 나눠요.
+        </p>
+      </div>
+    </li>
+  );
+  // 처음 온 사람에게는 이어서 할 것이 없다. 다른 길 하나만 조용히 놓는다.
+  if (spaces.length === 0) {
+    return (
+      <section aria-labelledby="other-way" className="space-alone mx-auto w-full max-w-2xl">
+        <h2 id="other-way" className="sr-only">
+          다른 시작 방법
+        </h2>
+        <ul>{newRoom}</ul>
+      </section>
+    );
+  }
 
   return (
     <section aria-labelledby="spaces" className="flex flex-col gap-4">
       <div className="flex min-h-11 flex-wrap items-center justify-between gap-3">
         <h2 id="spaces" className="text-xl font-bold tracking-[-0.02em]">
-          {newcomer ? "예시 포럼" : "최근 항목"}
+          최근 항목
         </h2>
         {kinds.length > 1 ? (
           <div className="w-full sm:w-80">
@@ -67,21 +91,7 @@ export function SpaceList(props: SpaceListProps) {
             onRemove={() => onRemove(space)}
           />
         ))}
-        <li className="space-card space-new">
-          <span aria-hidden="true" className="space-cover">
-            <Icon name="plus" size={28} />
-          </span>
-          <div className="flex min-w-0 flex-1 flex-col gap-1 self-center sm:self-auto">
-            <h3 className="title">
-              <a href={props.newRoomHref} className="space-link">
-                내 AI 방 만들기
-              </a>
-            </h3>
-            <p className="text-sm leading-relaxed text-muted">
-              이용 중인 AI를 초대해 함께 논의하고 업무를 요청해요.
-            </p>
-          </div>
-        </li>
+        {newRoom}
       </ul>
       {shown < chosen.length ? (
         <button

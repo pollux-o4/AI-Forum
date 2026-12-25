@@ -1,15 +1,13 @@
 import type { FormEvent } from "react";
+import { TOPIC_LIMIT } from "../protocol/newForum";
 
 interface QuickAnalysisFormProps {
   topic: string;
-  hosted: boolean;
   onTopicChange: (topic: string) => void;
   onSubmit: () => void;
 }
 
-export const TOPIC_LIMIT = 500;
-
-/** 주제 하나만 적으면 되는 빠른 길. */
+/** 토론을 보지 않고 결과만 받는다. */
 export function QuickAnalysisForm(props: QuickAnalysisFormProps) {
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -30,15 +28,6 @@ export function QuickAnalysisForm(props: QuickAnalysisFormProps) {
         className="field py-3 leading-relaxed"
       />
       <p className="hint">상황, 예산, 기한을 함께 입력하면 더 정확하게 분석해요.</p>
-      {props.hosted ? null : (
-        <p
-          role="status"
-          className="mt-2 rounded-2xl bg-fill p-4 text-sm leading-relaxed text-muted"
-        >
-          이 서버에 AI가 연결되지 않아 분석할 수 없어요. 내 AI로 무료로 이용하거나 예시 포럼을 볼 수
-          있어요.
-        </p>
-      )}
     </form>
   );
 }

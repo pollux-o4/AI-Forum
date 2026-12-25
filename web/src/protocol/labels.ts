@@ -4,6 +4,7 @@ import type {
   CharacterActionState,
   ContributionKind,
   ForumStage,
+  Participant,
   ParticipantRole,
   QaItemStatus,
   QuestionKind,
@@ -15,6 +16,14 @@ export const STAGE_LABELS: Record<ForumStage, string> = {
   presentation: "발표",
   panel: "토론",
   qa: "질의응답",
+};
+
+/** 아직 보지 못한 사람에게 이 순서에 무슨 일이 있는지. */
+export const STAGE_GUIDES: Record<ForumStage, string> = {
+  keynote: "사회자가 무엇을 결정할지 정리해요.",
+  presentation: "연사가 차례로 의견과 근거를 말해요.",
+  panel: "서로 반론하며 의견을 좁혀요.",
+  qa: "청중의 질문에 답하고 추천안을 정리해요.",
 };
 
 export const SPEECH_ACT_LABELS: Record<SpeechAct, string> = {
@@ -74,6 +83,10 @@ export function pointLabel({ status, moves = 0 }: Point): string {
   if (status === "contested") return "의견 갈림";
   return moves > 0 ? "논의 중" : "논의 전";
 }
+
+/** 무엇을 중시하는 사람인지. 왜 의견이 다른지 알 수 있게 한다. */
+export const describeView = ({ role, perspective }: Participant): string =>
+  role === "moderator" ? ROLE_LABELS.moderator : `${perspective.lens} 관점`;
 
 /** "서도현 (이직 3회)" → "서도현" */
 export function shortName(raw: string): string {

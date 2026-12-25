@@ -1,16 +1,27 @@
 import type { Starter } from "../protocol/home";
-import { Composer } from "../ui/Composer";
+import { TOPIC_LIMIT } from "../protocol/newForum";
+import { ComposerField } from "../ui/Composer";
+import { useDraft } from "../useDraft";
 
 interface AskHeroProps {
   starters: readonly Starter[];
-  /** 적은 글을 남긴 채 창을 연다. */
-  onAsk: (first: Pick<Starter, "topic"> & Partial<Starter>) => void;
+  /** 시작하면 어떻게 되는지. 쓰는 이용량이나 예시임을 미리 알린다. */
+  note?: string;
+  /** 다르게 시작하는 길의 이름. */
+  otherWay: string;
+  busy?: boolean;
+  /** 적은 그대로 바로 시작한다. 실패하면 false, 적은 글이 남는다. */
+  onStart: (topic: string) => Promise<boolean>;
+  /** 결과만 보거나 무대와 연사를 직접 고른다. */
+  onChoose: (topic: string) => void;
   /** 새로 시작하러 왔으면 바로 적을 수 있게 한다. */
   autoFocus?: boolean;
 }
 
-/** 로비에서 가장 먼저 할 일. 적거나, 고르거나. */
-export function AskHero({ starters, onAsk, autoFocus }: AskHeroProps) {
+/** 로비에서 가장 먼저 할 일. 적고 시작하면 끝이다(ADR-0027). */
+export function AskHero(props: AskHeroProps) {
+  const { starters, onStart, onChoose, busy, autoFocus } = props;
+  const draft = useDraft(onStart);
   return (
     <section className="mx-auto flex w-full max-w-2xl flex-col items-center gap-4 pt-10 pb-12 text-center sm:pt-20 sm:pb-20">
       <h1 className="text-[2rem] leading-tight font-bold tracking-[-0.03em] sm:text-5xl">
@@ -20,26 +31,36 @@ export function AskHero({ starters, onAsk, autoFocus }: AskHeroProps) {
         관점이 다른 AI가 토론하고 추천안을 정리해요.
       </p>
       <div className="hero-composer mt-3 w-full text-left">
-        <Composer
+        <ComposerField
           label="결정할 주제"
           placeholder="예: 전세로 살까, 집을 살까?"
-          submitLabel="시작"
+          submitLabel={busy ? "시작 중" : "시작"}
           autoFocus={autoFocus}
-          onSubmit={(topic) => {
-            onAsk({ topic });
-            return false; // 창을 닫고 돌아와도 적은 글이 남는다.
-          }}
+          busy={busy}
+          maxLength={TOPIC_LIMIT}
+          draft={draft}
         />
       </div>
       <ul aria-label="추천 주제" className="flex flex-wrap justify-center gap-2">
         {starters.map((starter) => (
           <li key={starter.id}>
-            <button type="button" onClick={() => onAsk(starter)} className="btn text-muted">
+            <button
+              type="button"
+              aria-pressed={draft.trimmed === starter.topic}
+              onClick={() => draft.setValue(starter.topic)}
+              className={`btn ${draft.trimmed === starter.topic ? "btn-tint" : "text-muted"}`}
+            >
               {starter.title}
             </button>
           </li>
         ))}
       </ul>
+      <div className="flex min-h-10 flex-wrap items-center justify-center gap-x-1 text-sm text-muted">
+        <span className="tabular-nums">{props.note}</span>
+        <button type="button" onClick={() => onChoose(draft.trimmed)} className="btn btn-plain">
+          {props.otherWay}
+        </button>
+      </div>
     </section>
   );
 }

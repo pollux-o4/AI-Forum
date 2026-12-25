@@ -1,5 +1,6 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Notice } from "./hud/Notice";
+import { later } from "./later";
 import { LoginCard } from "./lobby/LoginCard";
 import { takePreloaded } from "./preloaded";
 import type { Account } from "./protocol/account";
@@ -11,8 +12,8 @@ import { useAccount } from "./useAccount";
 import { useNotice } from "./useNotice";
 import { useTitle } from "./useTitle";
 
-const DeleteAccountDialog = lazy(() =>
-  import("./lobby/DeleteAccountDialog").then((m) => ({ default: m.DeleteAccountDialog })),
+const DeleteAccountDialog = later(() =>
+  import("./lobby/DeleteAccountDialog").then((m) => m.DeleteAccountDialog),
 );
 
 export interface LoginConnection {
@@ -64,19 +65,17 @@ export function LoginApp({ connect = connectToAccount }: { connect?: () => Login
           onDelete={() => setDeleting(true)}
         />
       </main>
-      <Suspense fallback={null}>
-        {deleting && account ? (
-          <DeleteAccountDialog
-            account={account}
-            busy={working}
-            onDelete={async () => {
-              if ((await attempt(client.deleteAccount)) !== null) go(`${LOBBY}?deleted=1`);
-            }}
-            onManage={() => void manage()}
-            onClose={() => setDeleting(false)}
-          />
-        ) : null}
-      </Suspense>
+      {deleting && account ? (
+        <DeleteAccountDialog
+          account={account}
+          busy={working}
+          onDelete={async () => {
+            if ((await attempt(client.deleteAccount)) !== null) go(`${LOBBY}?deleted=1`);
+          }}
+          onManage={() => void manage()}
+          onClose={() => setDeleting(false)}
+        />
+      ) : null}
     </div>
   );
 }

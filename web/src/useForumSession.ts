@@ -18,6 +18,7 @@ export function useForumSession({ client, openSocket, boot, address }: ForumConn
   const [pending, setPending] = useState(0);
   /** 연사의 발언을 기다리는 요청 수. 다른 요청을 기다리는 것과 구분해 알린다. */
   const [speaking, setSpeaking] = useState(0);
+  const [answeringId, setAnsweringId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   /** 지워졌거나 잘못된 주소로 들어왔다. */
   const [missing, setMissing] = useState(false);
@@ -155,6 +156,7 @@ export function useForumSession({ client, openSocket, boot, address }: ForumConn
         latest,
         setPending,
         setSpeaking,
+        setAnsweringId,
         setNotice,
         setToneLevel,
         enter,
@@ -173,6 +175,7 @@ export function useForumSession({ client, openSocket, boot, address }: ForumConn
     syncState,
     busy: pending > 0,
     speaking: speaking > 0,
+    answeringId,
     loading,
     missing,
     notice,

@@ -1,10 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn } from "storybook/test";
-import { answer, at } from "../../scenarios/moments";
-import type { QaBoardItem } from "../protocol/forum";
+import { answer, questions } from "../../scenarios/moments";
 import { QaCard } from "./QaCard";
 
-const [item, other] = at("opening").qa_items as QaBoardItem[];
+const [item, other] = questions;
 
 const meta = {
   title: "조합/질문 카드",
@@ -18,7 +17,7 @@ const meta = {
   ],
   args: {
     item,
-    mergeCandidates: [other],
+    rivals: [other],
     busy: false,
     speakerName: () => "서도현",
     onAddContribution: fn(),
