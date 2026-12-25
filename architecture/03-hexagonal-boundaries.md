@@ -53,6 +53,7 @@ flowchart TD
   Hud["hud/ (Timeline · Mode · Popover)"]
   Qa["qa/ (Q&A Board · Upvote)"]
   Room["room/ (개인 AI의 방)"]
+  Lobby["lobby/ (첫 화면 · 로그인)"]
   Ui["ui/ (Shared Parts Leaf)"]
   Proto["protocol/ (Pure Types · Rules Leaf)"]
 
@@ -61,6 +62,7 @@ flowchart TD
   Root --> Hud
   Root --> Qa
   Root --> Room
+  Root --> Lobby
 
   Stage --> Proto
   Sync --> Proto
@@ -72,15 +74,18 @@ flowchart TD
   Room --> Proto
   Room --> Ui
   Room --> Hud
+  Lobby --> Proto
+  Lobby --> Ui
+  Lobby --> Hud
 ```
 
 ### Web 불변 경계 규칙 (검증: `web/.dependency-cruiser.cjs`, `web/knip.json`)
 - `protocol/`은 다른 `src/*` 모듈 및 React·UI 라이브러리를 import하지 않는다.
-- `stage/`는 `react`, `react-dom`, `hud/`, `qa/`, `room/`, `sync/`를 import하지 않는다.
-- `sync/`는 `react`, `stage/`, `hud/`, `qa/`, `room/`을 import하지 않는다.
-- `hud/`와 `qa/`는 서로 및 `room/`, `stage/`, `sync/`를 직접 import하지 않는다.
-- `room/`은 `hud/`의 공용 창만 쓰고 `stage/`, `qa/`, `sync/`를 직접 import하지 않는다.
-- `ui/`는 `hud/`·`qa/`·`room/`·`App.tsx`가 함께 쓰는 화면 부품이며, `protocol/`을 포함한 다른 `src/*` 폴더를 import하지 않는다.
+- `stage/`는 `react`, `react-dom`, `hud/`, `qa/`, `room/`, `lobby/`, `sync/`를 import하지 않는다.
+- `sync/`는 `react`, `stage/`, `hud/`, `qa/`, `room/`, `lobby/`를 import하지 않는다.
+- `hud/`와 `qa/`는 서로 및 `room/`, `lobby/`, `stage/`, `sync/`를 직접 import하지 않는다.
+- `room/`과 `lobby/`는 `hud/`의 공용 창만 쓰고 서로 및 `stage/`, `qa/`, `sync/`를 직접 import하지 않는다.
+- `ui/`는 `hud/`·`qa/`·`room/`·`lobby/`·`App.tsx`가 함께 쓰는 화면 부품이며, `protocol/`을 포함한 다른 `src/*` 폴더를 import하지 않는다.
 
 ---
 
@@ -108,10 +113,11 @@ flowchart TD
 | **Go HTTP/WS** | `internal/adapters/http/` | REST API, `coder/websocket` 스냅샷 즉시 푸시 허브, `/mcp` 마운트, SPA fallback |
 | **Go 조립/번들** | `cmd/aiforum/`, `internal/webui/` | 단일 바이너리 조립(`-addr`, `-db`, `-pace`, `-free-pool`, `-mcp-stdio`), 새 계정의 예시 포럼, `go:embed` PWA 서빙 |
 | **Web 프로토콜** | `web/src/protocol/` | `schemas/forum-protocol.json` 동기화 타입·순수 검증기·패리티 테스트·WS/성능/Q&A 헬퍼 |
-| **Web 무대** | `web/src/stage/` | Canvas2D 합성기(`raster`, `cast`, `venues`, `render`) + DOM 오버레이(`overlay.ts`), 공개 창구(`pixelStage.ts`), 미리보기(`preview.ts`), `FramePerfMonitor` 3단계 폴백 |
+| **Web 무대** | `web/src/stage/` | Canvas2D 합성기(`raster`, `cast`, `venues`, `render`) + DOM 오버레이(`overlay.ts`), 공개 창구(`pixelStage.ts`), `FramePerfMonitor` 3단계 폴백 |
 | **Web 동기화** | `web/src/sync/` | `SessionSyncClient`(지수 백오프 재연결·스냅샷 복원), REST API 클라이언트, `vite:preloadError` 가드 |
 | **Web Q&A/HUD** | `web/src/qa/`, `web/src/hud/` | 복리 Q&A 보드(5종 기여·순위 이동 표시), 타임라인·열기 게이지·발언 기록·사회자 도구·연사 정보 창·회의록 |
 | **Web 방** | `web/src/room/`, `web/src/RoomApp.tsx` | AI 부르기, 부탁 카드, 결정·보고 확인 |
+| **Web 로비** | `web/src/lobby/`, `web/src/LobbyApp.tsx`, `web/src/LoginApp.tsx` | 묻기, 하던 것 목록, 지우기, 로그인. 주소와 화면의 짝은 `web/src/screens.ts`가 원본 |
 | **Web 공용 부품** | `web/src/ui/` (`styles/`) | 선택 메뉴·구간 버튼·한 줄 입력·아이콘, 색·재질·움직임 토큰 |
 | **Web 스토리** | `web/.storybook/`, `web/scenarios/` | 녹화한 포럼 데이터, 가짜 연결(`fakeForum.ts`), 상황별 화면. 제품 코드는 import하지 않는다 (`ADR-0014`) |
 | **Web 셸/PWA** | `web/src/App.tsx`, `web/vite.config.ts` | 데스크톱/모바일 반응형 조립, `/session/:id` URL 동기화, `vite-plugin-pwa`, 창(dialog) 지연 로딩 |

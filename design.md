@@ -36,7 +36,7 @@
   - `render/`: 합성, 프레임 고리(`FrameLoop`), 열기와 효과(`StageMood`), 품질 판정.
   - `overlay.ts`: DOM 입력·글자 오버레이.
   - `pixelStage.ts`: 무대 공개 창구.
-  - `preview.ts`: 장소 미리보기 생성.
+- 첫 화면과 로그인: `web/src/LobbyApp.tsx`·`web/src/LoginApp.tsx`(조립), `web/src/lobby/`(부품). 주소와 화면의 짝은 `web/src/screens.ts` 하나에 둔다.
 - 방 화면: `web/src/RoomApp.tsx`(조립), `web/src/useRooms.ts`(상태), `web/src/room/`(부품). 포럼 화면과 코드를 나누고, 함께 쓰는 창은 `web/src/hud/`에 둔다.
 - 공용 화면 부품: `web/src/ui/` (포럼을 모르는 부품), 토큰·재질·움직임: `web/src/ui/styles/`
 - 상태 및 연결:

@@ -28,5 +28,5 @@
 
 ## 결과
 - `stage/`는 `react`, `react-dom`, `hud/`, `qa/`, `sync/`와 격리된 Canvas2D 어댑터로 유지한다.
-- 무대 구조는 `web/src/stage/{raster,cast,venues,render}`, `overlay.ts`(DOM 입력·글자), `pixelStage.ts`(공개 창구), `preview.ts`로 구성한다.
+- 무대 구조는 `web/src/stage/{raster,cast,venues,render}`, `overlay.ts`(DOM 입력·글자), `pixelStage.ts`(공개 창구)로 구성한다.
 - `ADR-0004`는 `stale` 상태를 유지하고, 현행 스택 기준은 본 문서(`ADR-0010`)를 따른다.
