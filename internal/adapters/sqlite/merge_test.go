@@ -4,21 +4,17 @@ import (
 	"context"
 	"fmt"
 	"math/rand/v2"
-	"path/filepath"
 	"testing"
 	"time"
 
+	"ai-forum/internal/adapters/sqlite/dbtest"
 	"ai-forum/internal/domain"
 )
 
 func openMergeStore(t *testing.T, count int) (*Store, []string) {
 	t.Helper()
 	ctx := context.Background()
-	store, err := Open(filepath.Join(t.TempDir(), "merge.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = store.Close() })
+	store := dbtest.Open(t, Open)
 	now := time.Now().UTC()
 	bp := domain.DefaultStandardForumBlueprint()
 	if err := store.SaveSession(ctx, domain.ForumSession{

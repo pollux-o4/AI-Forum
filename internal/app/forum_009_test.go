@@ -2,10 +2,10 @@ package app_test
 
 import (
 	"context"
-	"path/filepath"
 	"testing"
 
 	"ai-forum/internal/adapters/sqlite"
+	"ai-forum/internal/adapters/sqlite/dbtest"
 	"ai-forum/internal/app"
 	"ai-forum/internal/domain"
 )
@@ -14,13 +14,12 @@ import (
 func TestForum009KeepAccount(t *testing.T) {
 	app.RunFeature(t, "FORUM-009--keep-account.md", func(t *testing.T) app.Steps {
 		ctx := context.Background()
-		store, err := sqlite.Open(filepath.Join(t.TempDir(), "forum.db"))
-		must(t, err)
-		t.Cleanup(func() { _ = store.Close() })
+		store := dbtest.Open(t, sqlite.Open)
 		accounts, rooms := app.NewAccounts(store, nil), app.NewRooms(store, nil)
 
 		var current domain.Account
 		open := func(title string) {
+			var err error
 			current, _, err = accounts.Open(ctx)
 			must(t, err)
 			_, err = rooms.Create(ctx, current.ID, title)

@@ -4,12 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"path/filepath"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 
+	"ai-forum/internal/adapters/sqlite/dbtest"
 	"ai-forum/internal/domain"
 )
 
@@ -17,11 +17,7 @@ var accountBase = time.Date(2026, 3, 1, 9, 0, 0, 0, time.UTC)
 
 func newAccountStore(t *testing.T) *Store {
 	t.Helper()
-	s, err := Open(filepath.Join(t.TempDir(), "accounts.db"))
-	if err != nil {
-		t.Fatalf("open sqlite: %v", err)
-	}
-	t.Cleanup(func() { _ = s.Close() })
+	s := dbtest.Open(t, Open)
 	return s
 }
 

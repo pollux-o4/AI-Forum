@@ -14,6 +14,7 @@ import (
 
 	"ai-forum/internal/adapters/mock"
 	"ai-forum/internal/adapters/sqlite"
+	"ai-forum/internal/adapters/sqlite/dbtest"
 	"ai-forum/internal/app"
 	"ai-forum/internal/domain"
 )
@@ -42,11 +43,7 @@ func TestHubPublishConcurrentUnsubscribe(t *testing.T) {
 }
 
 func TestWebSocketOriginPolicy(t *testing.T) {
-	store, err := sqlite.Open(t.TempDir() + "/ws-origin.db")
-	if err != nil {
-		t.Fatalf("open sqlite: %v", err)
-	}
-	t.Cleanup(func() { _ = store.Close() })
+	store := dbtest.Open(t, sqlite.Open)
 
 	hub := NewHub()
 	orch := app.NewOrchestrator(store, mock.NewDriver(), app.DefaultChoreographyTranslator{}, hub)
@@ -109,11 +106,7 @@ func TestWebSocketOriginPolicy(t *testing.T) {
 }
 
 func TestHTTPBodyLimit413(t *testing.T) {
-	store, err := sqlite.Open(t.TempDir() + "/body-limit.db")
-	if err != nil {
-		t.Fatalf("open sqlite: %v", err)
-	}
-	t.Cleanup(func() { _ = store.Close() })
+	store := dbtest.Open(t, sqlite.Open)
 
 	orch := app.NewOrchestrator(store, mock.NewDriver(), app.DefaultChoreographyTranslator{}, nil)
 	t.Cleanup(orch.StopAutoLoops)
@@ -134,11 +127,7 @@ func TestHTTPBodyLimit413(t *testing.T) {
 
 // The board's "답변 요청" button sends an empty body: a speaker must answer, once.
 func Test_forum_002_answer_button_without_body_makes_a_speaker_answer(t *testing.T) {
-	store, err := sqlite.Open(t.TempDir() + "/answer.db")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = store.Close() })
+	store := dbtest.Open(t, sqlite.Open)
 	orch := app.NewOrchestrator(store, mock.NewDriver(), nil, nil)
 	t.Cleanup(orch.StopAutoLoops)
 	preset := mock.Presets()[0]

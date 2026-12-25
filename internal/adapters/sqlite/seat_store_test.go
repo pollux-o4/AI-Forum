@@ -3,20 +3,16 @@ package sqlite
 import (
 	"context"
 	"errors"
-	"path/filepath"
 	"testing"
 	"time"
 
+	"ai-forum/internal/adapters/sqlite/dbtest"
 	"ai-forum/internal/domain"
 )
 
 func openSeatStore(t *testing.T) (*Store, time.Time) {
 	t.Helper()
-	store, err := Open(filepath.Join(t.TempDir(), "seats.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = store.Close() })
+	store := dbtest.Open(t, Open)
 	now := time.Date(2026, 5, 1, 9, 0, 0, 0, time.UTC)
 	if err := store.SaveSession(context.Background(), sampleSession(now)); err != nil {
 		t.Fatal(err)

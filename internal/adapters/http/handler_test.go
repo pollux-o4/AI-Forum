@@ -17,6 +17,7 @@ import (
 	httpadapter "ai-forum/internal/adapters/http"
 	"ai-forum/internal/adapters/mock"
 	"ai-forum/internal/adapters/sqlite"
+	"ai-forum/internal/adapters/sqlite/dbtest"
 	"ai-forum/internal/app"
 	"ai-forum/internal/domain"
 )
@@ -77,11 +78,7 @@ func TestSPAFallbackAndAPIBoundaries(t *testing.T) {
 }
 
 func TestE2EForumSessionWebSocketAndSQLite(t *testing.T) {
-	store, err := sqlite.Open(t.TempDir() + "/e2e.db")
-	if err != nil {
-		t.Fatalf("open sqlite: %v", err)
-	}
-	t.Cleanup(func() { _ = store.Close() })
+	store := dbtest.Open(t, sqlite.Open)
 
 	driver := mock.NewDriver()
 	hub := httpadapter.NewHub()
@@ -258,11 +255,7 @@ func TestE2EForumSessionWebSocketAndSQLite(t *testing.T) {
 }
 
 func TestRouteInvalidBodiesTable(t *testing.T) {
-	store, err := sqlite.Open(t.TempDir() + "/invalid.db")
-	if err != nil {
-		t.Fatalf("open sqlite: %v", err)
-	}
-	t.Cleanup(func() { _ = store.Close() })
+	store := dbtest.Open(t, sqlite.Open)
 
 	hub := httpadapter.NewHub()
 	orch := app.NewOrchestrator(store, mock.NewDriver(), app.DefaultChoreographyTranslator{}, hub)

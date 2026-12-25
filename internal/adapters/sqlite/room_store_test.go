@@ -3,21 +3,17 @@ package sqlite
 import (
 	"context"
 	"errors"
-	"path/filepath"
 	"reflect"
 	"testing"
 	"time"
 
+	"ai-forum/internal/adapters/sqlite/dbtest"
 	"ai-forum/internal/domain"
 )
 
 func openRoomTestStore(t *testing.T) (*Store, time.Time) {
 	t.Helper()
-	store, err := Open(filepath.Join(t.TempDir(), "rooms.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = store.Close() })
+	store := dbtest.Open(t, Open)
 	return store, time.Date(2026, 6, 1, 10, 0, 0, 0, time.UTC)
 }
 

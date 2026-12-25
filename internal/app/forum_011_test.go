@@ -3,11 +3,11 @@ package app_test
 import (
 	"context"
 	"errors"
-	"path/filepath"
 	"testing"
 
 	"ai-forum/internal/adapters/mock"
 	"ai-forum/internal/adapters/sqlite"
+	"ai-forum/internal/adapters/sqlite/dbtest"
 	"ai-forum/internal/app"
 	"ai-forum/internal/domain"
 )
@@ -33,9 +33,8 @@ func (f *fakeRemover) DeleteUser(_ context.Context, name string) error {
 func TestForum011DeleteAccount(t *testing.T) {
 	app.RunFeature(t, "FORUM-011--delete-account.md", func(t *testing.T) app.Steps {
 		ctx := context.Background()
-		store, err := sqlite.Open(filepath.Join(t.TempDir(), "forum.db"))
-		must(t, err)
-		t.Cleanup(func() { _ = store.Close() })
+		store := dbtest.Open(t, sqlite.Open)
+		var err error
 		orch := app.NewOrchestrator(store, mock.NewDriver(), app.DefaultChoreographyTranslator{}, nil)
 		t.Cleanup(orch.StopAutoLoops)
 		accounts, rooms := app.NewAccounts(store, nil), app.NewRooms(store, nil)
