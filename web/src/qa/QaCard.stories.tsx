@@ -40,6 +40,7 @@ export const Merged: Story = { name: "합쳐짐", args: { item: { ...item, statu
 export const Merge: Story = {
   name: "합치기 전에 되돌릴 수 없음을 알린다",
   play: async ({ args, canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "더 보기" }));
     await userEvent.click(canvas.getByRole("button", { name: "합치기" }));
     await expect(canvas.getByText(/다시 나눌 수/)).toBeVisible();
     await userEvent.click(canvas.getByRole("button", { name: other.prompt }));

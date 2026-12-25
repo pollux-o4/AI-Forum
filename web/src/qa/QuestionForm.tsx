@@ -1,50 +1,33 @@
 import { useState } from "react";
-import {
-  CONTRIBUTION_KINDS,
-  type ContributionKind,
-  type Issue,
-  QUESTION_KINDS,
-  type QuestionKind,
-} from "../protocol/forum";
+import { CONTRIBUTION_KINDS, type ContributionKind, type QuestionKind } from "../protocol/forum";
 import { CONTRIBUTION_KIND_LABELS, QUESTION_KIND_LABELS } from "../protocol/labels";
 import { Composer } from "../ui/Composer";
 import { Segmented } from "../ui/Segmented";
-import { Select } from "../ui/Select";
 
-const QUESTION_OPTIONS = QUESTION_KINDS.map((id) => ({ id, label: QUESTION_KIND_LABELS[id] }));
+/** 묻는지, 반대하는지만 고른다. 꼬리 질문은 답변이 새 쟁점을 열 때 생긴다(FORUM-002). */
+const QUESTION_OPTIONS = (["deeper_question", "counter_opinion"] as const).map((id) => ({
+  id,
+  label: QUESTION_KIND_LABELS[id],
+}));
 
 export function QuestionForm({
-  issues,
   busy,
   onSubmit,
 }: {
-  issues: readonly Issue[];
   busy: boolean;
-  onSubmit: (input: { kind: QuestionKind; prompt: string; issueId?: string }) => void;
+  onSubmit: (input: { kind: QuestionKind; prompt: string }) => void;
 }) {
   const [kind, setKind] = useState<QuestionKind>("deeper_question");
-  const [issueId, setIssueId] = useState("");
   return (
     <section className="card flex flex-col gap-3">
-      <h2 className="title">무엇이 궁금하세요?</h2>
+      <h2 className="title">연사에게 묻기</h2>
       <Segmented label="질문 종류" options={QUESTION_OPTIONS} value={kind} onChange={setKind} />
-      {issues.length > 0 ? (
-        <Select
-          label="관련 쟁점"
-          options={[
-            { id: "", label: "관련 쟁점 없음" },
-            ...issues.map(({ id, title }) => ({ id, label: title })),
-          ]}
-          value={issueId}
-          onChange={setIssueId}
-        />
-      ) : null}
       <Composer
         label="질문 내용"
-        placeholder="궁금한 점이나 다른 생각"
+        placeholder={kind === "counter_opinion" ? "다르게 생각하는 점" : "궁금한 점"}
         submitLabel="등록"
         busy={busy}
-        onSubmit={(prompt) => onSubmit({ kind, prompt, issueId: issueId || undefined })}
+        onSubmit={(prompt) => onSubmit({ kind, prompt })}
       />
     </section>
   );

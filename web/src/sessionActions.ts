@@ -101,6 +101,7 @@ export function createSessionActions(deps: SessionActionDeps) {
       try {
         enter(
           await client.createSession({
+            control_mode: "auto_mode",
             preset_id: input.presetId,
             topic: input.topic,
             venue_theme: input.venueTheme,
@@ -185,12 +186,11 @@ export function createSessionActions(deps: SessionActionDeps) {
         }),
       ),
 
-    submitQuestion: (input: { kind: QuestionKind; prompt: string; issueId?: string }) =>
+    submitQuestion: (input: { kind: QuestionKind; prompt: string }) =>
       ask((id) =>
         client.submitQaItem(id, {
           kind: input.kind,
           prompt: input.prompt,
-          issue_id: input.issueId,
         }),
       ),
     addContribution: (itemId: string, input: { kind: ContributionKind; body: string }) =>

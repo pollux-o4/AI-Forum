@@ -14,7 +14,7 @@ async function callTool<T>(request: APIRequestContext, url: string, name: string
 
 test("forum_005 초대한 AI가 무대에서 직접 말한다", async ({ forum, request }) => {
   const { page } = forum;
-  await page.getByRole("tab", { name: "사회자 도구" }).click();
+  await page.getByRole("tab", { name: "진행 도구" }).click();
   await forum.button("초대 문장 만들기").click();
   const sentence = await page.getByText(/초대 코드 \S+ 로/).innerText();
   const code = sentence.match(/초대 코드 (\S+) 로/)?.[1];
@@ -44,13 +44,13 @@ test("forum_006 주소를 받은 사람은 구경만 한다", async ({ forum, br
   const seen = visitor.getByRole("region", { name: "청중 질문" }).getByRole("listitem");
   await expect(seen).toHaveCount(count);
   await expect(visitor.getByRole("button", { name: "다음 발언" })).toHaveCount(0);
-  await expect(visitor.getByRole("tab", { name: "사회자 도구" })).toHaveCount(0);
+  await expect(visitor.getByRole("tab", { name: "진행 도구" })).toHaveCount(0);
 });
 
 test("forum_006 열쇠로 다른 기기에서 내 포럼을 이어 본다", async ({ forum, browser }) => {
   const topic = "원격 근무는 계속될까?";
   await forum.button("새로 시작").click();
-  await forum.page.getByLabel("토론 주제").fill(topic);
+  await forum.page.getByLabel("무엇을 이야기해 볼까요?").fill(topic);
   await forum.button("포럼 만들기").click();
   await expect(forum.page.getByRole("combobox", { name: "포럼 고르기" })).toHaveText(topic);
   const openKeys = async (page: typeof forum.page) => {

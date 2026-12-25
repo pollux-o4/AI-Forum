@@ -12,7 +12,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 const LONG =
-  "기존 SaaS 고객이 전환 비용을 감수하고 1인 AI 스타트업으로 이동할 결정적 계기는 무엇이며 그 비용은 누가 부담하는가? ";
+  "부모님 모시고 가는 첫 해외여행, 모든 일정이 정해진 패키지가 좋을까 우리끼리 천천히 다니는 자유여행이 좋을까? ";
 
 export const Offline: Story = {
   name: "연결이 끊겼을 때",
@@ -36,7 +36,8 @@ export const CreateFails: Story = {
   args: { failing: { createSession: "invalid topic" } },
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(await canvas.findByRole("button", { name: "새로 시작" }));
-    await userEvent.click(await canvas.findByRole("button", { name: "포럼 만들기" }));
+    await userEvent.click(await canvas.findByRole("button", { name: "이직할까, 남을까" }));
+    await userEvent.click(canvas.getByRole("button", { name: "포럼 만들기" }));
     await expect(await canvas.findByRole("alert")).toHaveTextContent("입력 내용을 다시 확인");
     const dialog = canvas.getByRole("dialog", { name: "새로 시작하기" });
     await waitFor(() => expect(dialog).toBeVisible());

@@ -7,7 +7,7 @@ import { ProceedingsModal } from "./ProceedingsModal";
 const proceedings = at("completed").proceedings as ForumProceedings;
 
 const meta = {
-  title: "조합/회의록",
+  title: "조합/토론 결과",
   component: ProceedingsModal,
   tags: ["!autodocs"],
   args: { proceedings, onClose: fn(), onDownloadMarkdown: fn(), onStartSpinOff: fn() },

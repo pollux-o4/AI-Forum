@@ -33,7 +33,7 @@ export function SessionCreatorModal(props: SessionCreatorModalProps) {
   const [way, setWay] = useState<(typeof WAYS)[number]["id"]>(hosted ? "quick" : "forum");
   const [question, setQuestion] = useState("");
   const [result, setResult] = useState<Analysis | null>(null);
-  const draft = useForumDraft(presets, hosted);
+  const draft = useForumDraft(hosted);
 
   const quick = way === "quick";
   const paid = hosted && (quick || draft.value.engine === "hosted");

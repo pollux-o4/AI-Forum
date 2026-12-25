@@ -1,30 +1,24 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn } from "storybook/test";
-import { at } from "../../scenarios/moments";
 import { ContributionForm, QuestionForm } from "./QuestionForm";
-
-const issues = at("panel").issue_summaries?.flatMap((summary) => summary.issues) ?? [];
 
 const meta = {
   title: "조합/질문하기",
   component: QuestionForm,
-  args: { issues: [], busy: false, onSubmit: fn() },
+  args: { busy: false, onSubmit: fn() },
 } satisfies Meta<typeof QuestionForm>;
 export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Default: Story = { name: "기본" };
-export const WithIssue: Story = {
-  name: "쟁점을 골라 질문하기",
-  args: { issues },
+export const Disagree: Story = {
+  name: "다른 의견 남기기",
   play: async ({ args, canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole("combobox", { name: "관련 쟁점" }));
-    await userEvent.click(await canvas.findByRole("option", { name: issues[0].title }));
-    await userEvent.type(canvas.getByRole("textbox"), "근거가 있나요?{Enter}");
+    await userEvent.click(canvas.getByRole("radio", { name: "다른 의견" }));
+    await userEvent.type(canvas.getByRole("textbox"), "돈이 전부는 아니에요{Enter}");
     await expect(args.onSubmit).toHaveBeenCalledWith({
-      kind: "deeper_question",
-      prompt: "근거가 있나요?",
-      issueId: issues[0].id,
+      kind: "counter_opinion",
+      prompt: "돈이 전부는 아니에요",
     });
   },
 };

@@ -40,7 +40,7 @@ export function ProceedingsModal(props: ProceedingsModalProps) {
   return (
     <Dialog
       title={proceedings.topic}
-      eyebrow="회의록"
+      eyebrow="토론 결과"
       onClose={props.onClose}
       actions={
         <button type="button" onClick={props.onDownloadMarkdown} className="btn btn-primary">
@@ -50,7 +50,7 @@ export function ProceedingsModal(props: ProceedingsModalProps) {
     >
       <div className="flex flex-col gap-3">
         {proceedings.decision ? <DecisionView decision={proceedings.decision} /> : null}
-        <Section title="핵심 질문" items={proceedings.frame.core_questions} keyOf={self}>
+        <Section title="함께 따져 본 질문" items={proceedings.frame.core_questions} keyOf={self}>
           {self}
         </Section>
         <Section
@@ -88,7 +88,7 @@ export function ProceedingsModal(props: ProceedingsModalProps) {
             </>
           )}
         </Section>
-        <Section title="핵심 근거" items={proceedings.key_evidence} keyOf={(item) => item.id}>
+        <Section title="근거" items={proceedings.key_evidence} keyOf={(item) => item.id}>
           {(item) => (
             <>
               {item.summary}

@@ -77,7 +77,9 @@ function ToneSlider({
   useEffect(() => setDraft(level), [level]);
   const commit = () => onCommit(draft);
   const reading =
-    draft === 0 ? "보통" : `${draft > 0 ? "도발적으로" : "차분하게"} ${Math.abs(draft)}`;
+    draft === 0
+      ? "보통"
+      : `${Math.abs(draft) > MAX / 2 ? "아주" : "조금"} ${draft > 0 ? "열띠게" : "차분하게"}`;
   const fill = {
     "--from": `${Math.min(50, percent(draft))}%`,
     "--to": `${Math.max(50, percent(draft))}%`,
@@ -85,8 +87,8 @@ function ToneSlider({
   return (
     <section className="card">
       <div className="flex items-baseline justify-between gap-3">
-        <h2 className="title">논조</h2>
-        <span className="text-sm font-medium text-accent tabular-nums">{reading}</span>
+        <h2 className="title">토론 분위기</h2>
+        <span className="text-sm font-medium text-accent">{reading}</span>
       </div>
       <input
         type="range"
@@ -95,7 +97,7 @@ function ToneSlider({
         step={5}
         value={draft}
         disabled={disabled}
-        aria-label="논조"
+        aria-label="토론 분위기"
         aria-valuetext={reading}
         onChange={(event) => setDraft(Number(event.target.value))}
         onPointerUp={commit}
@@ -106,7 +108,7 @@ function ToneSlider({
       />
       <div aria-hidden="true" className="hint mt-1 flex justify-between">
         <span>차분하게</span>
-        <span>도발적으로</span>
+        <span>열띠게</span>
       </div>
     </section>
   );
@@ -117,7 +119,7 @@ export function InterventionBar(props: InterventionBarProps) {
   const additions = [
     {
       icon: "guest",
-      label: "패널 초대",
+      label: "연사 더 부르기",
       detail: "새로운 관점을 가진 연사를 부릅니다",
       run: () => onIntervene("summon_guest"),
     },
@@ -129,9 +131,9 @@ export function InterventionBar(props: InterventionBarProps) {
     },
     {
       icon: "panel",
-      label: "패널 토의 추가",
+      label: "토론 한 번 더",
       detail: "한 번 더 맞붙는 순서를 넣습니다",
-      run: () => onInsertPhase("panel", "2차 패널"),
+      run: () => onInsertPhase("panel", "두 번째 토론"),
     },
   ] as const;
   return (

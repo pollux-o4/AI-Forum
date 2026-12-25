@@ -52,7 +52,7 @@ export const Type: Story = {
       <p className="text-3xl font-bold tracking-[-0.025em]">무엇을 결정하고 싶나요?</p>
       <p className="title">무엇이 궁금하세요?</p>
       <p className="text-[1.0625rem] leading-[1.7]">
-        발언 본문. 1인 AI 스타트업은 기존 SaaS의 해자를 무너뜨릴 수 있는가?
+        발언 본문. 연봉이 오르는 새 회사로 옮길까, 익숙한 지금 회사에 남을까?
       </p>
       <p className="text-[0.9375rem] text-muted">보조 설명. 시작하면 차례로 이야기를 나눕니다.</p>
       <p className="hint">가장 작은 글. 더 깊은 질문 · 답변 대기</p>

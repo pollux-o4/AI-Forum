@@ -47,7 +47,10 @@ export class ForumPage {
   question(text: string) {
     return this.page.getByRole("listitem").filter({ hasText: text }).first();
   }
+  /** 한 발언씩 살펴보려고 자동 진행을 끄고 시작한다. */
   async start() {
+    await this.page.getByRole("switch", { name: "자동 진행" }).click();
+    await expect(this.page.getByRole("switch", { name: "자동 진행" })).not.toBeChecked();
     await this.button("포럼 시작").click();
     await expect(this.button("다음 발언")).toBeEnabled();
   }

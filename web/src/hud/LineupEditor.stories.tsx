@@ -20,7 +20,7 @@ export const Empty: Story = { name: "아무도 없음", args: { participants: []
 export const AddAndRemove: Story = {
   name: "더하고 빼기",
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole("button", { name: "참여자 추가" }));
+    await userEvent.click(canvas.getByRole("button", { name: "연사 추가" }));
     await expect(canvas.getAllByRole("textbox", { name: "이름" })).toHaveLength(3);
     await userEvent.click(canvas.getByRole("button", { name: "박도윤 빼기" }));
     await expect(canvas.queryByDisplayValue("박도윤")).toBeNull();

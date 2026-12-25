@@ -12,7 +12,7 @@ const meta = {
   args: {
     creditsLeft: 7,
     onOpenPlans: fn(),
-    sessions: [session, { ...session, id: "other", topic: "오픈소스 AI는 독점을 막을 수 있는가?" }],
+    sessions: [session, { ...session, id: "other", topic: "첫 차를 살까, 필요할 때만 빌려 탈까?" }],
     activeSessionId: session.id,
     onSelectSession: fn(),
     onOpenCreator: fn(),
@@ -36,8 +36,4 @@ export const Empty: Story = {
 export const Reconnecting: Story = {
   name: "다시 연결하는 중",
   args: { syncNotice: "다시 연결하는 중" },
-};
-export const WithProceedings: Story = {
-  name: "회의록이 나옴",
-  args: { onOpenProceedings: fn() },
 };

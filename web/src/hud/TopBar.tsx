@@ -11,15 +11,13 @@ interface TopBarProps {
   /** 연결이 평소와 다를 때만 알린다. */
   syncNotice?: string;
   onSelectSession: (id: string) => void;
-  /** 회의록이 아직 없으면 넘기지 않는다. */
-  onOpenProceedings?: () => void;
   onOpenCreator: () => void;
   /** 곧 누를 것 같을 때 창을 미리 받아 둔다. */
   onApproachCreator: () => void;
 }
 
 export function TopBar(props: TopBarProps) {
-  const { sessions, syncNotice, onOpenProceedings, onApproachCreator } = props;
+  const { sessions, syncNotice, onApproachCreator } = props;
   const choosable = sessions.length > 0;
   return (
     <header className="top-bar sticky top-0 z-30">
@@ -61,17 +59,6 @@ export function TopBar(props: TopBarProps) {
             </>
           )}
         </button>
-        {onOpenProceedings ? (
-          <button
-            type="button"
-            aria-label="회의록"
-            onClick={onOpenProceedings}
-            className="btn btn-tint max-sm:w-11 max-sm:px-0"
-          >
-            <Icon name="document" size={18} />
-            <span className="max-sm:hidden">회의록</span>
-          </button>
-        ) : null}
         <button
           type="button"
           aria-label="새로 시작"

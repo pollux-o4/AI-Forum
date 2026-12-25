@@ -34,6 +34,7 @@ export function QaCard({
   ...actions
 }: QaCardProps) {
   const [panel, setPanel] = useState<"contribute" | "merge" | null>(null);
+  const [more, setMore] = useState(false);
   const status = item.status ?? "open";
   const isOpen = status === "open";
   const canAnswer = isOpen || status === "deferred";
@@ -88,7 +89,17 @@ export function QaCard({
               의견 보태기
             </button>
           )}
-          {isOpen && mergeCandidates.length > 0 ? (
+          {isOpen ? (
+            <button
+              type="button"
+              aria-expanded={more}
+              onClick={() => setMore(!more)}
+              className="btn btn-plain"
+            >
+              더 보기
+            </button>
+          ) : null}
+          {more && isOpen && mergeCandidates.length > 0 ? (
             <button
               type="button"
               aria-expanded={panel === "merge"}
@@ -98,7 +109,7 @@ export function QaCard({
               합치기
             </button>
           ) : null}
-          {isOpen ? (
+          {more && isOpen ? (
             <button
               type="button"
               disabled={busy}

@@ -19,7 +19,7 @@ export const Default: Story = { name: "기본" };
 export const WithActions: Story = {
   name: "머리말과 동작",
   args: {
-    eyebrow: "회의록",
+    eyebrow: "토론 결과",
     actions: (
       <button type="button" className="btn btn-primary">
         파일로 저장

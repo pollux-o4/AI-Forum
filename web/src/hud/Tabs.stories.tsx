@@ -21,7 +21,7 @@ const meta = {
     tabs: [
       { id: "qa", label: "질문" },
       { id: "transcript", label: "발언 기록" },
-      { id: "tools", label: "사회자 도구" },
+      { id: "tools", label: "진행 도구" },
     ],
     active: "qa",
     onChange: fn(),

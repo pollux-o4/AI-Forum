@@ -1,5 +1,6 @@
-import { DEFAULT_BLUEPRINT, type ForumBlueprint, type StageEvent } from "../protocol/forum";
-import { computeForumHeat } from "../protocol/heat";
+import { FORUM_STAGES, type ForumBlueprint, type StageEvent } from "../protocol/forum";
+import { computeForumHeat, heatWord } from "../protocol/heat";
+import { STAGE_LABELS } from "../protocol/labels";
 import { Icon } from "../ui/Icon";
 
 interface TimelineBarProps {
@@ -9,7 +10,7 @@ interface TimelineBarProps {
   events: readonly StageEvent[];
 }
 
-const PLACEHOLDER = DEFAULT_BLUEPRINT.map(({ stage, label }) => ({ id: stage, title: label }));
+const PLACEHOLDER = FORUM_STAGES.map((id) => ({ id, title: STAGE_LABELS[id] }));
 
 function HeatMeter({ heat }: { heat: number }) {
   return (
@@ -27,6 +28,7 @@ function HeatMeter({ heat }: { heat: number }) {
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={heat}
+        aria-valuetext={heatWord(heat)}
         className="h-1 w-14 overflow-hidden rounded-full bg-fill-strong"
       >
         <div
@@ -34,7 +36,9 @@ function HeatMeter({ heat }: { heat: number }) {
           style={{ transform: `scaleX(${heat / 100})` }}
         />
       </div>
-      <span className="w-6 text-right font-semibold text-label tabular-nums">{heat}</span>
+      <span aria-hidden="true" className="w-15 text-right font-medium text-label">
+        {heatWord(heat)}
+      </span>
     </div>
   );
 }

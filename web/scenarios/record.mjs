@@ -48,7 +48,8 @@ try {
 
   const presets = await call("GET", "/presets");
   const [{ id }] = await call("GET", "/sessions");
-  const draft = await call("GET", `/sessions/${id}/snapshot`);
+  // 한 장면씩 떠야 하므로 자동 진행을 끄고 녹화한다.
+  const draft = await call("POST", `/sessions/${id}/mode`, { control_mode: "manual_intervention" });
   const frames = [frameOf(draft)];
   await call("POST", `/sessions/${id}/start`);
   let last = draft;

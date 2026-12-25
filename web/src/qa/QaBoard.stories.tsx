@@ -11,7 +11,6 @@ const meta = {
   component: QaBoard,
   args: {
     items,
-    issues: [],
     busy: false,
     speakerName: () => "서도현",
     onSubmitQuestion: fn(),

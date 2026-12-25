@@ -38,8 +38,7 @@ export const FailedKeepsInput: Story = {
   name: "실패해도 적은 주제가 남는다",
   args: { onCreate: fn(async () => false) },
   play: async ({ args, canvas, userEvent }) => {
-    const topic = canvas.getByLabelText("토론 주제");
-    await userEvent.clear(topic);
+    const topic = canvas.getByLabelText("무엇을 이야기해 볼까요?");
     await userEvent.type(topic, "원격 근무는 계속될까?");
     await userEvent.click(canvas.getByRole("button", { name: "포럼 만들기" }));
     await expect(args.onCreate).toHaveBeenCalledOnce();

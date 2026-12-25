@@ -4,6 +4,8 @@ import { useHeldHeight } from "../ui/useHeldHeight";
 import { SpeakerLine } from "./SpeakerLine";
 
 interface StageControlsProps {
+  topic: string;
+  speakerCount: number;
   event: StageEvent | null;
   speakerName: string;
   replaying: boolean;
@@ -16,6 +18,8 @@ interface StageControlsProps {
   scripted: boolean;
   /** 남이 연 포럼을 구경하는 중이라 진행 단추가 없다. */
   watching: boolean;
+  /** 결과가 아직 없으면 넘기지 않는다. */
+  onOpenResult?: () => void;
   onStart: () => void;
   onNextTurn: () => void;
   onPauseToggle: () => void;
@@ -23,16 +27,25 @@ interface StageControlsProps {
   onExitReplay: () => void;
 }
 
-const WAITING: Record<SessionStatus, { title: string; body: string }> = {
-  draft: { title: "무대가 준비됐어요", body: "시작하면 연사들이 차례로 이야기를 나눕니다." },
-  running: { title: "곧 시작합니다", body: "첫 발언을 준비하고 있어요." },
-  paused: { title: "잠시 멈췄어요", body: "재개를 누르면 이어집니다." },
-  completed: { title: "포럼이 끝났어요", body: "회의록에서 결과를 볼 수 있습니다." },
-};
+/** 아직 들리는 말이 없을 때, 지금 상태와 앞으로 얻을 것을 알려 준다. */
+function waitingText({ status, topic, speakerCount }: StageControlsProps) {
+  switch (status) {
+    case "draft":
+      return {
+        title: topic,
+        body: `시작하면 연사 ${speakerCount}명이 토론하고, 끝나면 추천안을 정리해 드립니다.`,
+      };
+    case "running":
+      return { title: "곧 시작합니다", body: "첫 발언을 준비하고 있어요." };
+    case "paused":
+      return { title: "잠시 멈췄어요", body: "재개를 누르면 이어집니다." };
+    case "completed":
+      return { title: "포럼이 끝났어요", body: "토론 결과를 볼 수 있습니다." };
+  }
+}
 
 function MainAction(props: StageControlsProps) {
   const { status, busy } = props;
-  const ended = status === "completed";
   if (props.replaying) {
     return (
       <button type="button" onClick={props.onExitReplay} className="btn btn-primary flex-1">
@@ -53,16 +66,29 @@ function MainAction(props: StageControlsProps) {
       </button>
     );
   }
+  if (status === "completed") {
+    return (
+      <button
+        type="button"
+        disabled={!props.onOpenResult}
+        onClick={props.onOpenResult}
+        className="btn btn-primary flex-1"
+      >
+        <Icon name="document" size={16} />
+        토론 결과 보기
+      </button>
+    );
+  }
+  // 스스로 이어지는 동안에는 눌러야 할 것처럼 보이지 않게 한다.
+  const calm = props.mode === "auto_mode";
   return (
     <button
       type="button"
-      disabled={busy || ended || status === "paused"}
+      disabled={busy || status === "paused"}
       onClick={props.onNextTurn}
-      className="btn btn-primary flex-1"
+      className={`btn flex-1 ${calm ? "" : "btn-primary"}`}
     >
-      {ended ? (
-        "포럼 종료됨"
-      ) : props.speaking ? (
+      {props.speaking ? (
         <span className="animate-breathe">발언 준비 중…</span>
       ) : (
         <>
@@ -95,7 +121,7 @@ function TransportDock(props: StageControlsProps) {
           <Icon name={paused ? "play" : "pause"} filled={paused} />
         </button>
       )}
-      {props.watching ? null : (
+      {props.watching || ended ? null : (
         <span className="flex items-center gap-2 pr-2 pl-1 text-[0.8125rem] font-medium text-label">
           <span id="auto-mode-label">자동 진행</span>
           <button
@@ -103,7 +129,7 @@ function TransportDock(props: StageControlsProps) {
             role="switch"
             aria-checked={isAuto}
             aria-labelledby="auto-mode-label"
-            disabled={busy || ended}
+            disabled={busy}
             onClick={() => props.onModeChange(isAuto ? "manual_intervention" : "auto_mode")}
             className="switch"
           />
@@ -116,6 +142,7 @@ function TransportDock(props: StageControlsProps) {
 /** 지금 들리는 말과 진행 독. */
 export function StageControls(props: StageControlsProps) {
   const { event, speakerName, replaying, status } = props;
+  const waiting = waitingText(props);
   const speech = useHeldHeight<HTMLDivElement>(event?.id ?? status);
   return (
     <section aria-label="발언과 진행" className="flex min-h-0 flex-col gap-3 lg:flex-1">
@@ -139,13 +166,13 @@ export function StageControls(props: StageControlsProps) {
             <p className="mt-2.5 text-[1.0625rem] leading-[1.7] text-label">{event.body}</p>
           </div>
         ) : (
-          <div key={status} className="animate-rise">
-            <p className="text-xl font-semibold tracking-[-0.015em]">{WAITING[status].title}</p>
-            <p className="mt-1 text-[0.9375rem] text-muted">{WAITING[status].body}</p>
+          <div>
+            <p className="text-xl font-semibold tracking-[-0.015em]">{waiting.title}</p>
+            <p className="mt-1 text-[0.9375rem] text-muted">{waiting.body}</p>
           </div>
         )}
       </div>
-      {props.watching && !replaying ? (
+      {props.watching && !replaying && status !== "completed" ? (
         <p className="px-1 text-sm text-muted">
           구경하는 중입니다. 진행은 포럼을 연 사람이 합니다.
         </p>

@@ -17,7 +17,8 @@ export const CreateFirst: Story = {
   args: { empty: true },
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(await canvas.findByRole("button", { name: "시작하기" }));
-    await userEvent.click(await canvas.findByRole("button", { name: "포럼 만들기" }));
+    await userEvent.click(await canvas.findByRole("button", { name: "이직할까, 남을까" }));
+    await userEvent.click(canvas.getByRole("button", { name: "포럼 만들기" }));
     await expect(await canvas.findByRole("button", { name: "포럼 시작" })).toBeEnabled();
   },
 };
@@ -30,7 +31,7 @@ export const Start: Story = {
     await expect(canvas.getByRole("region", { name: "발언과 진행" })).toHaveTextContent("한지우");
   },
 };
-export const Debate: Story = { name: "패널 토의 중", args: { moment: "debate" } };
+export const Debate: Story = { name: "토론 중", args: { moment: "debate" } };
 export const Pause: Story = {
   name: "진행 중 → 일시정지하면",
   play: async ({ canvas, userEvent }) => {
@@ -63,15 +64,14 @@ export const Finish: Story = {
   args: { moment: "beforeEnd" },
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(await canvas.findByRole("button", { name: "다음 발언" }));
-    await expect(await canvas.findByRole("button", { name: "포럼 종료됨" })).toBeDisabled();
-    await expect(canvas.getByRole("button", { name: "회의록" })).toBeVisible();
+    await expect(await canvas.findByRole("button", { name: "토론 결과 보기" })).toBeEnabled();
   },
 };
 export const OpenProceedings: Story = {
-  name: "포럼 종료 → 회의록을 열면",
+  name: "포럼 종료 → 결과를 열면",
   args: { moment: "completed" },
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(await canvas.findByRole("button", { name: "회의록" }));
+    await userEvent.click(await canvas.findByRole("button", { name: "토론 결과 보기" }));
     const agreements = await canvas.findByRole("heading", { name: "합의한 점" });
     await waitFor(() => expect(agreements).toBeVisible());
   },

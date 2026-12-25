@@ -7,6 +7,9 @@ const meta = {
   title: "조합/발언과 진행",
   component: StageControls,
   args: {
+    topic: "연봉이 오르는 새 회사로 옮길까, 익숙한 지금 회사에 남을까?",
+    speakerCount: 5,
+    onOpenResult: fn(),
     scripted: false,
     watching: false,
     event: events[1],
@@ -46,6 +49,14 @@ export const Speaking: Story = {
 export const Paused: Story = { name: "일시정지", args: { status: "paused" } };
 export const Auto: Story = { name: "자동 진행", args: { mode: "auto_mode" } };
 export const Replaying: Story = { name: "다시 보는 중", args: { replaying: true } };
-export const Completed: Story = { name: "종료", args: { status: "completed" } };
+export const Completed: Story = {
+  name: "종료 → 토론 결과 보기",
+  args: { status: "completed" },
+  play: async ({ args, canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "토론 결과 보기" }));
+    await expect(args.onOpenResult).toHaveBeenCalledOnce();
+    await expect(canvas.queryByRole("switch")).toBeNull();
+  },
+};
 export const Scripted: Story = { name: "예시 대본", args: { scripted: true } };
 export const Watching: Story = { name: "구경하는 중", args: { watching: true } };

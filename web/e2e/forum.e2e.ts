@@ -1,18 +1,25 @@
 // 검증: FORUM-001, FORUM-002, TWIN-002. 화면·서버·DB를 잇는 핵심 흐름만 둔다. 세부 규칙은 단위 테스트가 맡는다.
 import { expect, test } from "./forumApp";
 
-const MAIN = "유통망 위에 얹히는 편이";
-const SIMILAR = "감사 로그와 권한 체계가";
+const MAIN = "연봉을 올려 달라고 먼저";
+const SIMILAR = "야근이 늘면 결국";
 
 test("forum_001 새 포럼을 만들어 시작하면 첫 발언이 나온다", async ({ forum }) => {
   await forum.button("새로 시작").click();
-  await forum.page.getByLabel("토론 주제").fill("원격 근무는 계속될까?");
+  await forum.page.getByLabel("무엇을 이야기해 볼까요?").fill("원격 근무는 계속될까?");
   await forum.button("포럼 만들기").click();
   await expect(forum.page.getByRole("combobox", { name: "포럼 고르기" })).toHaveText(
     "원격 근무는 계속될까?",
   );
   await forum.start();
   await expect(forum.stage).toContainText("원격 근무는 계속될까?");
+});
+
+test("forum_001 시작만 누르면 스스로 끝까지 가고 결과를 연다", async ({ forum }) => {
+  await forum.button("포럼 시작").click();
+  await forum.button("토론 결과 보기").click();
+  const result = forum.page.getByRole("dialog");
+  await expect(result.getByRole("heading", { name: "합의한 점" })).toBeVisible();
 });
 
 test("twin_002 연사를 다른 연사에게 끌어 놓으면 반론한다", async ({ forum }) => {
@@ -50,6 +57,7 @@ test("forum_002 합친 질문의 의견은 다시 열어도 남는다", async ({
   await expect(similar).toContainText("우리 팀도 겪은 일입니다");
 
   const main = forum.question(MAIN);
+  await main.getByRole("button", { name: "더 보기" }).click();
   await main.getByRole("button", { name: "합치기" }).click();
   await main.getByRole("button", { name: new RegExp(SIMILAR) }).click();
   await expect(main).toContainText("비슷한 질문 1개 포함");

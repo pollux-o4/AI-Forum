@@ -17,18 +17,20 @@ export interface NewForum {
   topic: string;
   presetId?: string;
   venueTheme: VenueTheme;
-  participants: Participant[];
+  /** 고르지 않으면 서버가 관점이 다른 연사들을 앉힌다. */
+  participants?: Participant[];
   engine: Speech;
 }
 
 /** 포럼을 열 때 정하는 것. 창을 오가도 남도록 창이 들고 있는다. */
-export function useForumDraft(presets: readonly ForumPreset[], hosted: boolean) {
-  const [preset, setPreset] = useState<ForumPreset | undefined>(presets[0]);
-  const [topic, setTopic] = useState(preset?.topic ?? "");
-  const [venueTheme, setVenueTheme] = useState<VenueTheme>(preset?.venue_theme ?? "hd2d_hall");
-  const [participants, setParticipants] = useState(preset?.participants ?? DEFAULT_PARTICIPANTS);
+export function useForumDraft(hosted: boolean) {
+  const [preset, setPreset] = useState<ForumPreset>();
+  const [topic, setTopic] = useState("");
+  const [venueTheme, setVenueTheme] = useState<VenueTheme>("hd2d_hall");
+  const [lineup, setLineup] = useState<Participant[]>();
   const [engine, setEngine] = useState<Speech>(hosted ? "hosted" : "demo");
-  const lineupError = validateLineupDiversity(participants);
+  const participants = lineup ?? preset?.participants;
+  const lineupError = participants ? validateLineupDiversity(participants) : null;
   return {
     preset,
     lineupError,
@@ -43,10 +45,10 @@ export function useForumDraft(presets: readonly ForumPreset[], hosted: boolean) 
       setPreset(next);
       setTopic(next.topic);
       setVenueTheme(next.venue_theme ?? venueTheme);
-      setParticipants(next.participants);
+      setLineup(undefined);
     },
     setVenueTheme,
-    setParticipants,
+    setParticipants: setLineup,
     setEngine,
   };
 }
@@ -72,41 +74,34 @@ export function ForumForm({ draft, presets, hosted, renderPreview, onSubmit }: F
   };
   return (
     <form id="new-forum" onSubmit={submit} className="flex flex-col gap-7">
+      <label className="flex flex-col gap-2">
+        <span className="title">무엇을 이야기해 볼까요?</span>
+        <input
+          value={draft.topic}
+          maxLength={TOPIC_LIMIT}
+          onChange={(event) => draft.writeTopic(event.target.value)}
+          placeholder="예: 전세로 살까, 집을 살까?"
+          className="field"
+        />
+      </label>
       {presets.length > 0 ? (
-        <fieldset>
-          <legend className="title">추천 주제</legend>
-          <div className="mt-3 grid gap-2 sm:grid-cols-3">
+        <fieldset className="-mt-3">
+          <legend className="hint">이런 고민으로 시작해도 좋아요</legend>
+          <div className="mt-2 flex flex-wrap gap-2">
             {presets.map((item) => (
               <button
                 key={item.id}
                 type="button"
                 aria-pressed={draft.preset?.id === item.id}
                 onClick={() => draft.choosePreset(item)}
-                className="choice p-4"
+                className={`btn px-4 ${draft.preset?.id === item.id ? "btn-tint" : ""}`}
               >
-                <span className="block text-[0.9375rem] font-semibold">{item.title}</span>
-                <span className="hint mt-1 line-clamp-2">{item.description}</span>
+                {item.title}
               </button>
             ))}
           </div>
         </fieldset>
       ) : null}
-      <label className="flex flex-col gap-2">
-        <span className="title">토론 주제</span>
-        <input
-          value={draft.topic}
-          maxLength={TOPIC_LIMIT}
-          onChange={(event) => draft.writeTopic(event.target.value)}
-          placeholder="예: AI가 코드 리뷰를 대신하면 개발자는 무엇을 할까?"
-          aria-describedby="topic-help"
-          className="field"
-        />
-        {value.topic ? null : (
-          <span id="topic-help" className="text-[0.8125rem] text-alert">
-            주제를 적으면 포럼을 만들 수 있습니다.
-          </span>
-        )}
-      </label>
       {hosted ? (
         <div className="flex flex-col gap-3">
           <span className="title">연사의 말</span>
@@ -121,7 +116,7 @@ export function ForumForm({ draft, presets, hosted, renderPreview, onSubmit }: F
           ) : null}
         </div>
       ) : (
-        <p className="hint -mt-4">
+        <p className="hint">
           이 서버에는 AI가 연결되지 않아 연사들이 예시 대본으로 말합니다. 만든 뒤 내 AI를 초대할 수
           있습니다.
         </p>
@@ -136,7 +131,7 @@ export function ForumForm({ draft, presets, hosted, renderPreview, onSubmit }: F
         open={lineupError ? true : undefined}
       >
         <summary className="title flex cursor-pointer list-none items-center justify-between">
-          참여자 {value.participants.length}명
+          {value.participants ? `연사 ${value.participants.length}명` : "연사 고르기"}
           <span className="text-faint transition-transform duration-300 ease-soft group-open:rotate-180">
             <Icon name="chevron" />
           </span>
@@ -146,7 +141,20 @@ export function ForumForm({ draft, presets, hosted, renderPreview, onSubmit }: F
             서로 다른 관점을 가진 토론자가 두 명 이상 필요합니다.
           </p>
         ) : null}
-        <LineupEditor participants={value.participants} onChange={draft.setParticipants} />
+        {value.participants ? (
+          <LineupEditor participants={value.participants} onChange={draft.setParticipants} />
+        ) : (
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
+            <p className="hint">고르지 않으면 관점이 서로 다른 연사들이 모입니다.</p>
+            <button
+              type="button"
+              onClick={() => draft.setParticipants(DEFAULT_PARTICIPANTS)}
+              className="btn"
+            >
+              직접 고르기
+            </button>
+          </div>
+        )}
       </details>
     </form>
   );

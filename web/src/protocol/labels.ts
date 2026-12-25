@@ -10,28 +10,28 @@ import type {
 } from "./forum";
 
 export const STAGE_LABELS: Record<ForumStage, string> = {
-  keynote: "개회 · 기조연설",
+  keynote: "여는 말",
   presentation: "발표",
-  panel: "패널 토의",
-  qa: "청중 질의응답",
+  panel: "토론",
+  qa: "질문과 답",
 };
 
 export const SPEECH_ACT_LABELS: Record<SpeechAct, string> = {
-  frame: "틀 설정",
+  frame: "여는 말",
   present: "발표",
   claim: "주장",
   rebuttal: "반론",
   evidence: "근거",
   question: "질문",
-  synthesis: "종합",
-  concession: "부분 수용",
+  synthesis: "정리",
+  concession: "일부 인정",
   answer: "답변",
 };
 
 export const ROLE_LABELS: Record<ParticipantRole, string> = {
-  keynote_speaker: "기조연설자",
+  keynote_speaker: "여는 사람",
   presenter: "발표자",
-  guest_panelist: "초청 패널",
+  guest_panelist: "초대 연사",
   moderator: "사회자",
   audience: "청중",
 };
@@ -48,14 +48,14 @@ export const ACTION_LABELS: Record<CharacterActionState, string> = {
 
 export const QUESTION_KIND_LABELS: Record<QuestionKind, string> = {
   counter_opinion: "다른 의견",
-  deeper_question: "더 깊은 질문",
+  deeper_question: "질문",
   follow_up: "이어지는 질문",
 };
 
 export const CONTRIBUTION_KIND_LABELS: Record<ContributionKind, string> = {
   experience: "경험",
   alternative: "대안",
-  social_convention: "사회 통념",
+  social_convention: "상식",
   belief: "생각",
   heuristic: "나만의 요령",
 };
@@ -67,7 +67,7 @@ export const QA_STATUS_LABELS: Record<QaItemStatus, string> = {
   merged: "합쳐짐",
 };
 
-/** "서도현 (1인 창업가)" → "서도현" */
+/** "서도현 (세 번 옮긴 사람)" → "서도현" */
 export function shortName(raw: string): string {
   return raw.split(/\s*\(/)[0].trim() || raw;
 }

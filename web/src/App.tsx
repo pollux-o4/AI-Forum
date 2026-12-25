@@ -26,7 +26,7 @@ import {
 import { shortName } from "./protocol/labels";
 import { QaBoard } from "./qa/QaBoard";
 import { mcpAddress } from "./sessionUrl";
-import { rebuttalOpponents, uniqueIssues } from "./snapshotViews";
+import { rebuttalOpponents } from "./snapshotViews";
 import { readLocal, writeLocal } from "./storage";
 import type { SyncConnectionState } from "./sync/liveSocket";
 import { useForumSession } from "./useForumSession";
@@ -44,7 +44,7 @@ const SYNC_NOTICES: Partial<Record<SyncConnectionState, string>> = {
 const TABS = [
   { id: "qa", label: "질문" },
   { id: "transcript", label: "발언 기록" },
-  { id: "tools", label: "사회자 도구" },
+  { id: "tools", label: "진행 도구" },
 ] as const;
 const HINT_KEY = "ai-forum:hint-seen";
 const NO_EVENTS: readonly StageEvent[] = [];
@@ -75,7 +75,6 @@ export function App({ connect = connectToServer }: { connect?: () => ForumConnec
   const replayEvent = events.find((event) => event.id === replayId) ?? null;
   const shownEvent = replayEvent ?? events.at(-1) ?? null;
   const proceedings = snapshot?.proceedings ?? session?.proceedings ?? null;
-  const issues = useMemo(() => uniqueIssues(snapshot), [snapshot]);
   const speakerName = useCallback(
     (id: string) => {
       if (id === "user") return "나";
@@ -135,6 +134,7 @@ export function App({ connect = connectToServer }: { connect?: () => ForumConnec
   };
   const glow = VENUE_CATALOG.find((item) => item.id === venue)?.accent;
   const ended = active?.status === "completed";
+  const openResult = proceedings ? () => setDialog("proceedings") : undefined;
 
   return (
     <div className="relative isolate min-h-dvh">
@@ -149,7 +149,6 @@ export function App({ connect = connectToServer }: { connect?: () => ForumConnec
           setReplayId(null);
           forum.selectSession(id);
         }}
-        onOpenProceedings={proceedings ? () => setDialog("proceedings") : undefined}
         onOpenCreator={() => setDialog("creator")}
         onApproachCreator={loadCreator}
       />
@@ -210,21 +209,12 @@ export function App({ connect = connectToServer }: { connect?: () => ForumConnec
                 />
               </Suspense>
             ) : null}
-            {session && mine && !hintSeen && !ended ? (
-              <div className="animate-rise flex shrink-0 items-center justify-between gap-3 rounded-3xl bg-fill py-2 pr-2 pl-5 text-sm leading-relaxed text-muted">
-                <span>
-                  연사를 끌어 보세요. <b className="font-semibold text-label">발언대</b>에 놓으면
-                  발언권을, <b className="font-semibold text-label">다른 연사</b>에게 놓으면 반론을
-                  시킵니다.
-                </span>
-                <button type="button" onClick={dismissHint} className="btn">
-                  알겠어요
-                </button>
-              </div>
-            ) : null}
             {session ? (
               <StageControls
                 key={session.id}
+                topic={session.topic}
+                speakerCount={session.participants.length}
+                onOpenResult={openResult}
                 event={shownEvent}
                 speakerName={speakerName(shownEvent?.speaker_id ?? "")}
                 replaying={replayEvent !== null}
@@ -241,6 +231,19 @@ export function App({ connect = connectToServer }: { connect?: () => ForumConnec
                 onExitReplay={() => setReplayId(null)}
               />
             ) : null}
+            {/* 끌 수 있는 때, 발언을 읽는 흐름을 막지 않는 자리에서만 알려 준다. */}
+            {mine && !hintSeen && session?.status === "running" ? (
+              <div className="animate-rise flex shrink-0 items-center justify-between gap-3 rounded-3xl bg-fill py-2 pr-2 pl-5 text-sm leading-relaxed text-muted">
+                <span>
+                  연사를 끌어 보세요. <b className="font-semibold text-label">발언대</b>에 놓으면
+                  발언권을, <b className="font-semibold text-label">다른 연사</b>에게 놓으면 반론을
+                  시킵니다.
+                </span>
+                <button type="button" onClick={dismissHint} className="btn">
+                  알겠어요
+                </button>
+              </div>
+            ) : null}
           </div>
 
           {session ? (
@@ -254,7 +257,6 @@ export function App({ connect = connectToServer }: { connect?: () => ForumConnec
                 {tab === "qa" ? (
                   <QaBoard
                     items={snapshot.qa_items ?? []}
-                    issues={issues}
                     busy={forum.busy}
                     readOnly={!mine}
                     speakerName={speakerName}

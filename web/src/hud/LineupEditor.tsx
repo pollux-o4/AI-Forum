@@ -13,8 +13,8 @@ const makePanelist = (id: string, name: string, domain: string, lens: string): P
 });
 
 export const DEFAULT_PARTICIPANTS: Participant[] = [
-  makePanelist("speaker-a", "박도윤", "경제 · 정책", "효율성과 비용 최적화"),
-  makePanelist("speaker-b", "김서연", "윤리 · 사회", "장기적 신뢰와 형평성"),
+  makePanelist("speaker-a", "박도윤", "생활 경제", "돈과 시간"),
+  makePanelist("speaker-b", "김서연", "사람과 관계", "마음과 관계"),
 ];
 
 const nextGuestId = (participants: readonly Participant[]): string => {
@@ -65,7 +65,7 @@ export function LineupEditor({
           />
           <button
             type="button"
-            aria-label={`${participant.name || "이름 없는 참여자"} 빼기`}
+            aria-label={`${participant.name || "이름 없는 연사"} 빼기`}
             onClick={() => onChange(participants.filter((p) => p.id !== participant.id))}
             className="btn btn-plain sm:w-11 sm:px-0"
           >
@@ -79,18 +79,13 @@ export function LineupEditor({
         onClick={() =>
           onChange([
             ...participants,
-            makePanelist(
-              nextGuestId(participants),
-              `초청 패널 ${participants.length + 1}`,
-              "융합",
-              "",
-            ),
+            makePanelist(nextGuestId(participants), `연사 ${participants.length + 1}`, "융합", ""),
           ])
         }
         className="btn mt-1 self-start"
       >
         <Icon name="plus" size={18} />
-        참여자 추가
+        연사 추가
       </button>
     </div>
   );
