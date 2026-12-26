@@ -7,7 +7,8 @@ import type {
   StageEvent,
   VenueTheme,
 } from "../protocol/forum";
-import { ACTION_LABELS, STAGE_LABELS, shortName } from "../protocol/labels";
+import { ACTION_LABELS, shortName } from "../protocol/labels";
+import { STAGE_LABELS } from "../protocol/stages";
 import { PODIUM, type Point, type Positions } from "./cast/blocking";
 import { describeIntent } from "./cast/intentCopy";
 import { deriveCharacterStates } from "./cast/reactions";

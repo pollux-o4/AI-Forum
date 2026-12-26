@@ -1,6 +1,6 @@
 import type { Carried } from "../protocol/board";
 import type { ForumBlueprint } from "../protocol/forum";
-import { STAGE_GUIDES } from "../protocol/labels";
+import { STAGE_GUIDES } from "../protocol/stages";
 import { Guide } from "../ui/Guide";
 import { CarriedNote } from "./CarriedNote";
 

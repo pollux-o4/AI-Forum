@@ -1,7 +1,7 @@
 // 로비 계약 (FORUM-010). 순서와 내 차례는 서버가 정하고, 화면은 말로 옮기기만 한다.
 import type { Account } from "./account";
 import type { ForumSession, ForumStage, SessionStatus } from "./forum";
-import { STAGE_LABELS } from "./labels";
+import { STAGE_LABELS } from "./stages";
 import type { VenueTheme } from "./venue";
 
 interface SpaceBase {

@@ -5,6 +5,9 @@ export interface AiDoor {
   onlyMine: boolean;
 }
 
+/** 토론 무대에 사용자의 AI 앱이 연결할 주소. */
+export const mcpAddress = (): string => `${window.location.origin}/mcp`;
+
 const isLocalOrigin = (origin: string): boolean =>
   /^https?:\/\/(localhost|127\.|\[::1\]|192\.168\.|10\.)/.test(origin);
 

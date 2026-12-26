@@ -1,6 +1,6 @@
+import { mcpAddress } from "./ais/door";
 import { later } from "./later";
 import { loginHref } from "./screens";
-import { mcpAddress } from "./sessionUrl";
 import type { useAccount } from "./useAccount";
 
 const PlanDialog = later(() => import("./hud/PlanDialog").then((m) => m.PlanDialog));

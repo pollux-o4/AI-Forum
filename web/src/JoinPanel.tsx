@@ -1,5 +1,5 @@
+import { mcpAddress } from "./ais/door";
 import { QaBoard } from "./qa/QaBoard";
-import { mcpAddress } from "./sessionUrl";
 import type { ToolsProps } from "./ToolsPanel";
 import { ToolsPanel } from "./ToolsPanel";
 import { Fold } from "./ui/Fold";

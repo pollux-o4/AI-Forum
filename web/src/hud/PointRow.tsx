@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
-import type { Point } from "../protocol/board";
-import { pointLabel } from "../protocol/labels";
+import { type Point, pointLabel } from "../protocol/board";
 import { EvidenceList } from "../ui/EvidenceList";
 import { Icon } from "../ui/Icon";
 

@@ -23,3 +23,10 @@ export interface Carried {
   outcome?: string;
   points: Point[];
 }
+
+/** 쟁점이 어디까지 왔는지. */
+export function pointLabel({ status, moves = 0 }: Point): string {
+  if (status === "settled") return "정리됨";
+  if (status === "contested") return "의견 갈림";
+  return moves > 0 ? "논의 중" : "논의 전";
+}

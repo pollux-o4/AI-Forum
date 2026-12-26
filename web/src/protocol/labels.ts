@@ -1,30 +1,13 @@
 // 사용자에게 보이는 의정 용어의 단일 원본.
-import type { Point } from "./board";
 import type {
   CharacterActionState,
   ContributionKind,
-  ForumStage,
   Participant,
   ParticipantRole,
   QaItemStatus,
   QuestionKind,
   SpeechAct,
 } from "./forum";
-
-export const STAGE_LABELS: Record<ForumStage, string> = {
-  keynote: "개회",
-  presentation: "발표",
-  panel: "토론",
-  qa: "질의응답",
-};
-
-/** 아직 보지 못한 사람에게 이 순서에 무슨 일이 있는지. */
-export const STAGE_GUIDES: Record<ForumStage, string> = {
-  keynote: "사회자가 무엇을 결정할지 정리해요.",
-  presentation: "연사가 차례로 의견과 근거를 말해요.",
-  panel: "서로 반론하며 의견을 좁혀요.",
-  qa: "청중의 질문에 답하고 추천안을 정리해요.",
-};
 
 export const SPEECH_ACT_LABELS: Record<SpeechAct, string> = {
   frame: "개회",
@@ -76,13 +59,6 @@ export const QA_STATUS_LABELS: Record<QaItemStatus, string> = {
   deferred: "보류",
   merged: "통합됨",
 };
-
-/** 쟁점이 어디까지 왔는지. */
-export function pointLabel({ status, moves = 0 }: Point): string {
-  if (status === "settled") return "정리됨";
-  if (status === "contested") return "의견 갈림";
-  return moves > 0 ? "논의 중" : "논의 전";
-}
 
 /** 무엇을 중시하는 사람인지. 왜 의견이 다른지 알 수 있게 한다. */
 export const describeView = ({ role, perspective }: Participant): string =>

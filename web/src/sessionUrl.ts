@@ -38,6 +38,3 @@ export function saveMarkdown(sessionId: string, markdown: string): void {
   anchor.click();
   URL.revokeObjectURL(url);
 }
-
-/** 사용자의 AI 앱이 연결할 주소. */
-export const mcpAddress = (): string => `${window.location.origin}/mcp`;
