@@ -97,7 +97,7 @@ export function JobRow(props: JobRowProps) {
             onClick={job.failed ? props.onRetry : () => setAsking("redo")}
             className="btn"
           >
-            {job.failed ? "다시 시도" : stuck ? "다시 요청" : "수정 요청"}
+            {job.failed ? "다시 시도" : stuck ? "답하기" : "수정 요청"}
           </button>
         ) : null}
         {job.status === "reported" ? (
@@ -123,8 +123,8 @@ export function JobRow(props: JobRowProps) {
       </div>
       {asking === "redo" ? (
         <ReplyField
-          label={stuck ? "다시 요청할 내용" : "수정 요청 내용"}
-          placeholder={stuck ? "해결 방법" : "예: 둘째 날은 더 여유롭게 바꿔 줘"}
+          label={stuck ? "답할 내용" : "수정 요청 내용"}
+          placeholder={stuck ? "알려 줄 내용" : "예: 둘째 날은 더 여유롭게 바꿔 줘"}
           submitLabel="보내기"
           busy={busy}
           onSubmit={async (reason) => {
