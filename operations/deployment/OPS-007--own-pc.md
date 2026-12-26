@@ -1,6 +1,6 @@
 # OPS-007 · 내 PC에서 켜 두고 쓰는 절차
 
-관련 결정: `ADR-0028`, `ADR-0029`, `ADR-0031`, 관련 계약: `FORUM-014`
+관련 결정: `ADR-0028`, `ADR-0029`, `ADR-0031`, `ADR-0032`, 관련 계약: `FORUM-014`, `FORUM-015`
 
 ## 구성
 
@@ -20,7 +20,14 @@
 - `Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin`이 있어야 `claude`와 `codex`를 찾는다.
 - 접속 주소는 `tailscale serve --bg --https=<접속 포트> http://127.0.0.1:<앱 포트>`로 만든다. 내 Tailscale 기기에서만 열린다.
 - 로그아웃해도 켜 두려면 `loginctl enable-linger`가 켜져 있어야 한다.
-- `tailscale funnel`은 쓰지 않는다. 이 서버에는 로그인이 없어 인터넷에 열면 누구나 주인이 된다.
+- 앱 포트를 `tailscale funnel`로 열지 않는다. 이 서버에는 로그인이 없어 누구나 주인이 된다.
+
+## AI의 문
+클라우드에서 도는 AI(피클, 뮤즈)를 부를 때만 연다. 이 포트에는 AI가 쓰는 길만 있고 화면과 API는 없다.
+
+1. 서비스의 실행 줄에 `--ai-addr 127.0.0.1:18092 --ai-origin https://<PC이름>.<tailnet>.ts.net`을 더하고, `Environment=AIFORUM_CLIENT_IP_HEADER=X-Forwarded-For`를 적은 뒤 서비스를 다시 켠다.
+2. Tailscale 관리 화면에서 Funnel을 허용하고 `tailscale funnel --bg --https=443 http://127.0.0.1:18092`를 실행한다. 443을 쓰던 `tailscale serve`가 있으면 먼저 뺀다.
+3. 확인: 휴대폰의 Tailscale을 끄고 그 주소를 연다. 첫 화면이 나오지 않고 `404`여야 한다. 첫 화면이 나오면 바로 `tailscale funnel --https=443 off`를 실행한다.
 
 ## AI 로그인
 PC의 터미널에서 `claude auth login`, `codex login`을 직접 실행하고 첫 화면의 `다시 확인`을 누른다.
