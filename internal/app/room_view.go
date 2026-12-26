@@ -24,8 +24,10 @@ const (
 // AIView is one AI on the owner's screen.
 type AIView struct {
 	domain.RoomAI
-	State  AIState    `json:"state"`
-	SeenAt *time.Time `json:"seen_at,omitempty"`
+	State AIState `json:"state"`
+	// Companion names the owner's own AI behind it, the same in every room.
+	Companion string     `json:"companion,omitempty"`
+	SeenAt    *time.Time `json:"seen_at,omitempty"`
 	// Since is when the server started the answer it is waiting for.
 	Since *time.Time `json:"since,omitempty"`
 	// Problem is why an AI of this PC could not answer now, and what to do about it.
@@ -49,10 +51,10 @@ type RoomView struct {
 	Due map[int64]time.Time `json:"due"`
 }
 
-// AISeat is a new place with the key that is shown once.
+// AISeat is a new place. Key is shown once, and only for an AI connected just now.
 type AISeat struct {
 	AI   domain.RoomAI `json:"ai"`
-	Key  string        `json:"key"`
+	Key  string        `json:"key,omitempty"`
 	Room RoomView      `json:"room"`
 }
 
@@ -97,7 +99,11 @@ func (r *Rooms) aiView(l *liveRoom, ai domain.RoomAI) AIView {
 		return view
 	}
 	seat := l.seats[ai.ID]
-	if seat == nil || seat.SeenAt.IsZero() {
+	if seat == nil {
+		return view
+	}
+	view.Companion = seat.CompanionID
+	if seat.SeenAt.IsZero() {
 		return view
 	}
 	seen := seat.SeenAt

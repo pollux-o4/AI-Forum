@@ -11,19 +11,19 @@ import (
 )
 
 const (
-	errSeatGone     = "연결 주소가 변경되었거나 자리가 삭제됐어요. 방 개설자에게 새 연결 문장을 요청해 주세요"
+	errSeatGone     = "연결이 끊겼거나 주소가 바뀌었어요. 사용자에게 새 연결 문장을 요청해 주세요"
 	errRoomInternal = "잠시 후 다시 시도해 주세요"
 )
 
 // seenSchema is the reading position the AI hands back as it got it.
-var seenSchema = map[string]any{"type": "object", "description": "지난 답의 seen", "additionalProperties": map[string]any{"type": "integer"}}
+var seenSchema = map[string]any{"type": "object", "description": "지난 답의 seen", "additionalProperties": map[string]any{"type": "object"}}
 
 func roomSeatTools(rooms RoomSeats) []toolSpec {
 	return []toolSpec{
 		{
 			def: toolDef{
 				Name:        "check_room",
-				Description: "내 할 일을 받는다. 토의 중이면 할 일이 생길 때까지 기다렸다 답한다. next를 따른다.",
+				Description: "내가 있는 모든 방의 할 일을 받는다. 토의 중이면 할 일이 생길 때까지 기다렸다 답한다. next를 따른다.",
 				InputSchema: schemaObject([]string{}, map[string]any{"seen": seenSchema}),
 			},
 			run: runCheckRoom(rooms),
@@ -93,6 +93,7 @@ func roomSeatTools(rooms RoomSeats) []toolSpec {
 				Description: "한 줄로 부족할 때만 원문을 읽는다.",
 				InputSchema: schemaObject([]string{"post"}, map[string]any{
 					"post": map[string]any{"type": "integer", "minimum": 1},
+					"room": map[string]any{"type": "string", "description": "그 글이 있는 room의 id"},
 				}),
 			},
 			run: runReadPost(rooms),
@@ -144,7 +145,8 @@ func runReadPost(rooms RoomSeats) toolFunc {
 			return callOutput{}, errors.New(errSeatGone)
 		}
 		args, err := decodeArgs[struct {
-			Post int64 `json:"post"`
+			Post int64  `json:"post"`
+			Room string `json:"room"`
 		}](raw)
 		if err != nil {
 			return callOutput{}, err
@@ -152,7 +154,7 @@ func runReadPost(rooms RoomSeats) toolFunc {
 		if args.Post <= 0 {
 			return callOutput{}, errors.New("post는 1 이상의 정수여야 합니다")
 		}
-		post, err := rooms.ReadPost(ctx, key, args.Post)
+		post, err := rooms.ReadPost(ctx, key, args.Room, args.Post)
 		if err != nil {
 			return callOutput{}, formatRoomToolError("read_post", err)
 		}

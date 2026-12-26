@@ -41,6 +41,8 @@ func main() {
 	freePool := flag.Int("free-pool", 500, "credits all free accounts may spend together per day (0: no cap)")
 	personal := flag.Bool("personal", false, "one owner, this PC only, and its own Claude Code or Codex as the AIs (ADR-0028)")
 	hosts := flag.String("allow-host", "", "with -personal: other names of this server, separated by commas (pc.example.ts.net:8445)")
+	aiAddr := flag.String("ai-addr", "", "second listen address that serves only the owner's AIs, the one to open to the Internet (ADR-0032)")
+	aiOrigin := flag.String("ai-origin", "", "address where AIs in the cloud reach -ai-addr (https://pc.example.ts.net)")
 	trial := flag.Bool("trial", false, "mark every screen as the trial server, next to a stable one (ADR-0031)")
 	flag.Parse()
 
@@ -54,7 +56,7 @@ func main() {
 		}
 		return
 	}
-	opts := options{addr: *addr, dbPath: *dbPath, pace: *pace, freePool: *freePool, personal: *personal, hosts: *hosts, trial: *trial}
+	opts := options{addr: *addr, dbPath: *dbPath, pace: *pace, freePool: *freePool, personal: *personal, hosts: *hosts, trial: *trial, aiAddr: *aiAddr, aiOrigin: strings.TrimRight(*aiOrigin, "/")}
 	if err := serve(ctx, opts); err != nil {
 		log.Fatal(err)
 	}
@@ -67,6 +69,8 @@ type options struct {
 	personal     bool
 	hosts        string
 	trial        bool
+	aiAddr       string
+	aiOrigin     string
 }
 
 func serve(ctx context.Context, opts options) error {
@@ -132,7 +136,7 @@ func serve(ctx context.Context, opts options) error {
 	svc := app.NewServiceWithStore(store)
 	svc.SetOrchestrator(orch)
 
-	return listen(ctx, opts.addr, behindProxy(os.Getenv("AIFORUM_CLIENT_IP_HEADER"), httpadapter.NewHandlerWithOptions(svc, webui.DistFS(), httpadapter.HandlerOptions{
+	handlers := httpadapter.HandlerOptions{
 		Hub:          hub,
 		MCPHandler:   mcp.NewServer(guests, mcp.WithRateLimiter(mcpCalls)),
 		Presets:      toPresetDTOs(mock.Presets()),
@@ -146,10 +150,19 @@ func serve(ctx context.Context, opts options) error {
 		RoomMCP:      mcp.NewRoomServer(rooms, mcp.WithRateLimiter(mcpCalls)),
 		Identity:     signIn,
 		HostedReady:  hosted != nil,
+		AIOrigin:     opts.aiOrigin,
 		Trial:        opts.trial,
 		Personal:     own,
 		RoomStarters: mock.RoomStarters(),
-	})))
+	}
+	doors := []door{{opts.addr, httpadapter.NewHandlerWithOptions(svc, webui.DistFS(), handlers)}}
+	if opts.aiAddr != "" {
+		doors = append(doors, door{opts.aiAddr, httpadapter.NewAIHandler(handlers)})
+	}
+	for i := range doors {
+		doors[i].handler = behindProxy(os.Getenv("AIFORUM_CLIENT_IP_HEADER"), doors[i].handler)
+	}
+	return listen(ctx, doors...)
 }
 
 // hostedModels returns a nil interface when no provider is configured.
@@ -199,25 +212,42 @@ func signInFromEnv() (domain.IdentityProvider, domain.IdentityRemover, error) {
 	return supabase, remover, nil
 }
 
-func listen(ctx context.Context, addr string, handler http.Handler) error {
-	srv := &http.Server{Handler: handler, ReadHeaderTimeout: 5 * time.Second}
-	// 포트 0이면 빈 포트를 고르므로, 실제로 열린 주소를 알린다.
-	listener, err := (&net.ListenConfig{}).Listen(ctx, "tcp", addr)
-	if err != nil {
-		return err
-	}
-	log.Printf("AI-Forum listening on %s", listener.Addr())
+// door is one address and what answers there.
+type door struct {
+	addr    string
+	handler http.Handler
+}
 
-	failed := make(chan error, 1)
-	go func() { failed <- srv.Serve(listener) }()
+// listen serves every door until one fails or the server is asked to stop.
+func listen(ctx context.Context, doors ...door) error {
+	failed := make(chan error, len(doors))
+	var servers []*http.Server
+	defer func() {
+		shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		defer cancel()
+		for _, srv := range servers {
+			if err := srv.Shutdown(shutdownCtx); err != nil {
+				log.Printf("shut down: %v", err)
+			}
+		}
+	}()
+	for _, d := range doors {
+		// 포트 0이면 빈 포트를 고르므로, 실제로 열린 주소를 알린다.
+		listener, err := (&net.ListenConfig{}).Listen(ctx, "tcp", d.addr)
+		if err != nil {
+			return err
+		}
+		log.Printf("AI-Forum listening on %s", listener.Addr())
+		srv := &http.Server{Handler: d.handler, ReadHeaderTimeout: 5 * time.Second}
+		servers = append(servers, srv)
+		go func() { failed <- srv.Serve(listener) }()
+	}
 	select {
 	case err := <-failed:
 		return err
 	case <-ctx.Done():
 		log.Printf("shutting down AI-Forum...")
-		shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
-		defer cancel()
-		return srv.Shutdown(shutdownCtx)
+		return nil
 	}
 }
 

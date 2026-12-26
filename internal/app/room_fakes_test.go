@@ -15,6 +15,7 @@ type memRoomStore struct {
 	rooms      []domain.Room
 	posts      map[string][]domain.Post
 	seats      []domain.RoomSeat
+	ais        []domain.Companion
 	failAppend error
 }
 
@@ -104,16 +105,6 @@ func (m *memRoomStore) DropRoomSeat(_ context.Context, roomID, aiID string) erro
 	return nil
 }
 
-func (m *memRoomStore) RoomSeatByKey(_ context.Context, hash string) (domain.RoomSeat, error) {
-	defer m.lock()()
-	for _, s := range m.seats {
-		if s.KeyHash == hash {
-			return s, nil
-		}
-	}
-	return domain.RoomSeat{}, domain.ErrNotFound
-}
-
 func (m *memRoomStore) ListRoomSeats(_ context.Context, roomID string) ([]domain.RoomSeat, error) {
 	defer m.lock()()
 	return slices.DeleteFunc(slices.Clone(m.seats), func(s domain.RoomSeat) bool { return s.RoomID != roomID }), nil
@@ -129,6 +120,57 @@ func (m *memRoomStore) TouchRoomSeat(_ context.Context, seat domain.RoomSeat) er
 	return nil
 }
 
+func (m *memRoomStore) SeatsOfCompanion(_ context.Context, id string) ([]domain.RoomSeat, error) {
+	defer m.lock()()
+	return slices.DeleteFunc(slices.Clone(m.seats), func(s domain.RoomSeat) bool { return s.CompanionID != id }), nil
+}
+
+func (m *memRoomStore) CreateCompanion(_ context.Context, c domain.Companion) error {
+	defer m.lock()()
+	m.ais = append(m.ais, c)
+	return nil
+}
+
+func (m *memRoomStore) CompanionsOf(_ context.Context, ownerID string) ([]domain.Companion, error) {
+	defer m.lock()()
+	return slices.DeleteFunc(slices.Clone(m.ais), func(c domain.Companion) bool { return c.OwnerID != ownerID }), nil
+}
+
+func (m *memRoomStore) CompanionByKey(_ context.Context, hash string) (domain.Companion, error) {
+	defer m.lock()()
+	for _, c := range m.ais {
+		if c.KeyHash == hash {
+			return c, nil
+		}
+	}
+	return domain.Companion{}, domain.ErrNotFound
+}
+
+func (m *memRoomStore) editCompanion(id string, edit func(*domain.Companion)) error {
+	defer m.lock()()
+	for i := range m.ais {
+		if m.ais[i].ID == id {
+			edit(&m.ais[i])
+			return nil
+		}
+	}
+	return domain.ErrNotFound
+}
+
+func (m *memRoomStore) SetCompanionKey(_ context.Context, id, hash string) error {
+	return m.editCompanion(id, func(c *domain.Companion) { c.KeyHash, c.SeenAt = hash, time.Time{} })
+}
+
+func (m *memRoomStore) TouchCompanion(_ context.Context, id string, at time.Time) error {
+	return m.editCompanion(id, func(c *domain.Companion) { c.SeenAt = at })
+}
+
+func (m *memRoomStore) DeleteCompanion(_ context.Context, id string) error {
+	defer m.lock()()
+	m.ais = slices.DeleteFunc(m.ais, func(c domain.Companion) bool { return c.ID == id })
+	return nil
+}
+
 const roomOwner = "acct-1"
 
 // roomWorld is one room with named AIs and a clock that only moves when told to.
@@ -140,8 +182,8 @@ type roomWorld struct {
 	now    time.Time
 	roomID string
 	ids    map[string]string // name -> AI id
-	keys   map[string]string // name -> seat key
-	seen   map[string]domain.Seen
+	keys   map[string]string // name -> key
+	seen   map[string]SeenRooms
 	last   error
 	timeUp chan time.Time // sends when a held answer has waited long enough
 }
@@ -150,7 +192,7 @@ func newRoomWorld(t *testing.T) *roomWorld {
 	t.Helper()
 	w := &roomWorld{
 		t: t, ctx: context.Background(), store: newMemRoomStore(),
-		now: time.Date(2026, 12, 23, 9, 0, 0, 0, time.UTC), ids: map[string]string{}, keys: map[string]string{}, seen: map[string]domain.Seen{}, timeUp: make(chan time.Time),
+		now: time.Date(2026, 12, 23, 9, 0, 0, 0, time.UTC), ids: map[string]string{}, keys: map[string]string{}, seen: map[string]SeenRooms{}, timeUp: make(chan time.Time),
 	}
 	w.Rooms = NewRooms(w.store, nil, WithRoomClock(func() time.Time { return w.now }), WithRoomTimer(func(time.Duration) <-chan time.Time { return w.timeUp }))
 	room, err := w.Create(w.ctx, roomOwner, "여행")
@@ -200,7 +242,7 @@ func (w *roomWorld) todo(name string) []domain.Task {
 }
 
 // look remembers the reading position, as an app that is still in its run would.
-func (w *roomWorld) look(name string, seen domain.Seen) domain.Briefing {
+func (w *roomWorld) look(name string, seen SeenRooms) Work {
 	w.t.Helper()
 	b, err := w.Check(w.ctx, w.keys[name], Look{Seen: seen})
 	w.must(err)

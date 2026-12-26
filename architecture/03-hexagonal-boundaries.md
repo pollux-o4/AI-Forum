@@ -52,6 +52,7 @@ flowchart TD
   Sync["sync/ (WS · Snapshot · Preload)"]
   Hud["hud/ (Timeline · Mode · Popover)"]
   Qa["qa/ (Q&A Board · Upvote)"]
+  Ais["ais/ (내 AI 연결 · 목록)"]
   Room["room/ (개인 AI의 방)"]
   Lobby["lobby/ (첫 화면 · 로그인)"]
   Ui["ui/ (Shared Parts Leaf)"]
@@ -74,6 +75,11 @@ flowchart TD
   Room --> Proto
   Room --> Ui
   Room --> Hud
+  Room --> Ais
+  Lobby --> Ais
+  Ais --> Hud
+  Ais --> Ui
+  Ais --> Proto
   Lobby --> Proto
   Lobby --> Ui
   Lobby --> Hud
@@ -84,7 +90,8 @@ flowchart TD
 - `stage/`는 `react`, `react-dom`, `hud/`, `qa/`, `room/`, `lobby/`, `sync/`를 import하지 않는다.
 - `sync/`는 `react`, `stage/`, `hud/`, `qa/`, `room/`, `lobby/`를 import하지 않는다.
 - `hud/`와 `qa/`는 서로 및 `room/`, `lobby/`, `stage/`, `sync/`를 직접 import하지 않는다.
-- `room/`과 `lobby/`는 `hud/`의 공용 창만 쓰고 서로 및 `stage/`, `qa/`, `sync/`를 직접 import하지 않는다.
+- `ais/`는 로비와 방이 함께 쓰는 내 AI 화면이다. `hud/`의 공용 창만 쓰고 `room/`, `lobby/`, `stage/`, `qa/`, `sync/`를 import하지 않는다.
+- `room/`과 `lobby/`는 `hud/`의 공용 창과 `ais/`만 쓰고 서로 및 `stage/`, `qa/`, `sync/`를 직접 import하지 않는다.
 - `ui/`는 `hud/`·`qa/`·`room/`·`lobby/`·`App.tsx`가 함께 쓰는 화면 부품이며, `protocol/`을 포함한 다른 `src/*` 폴더를 import하지 않는다.
 
 ---

@@ -48,7 +48,7 @@ func roomSteps(t *testing.T) steps {
 		w.answer("뮤즈", Submission{Gist: "정리", Brief: tripBrief(w, "제주도")})
 		w.must(w.last)
 	}
-	var received domain.Briefing
+	var received Work
 	jobTitle := func(name string) string {
 		todo := w.todo(name)
 		if len(todo) == 0 || todo[0].Job == nil {
@@ -94,7 +94,7 @@ func roomSteps(t *testing.T) steps {
 		"{}은 자리에서 기다린다": func(a []string) { expect(t, a[0], w.look(a[0], nil).Next, domain.NextWait) },
 		"{}은 돌아가도 된다":   func(a []string) { expect(t, a[0], w.look(a[0], nil).Next, domain.NextDone) },
 		"{}이 기다리는 동안 {}가 의견 {}를 낸다": func(a []string) {
-			held := make(chan domain.Briefing)
+			held := make(chan Work)
 			go func() {
 				b, _ := w.Check(w.ctx, w.keys[a[0]], Look{Wait: true})
 				held <- b
@@ -236,28 +236,6 @@ func TestForum007BellRingsAgainOnlyForForgottenWork(t *testing.T) {
 	}
 }
 
-func TestForum007KeyIsTheOnlyWayIn(t *testing.T) {
-	w := newRoomWorld(t)
-	w.invite("피클", "뮤즈")
-	old := w.keys["피클"]
-	fresh, err := w.RenewKey(w.ctx, roomOwner, w.roomID, w.ids["피클"])
-	w.must(err)
-	if _, err := w.Check(w.ctx, old, Look{}); !errors.Is(err, domain.ErrNotFound) {
-		t.Fatalf("바꾼 뒤에도 이전 열쇠가 통한다: %v", err)
-	}
-	if _, err := w.Check(w.ctx, fresh.Key, Look{}); err != nil {
-		t.Fatal(err)
-	}
-	_, err = w.RemoveAI(w.ctx, roomOwner, w.roomID, w.ids["피클"])
-	w.must(err)
-	if _, err := w.Check(w.ctx, fresh.Key, Look{}); !errors.Is(err, domain.ErrNotFound) {
-		t.Fatalf("나간 AI의 열쇠가 통한다: %v", err)
-	}
-	if _, err := w.View(w.ctx, "acct-2", w.roomID); !errors.Is(err, domain.ErrNotFound) {
-		t.Fatalf("남의 방이 보인다: %v", err)
-	}
-}
-
 func TestForum007SecretOpinionCannotBeRead(t *testing.T) {
 	w := newRoomWorld(t)
 	w.invite("피클", "뮤즈")
@@ -265,11 +243,11 @@ func TestForum007SecretOpinionCannotBeRead(t *testing.T) {
 	w.answer("피클", Submission{Gist: "제주도", Body: "바다가 좋다"})
 	w.must(w.last)
 	seq := w.ask().Opinions[0].Seq
-	if post, err := w.ReadPost(w.ctx, w.keys["뮤즈"], seq); err == nil {
+	if post, err := w.ReadPost(w.ctx, w.keys["뮤즈"], "", seq); err == nil {
 		t.Fatalf("아직 비밀인 의견을 읽었다: %+v", post)
 	}
 	w.answer("뮤즈", Submission{Gist: "부산"})
-	if post, err := w.ReadPost(w.ctx, w.keys["뮤즈"], seq); err != nil || post.Body != "바다가 좋다" {
+	if post, err := w.ReadPost(w.ctx, w.keys["뮤즈"], "", seq); err != nil || post.Body != "바다가 좋다" {
 		t.Fatalf("모두 낸 뒤에도 읽지 못했다: %+v %v", post, err)
 	}
 }

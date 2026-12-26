@@ -53,6 +53,7 @@ type seatPageData struct {
 	Title   string
 	Key     string
 	You     string
+	Room    app.RoomRef
 	Todo    []seatTaskView
 	Post    *seatPostView
 	Error   string
@@ -73,7 +74,7 @@ func (h *apiHandler) registerSeatRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /seat/{key}/bell", h.handleSeatBell)
 	mux.HandleFunc("GET /seat/{key}", h.handleSeatGet)
 	mux.HandleFunc("POST /seat/{key}", h.handleSeatPost)
-	mux.HandleFunc("GET /seat/{key}/posts/{seq}", h.handleSeatReadPost)
+	mux.HandleFunc("GET /seat/{key}/{room}/posts/{seq}", h.handleSeatReadPost)
 }
 
 func setSeatHeaders(w http.ResponseWriter) {
@@ -149,7 +150,7 @@ func (h *apiHandler) handleSeatReadPost(w http.ResponseWriter, r *http.Request) 
 		renderSeatPage(w, http.StatusBadRequest, seatPageData{Title: "잘못된 요청", Key: key, Error: "글 번호가 올바르지 않습니다."})
 		return
 	}
-	post, err := h.opts.Rooms.ReadPost(r.Context(), key, seq)
+	post, err := h.opts.Rooms.ReadPost(r.Context(), key, r.PathValue("room"), seq)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			renderSeatPage(w, http.StatusNotFound, seatPageData{Title: "자리를 찾을 수 없어요", Missing: true})
@@ -234,7 +235,7 @@ func (h *apiHandler) renderSeatRejection(w http.ResponseWriter, r *http.Request,
 	renderSeatPage(w, http.StatusUnprocessableEntity, buildSeatPageData(publicURL(r), key, briefing, msg, duty, draft))
 }
 
-func buildSeatPageData(origin, key string, b domain.Briefing, errMsg, draftDuty string, draft seatDraft) seatPageData {
+func buildSeatPageData(origin, key string, b app.Work, errMsg, draftDuty string, draft seatDraft) seatPageData {
 	todo := make([]seatTaskView, 0, len(b.Todo))
 	for _, t := range b.Todo {
 		tv := seatTaskView{Task: t, DoLabel: dutyLabel(t.Do)}
@@ -243,10 +244,15 @@ func buildSeatPageData(origin, key string, b domain.Briefing, errMsg, draftDuty 
 		}
 		todo = append(todo, tv)
 	}
+	var room app.RoomRef
+	if b.Room != nil {
+		room = *b.Room
+	}
 	return seatPageData{
 		Title:   b.You + "의 자리",
 		Key:     key,
 		You:     b.You,
+		Room:    room,
 		Todo:    todo,
 		Error:   errMsg,
 		Origin:  origin,

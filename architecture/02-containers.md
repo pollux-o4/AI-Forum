@@ -1,6 +1,6 @@
 # C2 · 실행 및 저장 단위 (Containers)
 
-관련 결정: `ADR-0007`, `ADR-0008`, `ADR-0010`, `ADR-0028`
+관련 결정: `ADR-0007`, `ADR-0008`, `ADR-0010`, `ADR-0028`, `ADR-0032`
 
 AI-Forum은 **단일 Go 바이너리 모듈러 모놀리스**(`ADR-0007`)로 실행되며, 로컬 PC 실행과 경량 원격 릴레이 배포를 동일한 바이너리로 지원한다.
 
@@ -15,7 +15,7 @@ flowchart LR
   subgraph Binary["aiforum 단일 Go 바이너리 (Modular Monolith)"]
     WebUI["Embedded Web SPA (Vite · React · Canvas2D)"]
     HTTP["HTTP / WS Adapter (/api, /ws, /seat, SPA)"]
-    MCP["MCP Adapter (/mcp, /mcp/room, stdio)"]
+    MCP["MCP Adapter (/mcp, /mcp/ai, stdio)"]
     App["App Core (오케스트레이터 · 빠른 분석 · 손님 자리 · 방 · 계정)"]
     Out["LLM · Billing · Identity Adapter"]
     Store["SQLite Adapter (modernc.org/sqlite)"]

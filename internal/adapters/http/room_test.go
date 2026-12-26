@@ -237,3 +237,35 @@ func TestForum008SeatRebutWaitAndRefresh(t *testing.T) {
 		t.Fatalf("반론을 받아들였는데 단계가 %s이다", got)
 	}
 }
+
+// 검증: FORUM-015. 인터넷에 여는 문에는 AI의 길만 있다. 어떤 이름으로 불러도 화면과 API는 없다.
+func Test_forum_015_the_public_door_serves_only_ais(t *testing.T) {
+	store := dbtest.Open(t, sqlite.Open)
+	accounts := app.NewAccounts(store, nil)
+	owner, err := accounts.Owner(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	rooms := app.NewRooms(store, nil)
+	made, err := rooms.Connect(t.Context(), owner.ID, "피클", "pickle")
+	if err != nil {
+		t.Fatal(err)
+	}
+	mcp := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusAccepted) })
+	public := NewAIHandler(HandlerOptions{Rooms: rooms, RoomMCP: mcp, Accounts: accounts, Personal: &Personal{Owner: owner}})
+	for path, want := range map[string]int{
+		"/seat/" + made.Key: http.StatusOK, "/seat/" + made.Key + "/bell": http.StatusNoContent, "/mcp/ai/" + made.Key: http.StatusAccepted,
+		"/": http.StatusNotFound, "/room": http.StatusNotFound, "/api/home": http.StatusNotFound, "/api/ais": http.StatusNotFound,
+		"/api/health": http.StatusNotFound, "/mcp": http.StatusNotFound, "/ws/sessions/s": http.StatusNotFound,
+	} {
+		for _, host := range []string{"localhost:18090", "pc.example.ts.net"} {
+			req := httptest.NewRequest(http.MethodGet, path, nil)
+			req.Host = host
+			rec := httptest.NewRecorder()
+			public.ServeHTTP(rec, req)
+			if rec.Code != want {
+				t.Errorf("%s (%s) = %d, want %d", path, host, rec.Code, want)
+			}
+		}
+	}
+}

@@ -199,7 +199,7 @@ const BriefingMaxRunes = MaxOpenAsks*(AskMaxRunes*(1+MaxNotes)+
 // repeats a full text, and never shows a round's answers while that round is still open.
 func (s *RoomState) Briefing(ai string, seen Seen, now time.Time) Briefing {
 	me, _ := s.AI(ai)
-	b := Briefing{Todo: []Task{}, Seen: Seen{}, Next: NextDone}
+	b := Briefing{Todo: []Task{}, Seen: Seen{}}
 	var latest int64
 	for ask, seq := range seen {
 		if a := s.FindAsk(ask); a != nil && a.Stage != AskClosed && seq >= ask && seq <= s.Seq {
@@ -214,13 +214,21 @@ func (s *RoomState) Briefing(ai string, seen Seen, now time.Time) Briefing {
 		b.Todo = append(b.Todo, s.task(d, ai, b.Seen[d.Ask]))
 		b.Seen[d.Ask] = s.Seq // a second duty of the same ask does not repeat the first one
 	}
-	switch {
-	case len(b.Todo) > 0:
-		b.Decided, b.Next = s.decisionsSince(latest), NextWork
-	case s.stays(ai, now):
-		b.Next = NextWait
+	if b.Next = s.NextFor(ai, now); b.Next == NextWork {
+		b.Decided = s.decisionsSince(latest)
 	}
 	return b
+}
+
+// NextFor tells what the AI should do about this room now.
+func (s *RoomState) NextFor(ai string, now time.Time) NextStep {
+	switch {
+	case len(s.Duties(ai)) > 0:
+		return NextWork
+	case s.stays(ai, now):
+		return NextWait
+	}
+	return NextDone
 }
 
 // stays reports whether an AI without work should wait: its discussion goes on, and not long ago

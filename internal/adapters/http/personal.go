@@ -37,9 +37,10 @@ func (h *apiHandler) registerPersonalRoutes(mux *http.ServeMux) {
 		return map[string]any{"pc": h.opts.Personal.apps()}, nil
 	}))
 	mux.HandleFunc("POST /api/rooms/begin", asOwner(func(r *http.Request, owner string, req struct {
-		Question string `json:"question"`
+		Question string   `json:"question"`
+		AIs      []string `json:"ais"`
 	}) (any, error) {
-		return h.opts.Rooms.Begin(r.Context(), owner, req.Question)
+		return h.opts.Rooms.Begin(r.Context(), owner, req.Question, req.AIs...)
 	}))
 }
 

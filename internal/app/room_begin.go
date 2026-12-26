@@ -9,16 +9,16 @@ import (
 )
 
 // errNoCrew is shown when no AI of this PC can answer.
-const errNoCrew = domain.RoomError("지금 답할 수 있는 AI가 없어요. PC에서 로그인을 확인해 주세요")
+const errNoCrew = domain.RoomError("지금 답할 수 있는 AI가 없어요. PC에서 로그인하거나 내 AI를 연결해 주세요")
 
-// Begin opens a room for one question and asks it at once (FORUM-014). It leaves nothing behind when
-// the question cannot be asked.
-func (r *Rooms) Begin(ctx context.Context, ownerID, question string) (domain.Room, error) {
+// Begin opens a room for one question and asks it at once (FORUM-014), also to the owner's own AIs
+// named in guests (FORUM-015). It leaves nothing behind when the question cannot be asked.
+func (r *Rooms) Begin(ctx context.Context, ownerID, question string, guests ...string) (domain.Room, error) {
 	var crew []domain.RoomAI
 	if r.mates != nil {
 		crew = r.mates.Crew(ctx)
 	}
-	if len(crew) == 0 {
+	if len(crew)+len(guests) == 0 {
 		return domain.Room{}, errNoCrew
 	}
 	question = strings.TrimSpace(question)
@@ -31,7 +31,12 @@ func (r *Rooms) Begin(ctx context.Context, ownerID, question string) (domain.Roo
 	}
 	_, err = r.change(ctx, ownerID, room.ID, func(l *liveRoom) error {
 		for i := range crew {
-			if err := r.seat(ctx, l, &crew[i], newAccessKey()); err != nil {
+			if err := r.seat(ctx, l, &crew[i], domain.Companion{}); err != nil {
+				return err
+			}
+		}
+		for _, id := range guests {
+			if _, err := r.bring(ctx, l, id); err != nil {
 				return err
 			}
 		}

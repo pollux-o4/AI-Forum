@@ -17,8 +17,9 @@ func (h *apiHandler) registerRoomRoutes(mux *http.ServeMux) {
 		Title string `json:"title"`
 	}
 	type named struct {
-		Name string `json:"name"`
-		App  string `json:"app"`
+		Name      string `json:"name"`
+		App       string `json:"app"`
+		Companion string `json:"companion"` // an AI connected before; name and app are not needed then
 	}
 	type settings struct {
 		Title string `json:"title"`
@@ -61,10 +62,10 @@ func (h *apiHandler) registerRoomRoutes(mux *http.ServeMux) {
 		writeDone(w, rooms.Delete(r.Context(), account.ID, r.PathValue("id")))
 	})
 	mux.HandleFunc("POST /api/rooms/{id}/ais", asOwner(func(r *http.Request, owner string, req named) (any, error) {
+		if req.Companion != "" {
+			return rooms.Bring(r.Context(), owner, r.PathValue("id"), req.Companion)
+		}
 		return rooms.AddAI(r.Context(), owner, r.PathValue("id"), req.Name, req.App)
-	}))
-	mux.HandleFunc("POST /api/rooms/{id}/ais/{ai}/key", asOwner(func(r *http.Request, owner string, _ struct{}) (any, error) {
-		return rooms.RenewKey(r.Context(), owner, r.PathValue("id"), r.PathValue("ai"))
 	}))
 	mux.HandleFunc("DELETE /api/rooms/{id}/ais/{ai}", asOwner(func(r *http.Request, owner string, _ struct{}) (any, error) {
 		return rooms.RemoveAI(r.Context(), owner, r.PathValue("id"), r.PathValue("ai"))
@@ -81,7 +82,7 @@ func (h *apiHandler) registerRoomRoutes(mux *http.ServeMux) {
 	}))
 	mux.HandleFunc("GET /api/rooms/{id}/posts/{seq}/files/{n}", h.handleRoomFile)
 	mux.HandleFunc("GET /api/rooms/{id}/live", h.handleRoomLive)
-	h.registerSeatRoutes(mux)
+	h.registerCompanionRoutes(mux)
 }
 
 // roomAct is what the owner may send; the rest of a post is filled in by the server.

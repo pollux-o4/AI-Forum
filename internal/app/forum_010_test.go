@@ -245,10 +245,11 @@ func TestForum010Lobby(t *testing.T) {
 				}
 				t.Fatalf("목록에 %s이 없다", a[0])
 			},
-			"{}의 열쇠로 들어갈 수 없다": func(a []string) {
-				key := keysByAI[a[0]]
-				if _, err := rooms.Check(ctx, key, app.Look{}); !errors.Is(err, domain.ErrNotFound) {
-					t.Fatalf("want ErrNotFound for deleted AI key, got %v", err)
+			"{}은 그 방의 일을 받지 않는다": func(a []string) {
+				work, err := rooms.Check(ctx, keysByAI[a[0]], app.Look{})
+				must(t, err)
+				if work.Room != nil || len(work.Todo) > 0 {
+					t.Fatalf("지운 방의 일을 받았다: %+v", work)
 				}
 			},
 		}

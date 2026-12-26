@@ -37,8 +37,10 @@ type HandlerOptions struct {
 	Rooms    *app.Rooms
 	Lobby    *app.Lobby
 	// Removal opens DELETE /api/account (FORUM-011).
-	Removal  *app.AccountRemoval
-	RoomMCP  http.Handler            // where a room's AIs connect, at /mcp/room/{key}
+	Removal *app.AccountRemoval
+	RoomMCP http.Handler // where the owner's AIs connect, at /mcp/ai/{key}
+	// AIOrigin is where AIs in the cloud reach NewAIHandler. Empty: they use the address of the screen.
+	AIOrigin string
 	Identity domain.IdentityProvider // nil: no sign-in buttons
 	// HostedReady says a model provider is configured, so "engine": "hosted" is honoured.
 	HostedReady  bool
@@ -98,9 +100,7 @@ func NewHandlerWithOptions(svc *app.Service, staticFS fs.FS, opts HandlerOptions
 	if opts.Lobby != nil {
 		h.registerHomeRoutes(mux)
 	}
-	if opts.RoomMCP != nil {
-		mux.Handle("/mcp/room/{key}", opts.RoomMCP)
-	}
+	h.registerAIRoutes(mux)
 	if opts.Accounts != nil && opts.Identity != nil {
 		h.registerSignInRoutes(mux)
 	}

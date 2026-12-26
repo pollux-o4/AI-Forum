@@ -30,6 +30,10 @@ type accountView struct {
 	SignIn    []string         `json:"sign_in"`
 	// PC lists the AIs of this PC; null when the server is not a personal one.
 	PC []app.LocalApp `json:"pc"`
+	// AIs are the owner's own, each connected once.
+	AIs []domain.Companion `json:"ais"`
+	// AIOrigin is the address to give them; empty means the one this screen came from.
+	AIOrigin string `json:"ai_origin,omitempty"`
 }
 
 func (h *apiHandler) registerAccountRoutes(mux *http.ServeMux) {
@@ -49,6 +53,14 @@ func (h *apiHandler) accountView(ctx context.Context, account domain.Account) (a
 	if err != nil {
 		return accountView{}, err
 	}
+	ais := []domain.Companion{}
+	if h.opts.Rooms != nil {
+		known, err := h.opts.Rooms.Companions(ctx, account.ID)
+		if err != nil {
+			return accountView{}, err
+		}
+		ais = append(ais, known...)
+	}
 	signIn := []string{}
 	if h.opts.Identity != nil {
 		signIn = h.opts.Identity.Methods()
@@ -63,6 +75,8 @@ func (h *apiHandler) accountView(ctx context.Context, account domain.Account) (a
 		Email:     account.Email,
 		SignIn:    signIn,
 		PC:        h.opts.Personal.apps(),
+		AIs:       ais,
+		AIOrigin:  h.opts.AIOrigin,
 	}, nil
 }
 

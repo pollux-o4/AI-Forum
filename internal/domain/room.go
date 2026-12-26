@@ -131,14 +131,42 @@ type Room struct {
 	CreatedAt time.Time `json:"created_at"`
 }
 
-// RoomSeat is an AI's way in. ReadSeq is the last post it had seen when it last picked up work.
+// RoomSeat is an AI's place in one room. ReadSeq is the last post it had seen when it last picked up work.
 type RoomSeat struct {
-	RoomID  string
-	AIID    string
-	KeyHash string
-	ReadSeq int64
-	ReadAt  time.Time
-	SeenAt  time.Time
+	RoomID string
+	AIID   string
+	// CompanionID is who sits here. Empty: an AI the server answers for itself.
+	CompanionID string
+	ReadSeq     int64
+	ReadAt      time.Time
+	SeenAt      time.Time
+}
+
+// Companion is an AI outside this server that the owner connected once (FORUM-015). It keeps its own
+// memory, so it is the same one in every room.
+type Companion struct {
+	ID        string    `json:"id"`
+	OwnerID   string    `json:"-"`
+	Name      string    `json:"name"`
+	App       string    `json:"app"`
+	KeyHash   string    `json:"-"`
+	SeenAt    time.Time `json:"seen_at,omitzero"` // zero until its app called for the first time
+	CreatedAt time.Time `json:"-"`
+	Rooms     int       `json:"rooms"` // how many rooms it is in; filled when listed
+}
+
+// CompanionStore persists the owner's own AIs.
+type CompanionStore interface {
+	CreateCompanion(ctx context.Context, c Companion) error
+	// CompanionsOf lists the owner's AIs, first connected first.
+	CompanionsOf(ctx context.Context, ownerID string) ([]Companion, error)
+	CompanionByKey(ctx context.Context, keyHash string) (Companion, error)
+	// SetCompanionKey replaces the key, so the old one stops working and the AI counts as not seen yet.
+	SetCompanionKey(ctx context.Context, id, keyHash string) error
+	TouchCompanion(ctx context.Context, id string, seenAt time.Time) error
+	// DeleteCompanion removes it together with its seats.
+	DeleteCompanion(ctx context.Context, id string) error
+	SeatsOfCompanion(ctx context.Context, id string) ([]RoomSeat, error)
 }
 
 // RoomStore persists rooms, seats and the append-only log.
@@ -155,11 +183,10 @@ type RoomStore interface {
 	ListPosts(ctx context.Context, roomID string) ([]Post, error)
 	// PostAt returns one post with its full text.
 	PostAt(ctx context.Context, roomID string, seq int64) (Post, error)
-	// SaveRoomSeat adds the AI's seat or replaces its key.
+	// SaveRoomSeat adds the AI's seat.
 	SaveRoomSeat(ctx context.Context, seat RoomSeat) error
 	DropRoomSeat(ctx context.Context, roomID, aiID string) error
-	RoomSeatByKey(ctx context.Context, keyHash string) (RoomSeat, error)
 	ListRoomSeats(ctx context.Context, roomID string) ([]RoomSeat, error)
-	// TouchRoomSeat records a visit; it never changes the key.
+	// TouchRoomSeat records a visit.
 	TouchRoomSeat(ctx context.Context, seat RoomSeat) error
 }

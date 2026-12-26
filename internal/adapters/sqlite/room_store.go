@@ -144,17 +144,11 @@ func scanPost(row interface{ Scan(...any) error }) (domain.Post, error) {
 	return post, nil
 }
 
-// SaveRoomSeat adds the seat or replaces its key, clearing read progress and timestamps.
 func (s *Store) SaveRoomSeat(ctx context.Context, seat domain.RoomSeat) error {
 	_, err := s.db.ExecContext(ctx, `
-INSERT INTO room_seats (room_id, ai_id, key_hash, read_seq, read_at, seen_at)
-VALUES (?, ?, ?, 0, '', '')
-ON CONFLICT (room_id, ai_id) DO UPDATE SET
-	key_hash = excluded.key_hash,
-	read_seq = 0,
-	read_at = '',
-	seen_at = ''`,
-		seat.RoomID, seat.AIID, seat.KeyHash)
+INSERT INTO room_seats (room_id, ai_id, companion_id, read_seq, read_at, seen_at)
+VALUES (?, ?, NULLIF(?, ''), ?, ?, ?)`,
+		seat.RoomID, seat.AIID, seat.CompanionID, seat.ReadSeq, formatOptionalTime(seat.ReadAt), formatOptionalTime(seat.SeenAt))
 	if err != nil {
 		return fmt.Errorf("save room seat: %w", err)
 	}
@@ -168,23 +162,18 @@ func (s *Store) DropRoomSeat(ctx context.Context, roomID, aiID string) error {
 	return nil
 }
 
-func (s *Store) RoomSeatByKey(ctx context.Context, keyHash string) (domain.RoomSeat, error) {
-	row := s.db.QueryRowContext(ctx, `
-SELECT room_id, ai_id, key_hash, read_seq, read_at, seen_at FROM room_seats WHERE key_hash = ?`, keyHash)
-	seat, err := scanRoomSeat(row.Scan)
-	if errors.Is(err, sql.ErrNoRows) {
-		return domain.RoomSeat{}, domain.ErrNotFound
-	}
-	if err != nil {
-		return domain.RoomSeat{}, fmt.Errorf("query room seat by key: %w", err)
-	}
-	return seat, nil
+func (s *Store) ListRoomSeats(ctx context.Context, roomID string) ([]domain.RoomSeat, error) {
+	return s.seatsWhere(ctx, "room_id = ? ORDER BY ai_id", roomID)
 }
 
-func (s *Store) ListRoomSeats(ctx context.Context, roomID string) ([]domain.RoomSeat, error) {
+// SeatsOfCompanion lists where an AI sits, by room.
+func (s *Store) SeatsOfCompanion(ctx context.Context, id string) ([]domain.RoomSeat, error) {
+	return s.seatsWhere(ctx, "companion_id = ? ORDER BY room_id", id)
+}
+
+func (s *Store) seatsWhere(ctx context.Context, where string, arg string) ([]domain.RoomSeat, error) {
 	return queryAll(ctx, s.db, "room seats", `
-SELECT room_id, ai_id, key_hash, read_seq, read_at, seen_at FROM room_seats
-WHERE room_id = ? ORDER BY ai_id`, []any{roomID},
+SELECT room_id, ai_id, COALESCE(companion_id, ''), read_seq, read_at, seen_at FROM room_seats WHERE `+where, []any{arg},
 		func(rows *sql.Rows) (domain.RoomSeat, error) { return scanRoomSeat(rows.Scan) })
 }
 
@@ -225,7 +214,7 @@ func scanRoomSeat(scan func(...any) error) (domain.RoomSeat, error) {
 		seat           domain.RoomSeat
 		readAt, seenAt string
 	)
-	if err := scan(&seat.RoomID, &seat.AIID, &seat.KeyHash, &seat.ReadSeq, &readAt, &seenAt); err != nil {
+	if err := scan(&seat.RoomID, &seat.AIID, &seat.CompanionID, &seat.ReadSeq, &readAt, &seenAt); err != nil {
 		return domain.RoomSeat{}, err
 	}
 	var err error

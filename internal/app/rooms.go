@@ -3,6 +3,7 @@ package app
 import (
 	"ai-forum/internal/domain"
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -22,9 +23,15 @@ const (
 // ExampleApp marks an AI played by the RoomPlayer.
 const ExampleApp = "example"
 
+// RoomsStore is everything Rooms keeps.
+type RoomsStore interface {
+	domain.RoomStore
+	domain.CompanionStore
+}
+
 // Rooms is the use case behind every way into a room: screen, MCP, seat page and bell (ADR-0017).
 type Rooms struct {
-	store   domain.RoomStore
+	store   RoomsStore
 	events  domain.EventBroadcaster
 	players []RoomPlayer
 	mates   *LocalRoommates // the AIs of this PC; nil on a shared server
@@ -34,6 +41,8 @@ type Rooms struct {
 
 	mu    sync.Mutex
 	live  map[string]*liveRoom
+	bells map[string]chan struct{} // by companion; closed when one of its rooms changes
+	held  map[string]int           // answers held open, by companion
 	work  sync.WaitGroup
 	alive context.Context // ends every run when the server stops
 	quit  context.CancelFunc
@@ -64,8 +73,8 @@ func WithLocalRoommates(p LocalRoommates) RoomsOption {
 func WithRoomLimit(limit int) RoomsOption { return func(r *Rooms) { r.limit = limit } }
 
 // NewRooms constructs Rooms. A nil events sends nothing to open screens.
-func NewRooms(store domain.RoomStore, events domain.EventBroadcaster, opts ...RoomsOption) *Rooms {
-	r := &Rooms{store: store, events: events, now: time.Now, after: time.After, live: make(map[string]*liveRoom), limit: maxRoomsPerAccount}
+func NewRooms(store RoomsStore, events domain.EventBroadcaster, opts ...RoomsOption) *Rooms {
+	r := &Rooms{store: store, events: events, now: time.Now, after: time.After, live: make(map[string]*liveRoom), bells: make(map[string]chan struct{}), held: make(map[string]int), limit: maxRoomsPerAccount}
 	r.alive, r.quit = context.WithCancel(context.Background())
 	for _, opt := range opts {
 		opt(r)
@@ -147,8 +156,7 @@ func (r *Rooms) Delete(ctx context.Context, ownerID, roomID string) error {
 		}
 		l.loaded = false
 		l.cancelRuns(nil)
-		close(l.changed)
-		l.changed = make(chan struct{})
+		r.rouse(l)
 		r.forget(roomID, l)
 		return nil
 	})
@@ -191,60 +199,57 @@ func (r *Rooms) Configure(ctx context.Context, ownerID, roomID, rawTitle string,
 	})
 }
 
-// AddAI makes a place for an AI. The returned key is its address; only the hash is stored.
-// Example AIs leave when the first real one comes, so invented opinions never mix with real work.
+// AddAI brings in an AI the server answers for itself, or connects a new one of the owner's and
+// brings that in. Only a new connection has a key.
 func (r *Rooms) AddAI(ctx context.Context, ownerID, roomID, name, appName string) (AISeat, error) {
-	seat := AISeat{AI: domain.RoomAI{Name: strings.TrimSpace(name), App: truncateChars(appName, aiNameMaxRunes)}, Key: newAccessKey()}
-	view, err := r.change(ctx, ownerID, roomID, func(l *liveRoom) error {
-		if r.mates != nil {
-			if mate, ok := r.mates.Join(appName, l.state.AIs); ok {
-				seat.AI = mate
+	ai := domain.RoomAI{Name: strings.TrimSpace(name), App: truncateChars(appName, aiNameMaxRunes)}
+	if r.playerOf(ai) != nil {
+		view, err := r.change(ctx, ownerID, roomID, func(l *liveRoom) error {
+			if r.mates != nil {
+				if mate, ok := r.mates.Join(appName, l.state.AIs); ok {
+					ai = mate
+				}
 			}
-		}
-		if err := r.seat(ctx, l, &seat.AI, seat.Key); err != nil {
-			return err
-		}
-		if appName == ExampleApp {
-			return nil
-		}
-		return r.dropAIs(ctx, l, func(ai domain.RoomAI) bool { return ai.App == ExampleApp })
-	})
-	seat.Room = view
-	return seat, err
+			return r.seat(ctx, l, &ai, domain.Companion{})
+		})
+		return AISeat{AI: ai, Room: view}, err
+	}
+	made, err := r.Connect(ctx, ownerID, name, appName)
+	if err != nil {
+		return AISeat{}, err
+	}
+	seat, err := r.Bring(ctx, ownerID, roomID, made.AI.ID)
+	if err != nil {
+		return AISeat{}, errors.Join(err, r.store.DeleteCompanion(context.WithoutCancel(ctx), made.AI.ID))
+	}
+	seat.Key = made.Key
+	return seat, nil
 }
 
 // seat gives the AI its id and its place.
-func (r *Rooms) seat(ctx context.Context, l *liveRoom, ai *domain.RoomAI, key string) error {
-	if n := utf8.RuneCountInString(ai.Name); n < 1 || n > aiNameMaxRunes {
-		return domain.RoomError("AI 이름은 1자 이상 20자 이하로 입력해 주세요")
+// Example AIs leave when the first real one comes, so invented opinions never mix with real work.
+func (r *Rooms) seat(ctx context.Context, l *liveRoom, ai *domain.RoomAI, who domain.Companion) error {
+	if err := checkAIName(ai.Name); err != nil {
+		return err
 	}
 	// AIs read ids at every organizing turn, so an id is the short number of its join post.
 	ai.ID = fmt.Sprintf("a%d", l.state.Seq+1)
-	return r.commitWithSeat(ctx, l, domain.RoomSeat{RoomID: l.room.ID, AIID: ai.ID, KeyHash: hashKey(key)},
+	err := r.commitWithSeat(ctx, l, domain.RoomSeat{RoomID: l.room.ID, AIID: ai.ID, CompanionID: who.ID, SeenAt: who.SeenAt},
 		domain.Post{Kind: domain.PostJoin, From: domain.FromUser, AI: ai})
+	if err != nil || ai.App == ExampleApp {
+		return err
+	}
+	return r.dropAIs(ctx, l, func(ai domain.RoomAI) bool { return ai.App == ExampleApp })
 }
 
-// RenewKey replaces a lost or leaked key. The old address stops working at once.
-func (r *Rooms) RenewKey(ctx context.Context, ownerID, roomID, aiID string) (AISeat, error) {
-	seat := AISeat{Key: newAccessKey()}
-	view, err := r.change(ctx, ownerID, roomID, func(l *liveRoom) error {
-		ai, ok := l.state.AI(aiID)
-		if !ok {
-			return domain.ErrNotFound
-		}
-		seat.AI = ai
-		next := domain.RoomSeat{RoomID: roomID, AIID: aiID, KeyHash: hashKey(seat.Key)}
-		if err := r.store.SaveRoomSeat(ctx, next); err != nil {
-			return err
-		}
-		l.seats[aiID] = &next
-		return nil
-	})
-	seat.Room = view
-	return seat, err
+func checkAIName(name string) error {
+	if n := utf8.RuneCountInString(name); n < 1 || n > aiNameMaxRunes {
+		return domain.RoomError("AI 이름은 1자 이상 20자 이하로 입력해 주세요")
+	}
+	return nil
 }
 
-// RemoveAI takes the AI out. Its key stops working and its work waits for the user.
+// RemoveAI takes the AI out of this room only. Its work here waits for the user.
 func (r *Rooms) RemoveAI(ctx context.Context, ownerID, roomID, aiID string) (RoomView, error) {
 	return r.change(ctx, ownerID, roomID, func(l *liveRoom) error {
 		if _, ok := l.state.AI(aiID); !ok {

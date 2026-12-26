@@ -12,15 +12,13 @@ import (
 // liveRoom is one room kept in memory: the log applied so far, without the long texts, which stay
 // in the store until someone asks. It can be dropped at any time, because enter rebuilds it.
 type liveRoom struct {
-	mu      sync.Mutex
-	loaded  bool
-	room    domain.Room
-	state   domain.RoomState
-	seats   map[string]*domain.RoomSeat // by AI id
-	changed chan struct{}               // closed at every change, to release waiting bells
-	told    int64                       // open screens know the room up to this post
-	held    map[string]int              // answers held open, by AI id
-	runs    map[string]*roomRun         // answers the server is waiting for, by AI id
+	mu     sync.Mutex
+	loaded bool
+	room   domain.Room
+	state  domain.RoomState
+	seats  map[string]*domain.RoomSeat // by AI id
+	told   int64                       // open screens know the room up to this post
+	runs   map[string]*roomRun         // answers the server is waiting for, by AI id
 }
 
 // enter returns the room locked, loaded and with overdue waiting settled.
@@ -31,7 +29,7 @@ func (r *Rooms) enter(ctx context.Context, roomID string) (*liveRoom, error) {
 		if len(r.live) >= liveRoomLimit {
 			r.dropQuietRooms()
 		}
-		l = &liveRoom{changed: make(chan struct{}), held: make(map[string]int), runs: make(map[string]*roomRun)}
+		l = &liveRoom{runs: make(map[string]*roomRun)}
 		r.live[roomID] = l
 	}
 	r.mu.Unlock()
@@ -179,8 +177,7 @@ func (r *Rooms) commit(ctx context.Context, l *liveRoom, posts ...domain.Post) e
 		return err
 	}
 	if len(added) > 0 {
-		close(l.changed)
-		l.changed = make(chan struct{})
+		r.rouse(l)
 		r.wake(l)
 	}
 	return nil
@@ -221,6 +218,7 @@ func (r *Rooms) commitWithSeat(ctx context.Context, l *liveRoom, seat domain.Roo
 		return err
 	}
 	l.seats[seat.AIID] = &seat
+	r.rouse(l)
 	return nil
 }
 

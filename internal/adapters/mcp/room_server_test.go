@@ -7,6 +7,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -19,30 +20,30 @@ type fakeRoomSeats struct {
 	gotLook  app.Look
 	gotSub   app.Submission
 	gotSeq   int64
-	checkFn  func(ctx context.Context, key string, look app.Look) (domain.Briefing, error)
-	submitFn func(ctx context.Context, key string, s app.Submission) (domain.Briefing, error)
+	checkFn  func(ctx context.Context, key string, look app.Look) (app.Work, error)
+	submitFn func(ctx context.Context, key string, s app.Submission) (app.Work, error)
 	readFn   func(ctx context.Context, key string, seq int64) (domain.Post, error)
 }
 
-func (f *fakeRoomSeats) Check(ctx context.Context, key string, look app.Look) (domain.Briefing, error) {
+func (f *fakeRoomSeats) Check(ctx context.Context, key string, look app.Look) (app.Work, error) {
 	f.gotKey = key
 	f.gotLook = look
 	if f.checkFn != nil {
 		return f.checkFn(ctx, key, look)
 	}
-	return domain.Briefing{You: "피클", Todo: []domain.Task{}}, nil
+	return app.Work{Briefing: domain.Briefing{You: "피클", Todo: []domain.Task{}}}, nil
 }
 
-func (f *fakeRoomSeats) Submit(ctx context.Context, key string, s app.Submission) (domain.Briefing, error) {
+func (f *fakeRoomSeats) Submit(ctx context.Context, key string, s app.Submission) (app.Work, error) {
 	f.gotKey = key
 	f.gotSub = s
 	if f.submitFn != nil {
 		return f.submitFn(ctx, key, s)
 	}
-	return domain.Briefing{You: "피클", Todo: []domain.Task{}}, nil
+	return app.Work{Briefing: domain.Briefing{You: "피클", Todo: []domain.Task{}}}, nil
 }
 
-func (f *fakeRoomSeats) ReadPost(ctx context.Context, key string, seq int64) (domain.Post, error) {
+func (f *fakeRoomSeats) ReadPost(ctx context.Context, key, _ string, seq int64) (domain.Post, error) {
 	f.gotKey = key
 	f.gotSeq = seq
 	if f.readFn != nil {
@@ -54,8 +55,8 @@ func (f *fakeRoomSeats) ReadPost(ctx context.Context, key string, seq int64) (do
 func postRoomRPC(t *testing.T, handler http.Handler, path string, payload map[string]any) rpcResponse {
 	t.Helper()
 	mux := http.NewServeMux()
-	mux.Handle("/mcp/room/{key}", handler)
-	mux.Handle("/mcp/room/", handler)
+	mux.Handle("/mcp/ai/{key}", handler)
+	mux.Handle("/mcp/ai/", handler)
 	raw, err := json.Marshal(payload)
 	if err != nil {
 		t.Fatalf("marshal rpc: %v", err)
@@ -82,7 +83,7 @@ func TestForum007RoomToolsListAndSize(t *testing.T) {
 		}
 	}
 	h := NewRoomServer(&fakeRoomSeats{})
-	resp := postRoomRPC(t, h, "/mcp/room/secret-1", map[string]any{
+	resp := postRoomRPC(t, h, "/mcp/ai/secret-1", map[string]any{
 		"jsonrpc": "2.0",
 		"id":      1,
 		"method":  "tools/list",
@@ -120,7 +121,7 @@ func TestForum007RoomKeyPassedAndInvalidKey(t *testing.T) {
 	fake := &fakeRoomSeats{}
 	h := NewRoomServer(fake)
 
-	resp := postRoomRPC(t, h, "/mcp/room/"+secret, map[string]any{
+	resp := postRoomRPC(t, h, "/mcp/ai/"+secret, map[string]any{
 		"jsonrpc": "2.0",
 		"id":      2,
 		"method":  "tools/call",
@@ -133,10 +134,10 @@ func TestForum007RoomKeyPassedAndInvalidKey(t *testing.T) {
 		t.Fatalf("gotKey=%q want %q", fake.gotKey, secret)
 	}
 
-	fake.checkFn = func(context.Context, string, app.Look) (domain.Briefing, error) {
-		return domain.Briefing{}, domain.ErrNotFound
+	fake.checkFn = func(context.Context, string, app.Look) (app.Work, error) {
+		return app.Work{}, domain.ErrNotFound
 	}
-	resp = postRoomRPC(t, h, "/mcp/room/"+secret, map[string]any{
+	resp = postRoomRPC(t, h, "/mcp/ai/"+secret, map[string]any{
 		"jsonrpc": "2.0",
 		"id":      3,
 		"method":  "tools/call",
@@ -152,7 +153,7 @@ func TestForum007RoomKeyPassedAndInvalidKey(t *testing.T) {
 		t.Fatalf("error leaked seat key: %q", res.Content[0].Text)
 	}
 
-	resp = postRoomRPC(t, h, "/mcp/room/", map[string]any{
+	resp = postRoomRPC(t, h, "/mcp/ai/", map[string]any{
 		"jsonrpc": "2.0",
 		"id":      4,
 		"method":  "tools/call",
@@ -168,12 +169,12 @@ func TestForum007RoomKeyPassedAndInvalidKey(t *testing.T) {
 func TestForum007RoomErrorsMaskInternal(t *testing.T) {
 	const secret = "seat-secret-999"
 	fake := &fakeRoomSeats{
-		submitFn: func(context.Context, string, app.Submission) (domain.Briefing, error) {
-			return domain.Briefing{}, errors.New("pq: connection refused password=leak")
+		submitFn: func(context.Context, string, app.Submission) (app.Work, error) {
+			return app.Work{}, errors.New("pq: connection refused password=leak")
 		},
 	}
 	h := NewRoomServer(fake)
-	resp := postRoomRPC(t, h, "/mcp/room/"+secret, map[string]any{
+	resp := postRoomRPC(t, h, "/mcp/ai/"+secret, map[string]any{
 		"jsonrpc": "2.0",
 		"id":      5,
 		"method":  "tools/call",
@@ -189,10 +190,10 @@ func TestForum007RoomErrorsMaskInternal(t *testing.T) {
 		t.Fatalf("expected masked internal error, got %+v", res)
 	}
 
-	fake.submitFn = func(context.Context, string, app.Submission) (domain.Briefing, error) {
-		return domain.Briefing{}, domain.RoomError("한 줄 결론을 적어 주세요")
+	fake.submitFn = func(context.Context, string, app.Submission) (app.Work, error) {
+		return app.Work{}, domain.RoomError("한 줄 결론을 적어 주세요")
 	}
-	resp = postRoomRPC(t, h, "/mcp/room/"+secret, map[string]any{
+	resp = postRoomRPC(t, h, "/mcp/ai/"+secret, map[string]any{
 		"jsonrpc": "2.0",
 		"id":      6,
 		"method":  "tools/call",
@@ -214,22 +215,22 @@ func TestForum007RoomToolArguments(t *testing.T) {
 		tool      string
 		arguments any
 		hasArgs   bool
-		wantSeen  domain.Seen
+		wantSeen  app.SeenRooms
 		wantOn    int64
 	}{
 		{
 			name:      "check_room_seen_object",
 			tool:      "check_room",
-			arguments: map[string]any{"seen": map[string]any{"1": 4}},
+			arguments: map[string]any{"seen": map[string]any{"r": map[string]any{"1": 4}}},
 			hasArgs:   true,
-			wantSeen:  domain.Seen{1: 4},
+			wantSeen:  app.SeenRooms{"r": {1: 4}},
 		},
 		{
 			name:      "check_room_seen_json_string",
 			tool:      "check_room",
-			arguments: map[string]any{"seen": `{"1":4}`},
+			arguments: map[string]any{"seen": `{"r":{"1":4}}`},
 			hasArgs:   true,
-			wantSeen:  domain.Seen{1: 4},
+			wantSeen:  app.SeenRooms{"r": {1: 4}},
 		},
 		{
 			name:    "check_room_no_arguments",
@@ -239,9 +240,9 @@ func TestForum007RoomToolArguments(t *testing.T) {
 		{
 			name:      "submit_work_on_and_seen",
 			tool:      "submit_work",
-			arguments: map[string]any{"duty": "1.rebut", "on": 2, "gist": "반론", "seen": map[string]any{"1": 3}},
+			arguments: map[string]any{"duty": "1.rebut", "on": 2, "gist": "반론", "seen": map[string]any{"r": map[string]any{"1": 3}}},
 			hasArgs:   true,
-			wantSeen:  domain.Seen{1: 3},
+			wantSeen:  app.SeenRooms{"r": {1: 3}},
 			wantOn:    2,
 		},
 	}
@@ -253,7 +254,7 @@ func TestForum007RoomToolArguments(t *testing.T) {
 			if tc.hasArgs {
 				params["arguments"] = tc.arguments
 			}
-			resp := postRoomRPC(t, h, "/mcp/room/seat-key", map[string]any{
+			resp := postRoomRPC(t, h, "/mcp/ai/seat-key", map[string]any{
 				"jsonrpc": "2.0",
 				"id":      1,
 				"method":  "tools/call",
@@ -275,13 +276,8 @@ func TestForum007RoomToolArguments(t *testing.T) {
 			if want := tc.tool == "check_room"; gotLook.Wait != want {
 				t.Fatalf("Wait=%v want %v", gotLook.Wait, want)
 			}
-			if len(gotLook.Seen) != len(tc.wantSeen) {
+			if !reflect.DeepEqual(gotLook.Seen, tc.wantSeen) {
 				t.Fatalf("seen=%v want %v", gotLook.Seen, tc.wantSeen)
-			}
-			for k, v := range tc.wantSeen {
-				if gotLook.Seen[k] != v {
-					t.Fatalf("seen[%d]=%d want %d", k, gotLook.Seen[k], v)
-				}
 			}
 		})
 	}

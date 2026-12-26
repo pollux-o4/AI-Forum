@@ -1,13 +1,5 @@
 package sqlite
 
-import (
-	"context"
-	"database/sql"
-	"errors"
-	"fmt"
-	"time"
-)
-
 type migration struct {
 	version int
 	name    string
@@ -345,51 +337,46 @@ ALTER TABLE proceedings DROP COLUMN open_tradeoffs_json;
 ALTER TABLE proceedings DROP COLUMN spinoff_seed_topics_json;
 `,
 	},
-}
-
-// Migrate applies all pending versioned schema migrations idempotently.
-func (s *Store) Migrate(ctx context.Context) error {
-	const createTable = `
-CREATE TABLE IF NOT EXISTS schema_migrations (
-	version INTEGER PRIMARY KEY,
+	{
+		version: 8,
+		name:    "one_connection_per_ai",
+		// A key used to belong to a seat. Every AI connected so far keeps its key as its own.
+		sql: `
+CREATE TABLE companions (
+	id TEXT PRIMARY KEY,
+	owner_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
 	name TEXT NOT NULL,
-	applied_at TEXT NOT NULL
-);`
-	if _, err := s.db.ExecContext(ctx, createTable); err != nil {
-		return fmt.Errorf("create schema_migrations table: %w", err)
-	}
+	app TEXT NOT NULL DEFAULT '',
+	key_hash TEXT NOT NULL UNIQUE,
+	seen_at TEXT NOT NULL DEFAULT '',
+	created_at TEXT NOT NULL
+);
+CREATE INDEX idx_companions_owner ON companions(owner_id, created_at);
+INSERT INTO companions (id, owner_id, name, app, key_hash, seen_at, created_at)
+SELECT 'ai-' || lower(hex(randomblob(13))), r.owner_id,
+	json_extract(p.post_json, '$.ai.name'), COALESCE(json_extract(p.post_json, '$.ai.app'), ''),
+	s.key_hash, s.seen_at, r.created_at
+FROM room_seats s
+JOIN rooms r ON r.id = s.room_id
+JOIN room_posts p ON p.room_id = s.room_id AND json_extract(p.post_json, '$.ai.id') = s.ai_id
+WHERE COALESCE(json_extract(p.post_json, '$.ai.app'), '') <> 'example'
+	AND COALESCE(json_extract(p.post_json, '$.ai.app'), '') NOT LIKE 'pc-%';
 
-	for _, m := range migrations {
-		var exists int
-		err := s.db.QueryRowContext(ctx, `SELECT 1 FROM schema_migrations WHERE version = ?`, m.version).Scan(&exists)
-		if err == nil {
-			continue
-		}
-		if !errors.Is(err, sql.ErrNoRows) {
-			return fmt.Errorf("check migration %d: %w", m.version, err)
-		}
-
-		tx, err := s.db.BeginTx(ctx, nil)
-		if err != nil {
-			return fmt.Errorf("begin migration %d: %w", m.version, err)
-		}
-		if _, err := tx.ExecContext(ctx, m.sql); err != nil {
-			_ = tx.Rollback()
-			return fmt.Errorf("apply migration %d (%s): %w", m.version, m.name, err)
-		}
-		if _, err := tx.ExecContext(
-			ctx,
-			`INSERT INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)`,
-			m.version,
-			m.name,
-			formatTime(time.Now().UTC()),
-		); err != nil {
-			_ = tx.Rollback()
-			return fmt.Errorf("record migration %d: %w", m.version, err)
-		}
-		if err := tx.Commit(); err != nil {
-			return fmt.Errorf("commit migration %d: %w", m.version, err)
-		}
-	}
-	return nil
+CREATE TABLE seats_by_companion (
+	room_id TEXT NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,
+	ai_id TEXT NOT NULL,
+	companion_id TEXT REFERENCES companions(id) ON DELETE CASCADE,
+	read_seq INTEGER NOT NULL DEFAULT 0,
+	read_at TEXT NOT NULL DEFAULT '',
+	seen_at TEXT NOT NULL DEFAULT '',
+	PRIMARY KEY (room_id, ai_id)
+) WITHOUT ROWID;
+INSERT INTO seats_by_companion (room_id, ai_id, companion_id, read_seq, read_at, seen_at)
+SELECT s.room_id, s.ai_id, c.id, s.read_seq, s.read_at, s.seen_at
+FROM room_seats s LEFT JOIN companions c ON c.key_hash = s.key_hash;
+DROP TABLE room_seats;
+ALTER TABLE seats_by_companion RENAME TO room_seats;
+CREATE UNIQUE INDEX idx_room_seats_companion ON room_seats(companion_id, room_id);
+`,
+	},
 }

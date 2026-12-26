@@ -2,7 +2,10 @@ package sqlite
 
 import (
 	"context"
+	"database/sql"
 	"errors"
+	"fmt"
+	"path/filepath"
 	"reflect"
 	"testing"
 	"time"
@@ -111,42 +114,56 @@ func TestData004AppendPostsConflictIsAtomic(t *testing.T) {
 	}
 }
 
-func TestData004RoomSeatKeyRotation(t *testing.T) {
+// 검증: DATA-004, FORUM-015. 자리마다 있던 열쇠가 AI의 열쇠가 되고, 하던 일은 그대로 이어진다.
+func Test_forum_015_seats_connected_before_keep_their_key(t *testing.T) {
 	ctx := context.Background()
-	store, now := openRoomTestStore(t)
-
-	acc := domain.Account{ID: "acct-1", Plan: domain.PlanFree, Anchor: now, CreatedAt: now}
-	if err := store.CreateAccount(ctx, acc, "k1"); err != nil {
+	db, err := sql.Open("sqlite", filepath.Join(t.TempDir(), "old.db"))
+	if err != nil {
 		t.Fatal(err)
 	}
-	if err := store.CreateRoom(ctx, domain.Room{ID: "r1", OwnerID: acc.ID, Title: "Room", CreatedAt: now}); err != nil {
+	defer func() { _ = db.Close() }()
+	db.SetMaxOpenConns(1)
+	run := func(query string, args ...any) {
+		t.Helper()
+		if _, err := db.ExecContext(ctx, query, args...); err != nil {
+			t.Fatalf("%s: %v", query, err)
+		}
+	}
+	now := formatTime(time.Date(2026, 12, 26, 9, 0, 0, 0, time.UTC))
+	run(`CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, name TEXT NOT NULL, applied_at TEXT NOT NULL)`)
+	for _, m := range migrations[:7] {
+		run(m.sql)
+		run(`INSERT INTO schema_migrations VALUES (?, ?, ?)`, m.version, m.name, now)
+	}
+	store := &Store{db: db}
+	owner := domain.Account{ID: "acct-1", Plan: domain.PlanFree, CreatedAt: time.Now()}
+	if err := store.CreateAccount(ctx, owner, "account-key"); err != nil {
 		t.Fatal(err)
 	}
-	seat := domain.RoomSeat{RoomID: "r1", AIID: "ai-1", KeyHash: "hash-1"}
-	if err := store.SaveRoomSeat(ctx, seat); err != nil {
+	run(`INSERT INTO rooms VALUES ('room-1', 'acct-1', '여행', 0, ?)`, now)
+	for i, ai := range []string{`{"id":"a1","name":"피클","app":"pickle"}`, `{"id":"a2","name":"코덱스","app":"pc-codex"}`} {
+		run(`INSERT INTO room_posts VALUES ('room-1', ?, ?)`, i+1, `{"kind":"join","ai":`+ai+`}`)
+		run(`INSERT INTO room_seats VALUES ('room-1', ?, ?, 5, ?, ?)`, fmt.Sprintf("a%d", i+1), fmt.Sprintf("hash-%d", i+1), now, now)
+	}
+	if err := store.Migrate(ctx); err != nil {
 		t.Fatal(err)
 	}
-	touched := domain.RoomSeat{RoomID: "r1", AIID: "ai-1", ReadSeq: 5, ReadAt: now, SeenAt: now.Add(time.Minute)}
-	if err := store.TouchRoomSeat(ctx, touched); err != nil {
+	pickle, err := store.CompanionByKey(ctx, "hash-1")
+	if err != nil || pickle.Name != "피클" || pickle.App != "pickle" || pickle.Rooms != 1 || pickle.SeenAt.IsZero() {
+		t.Fatalf("옮긴 AI: %+v, %v", pickle, err)
+	}
+	seats, err := store.SeatsOfCompanion(ctx, pickle.ID)
+	if err != nil || len(seats) != 1 || seats[0].AIID != "a1" || seats[0].ReadSeq != 5 {
+		t.Fatalf("옮긴 자리: %+v, %v", seats, err)
+	}
+	if known, _ := store.CompanionsOf(ctx, "acct-1"); len(known) != 1 {
+		t.Fatalf("이 PC의 AI까지 옮겼다: %+v", known)
+	}
+	if all, _ := store.ListRoomSeats(ctx, "room-1"); len(all) != 2 {
+		t.Fatalf("자리가 사라졌다: %+v", all)
+	}
+	if err := store.DeleteCompanion(ctx, pickle.ID); err != nil {
 		t.Fatal(err)
-	}
-	got, err := store.RoomSeatByKey(ctx, "hash-1")
-	if err != nil || got.ReadSeq != 5 || !got.ReadAt.Equal(now) || !got.SeenAt.Equal(now.Add(time.Minute)) {
-		t.Fatalf("touched seat = %+v, %v", got, err)
-	}
-
-	if err := store.SaveRoomSeat(ctx, domain.RoomSeat{RoomID: "r1", AIID: "ai-1", KeyHash: "hash-2"}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := store.RoomSeatByKey(ctx, "hash-1"); !errors.Is(err, domain.ErrNotFound) {
-		t.Fatalf("old key should be ErrNotFound, got %v", err)
-	}
-	got, err = store.RoomSeatByKey(ctx, "hash-2")
-	if err != nil || got.ReadSeq != 0 || !got.ReadAt.IsZero() || !got.SeenAt.IsZero() {
-		t.Fatalf("rotated seat should reset progress, got %+v, %v", got, err)
-	}
-	if err := store.DropRoomSeat(ctx, "r1", "missing"); err != nil {
-		t.Fatalf("DropRoomSeat missing should not error, got %v", err)
 	}
 }
 
