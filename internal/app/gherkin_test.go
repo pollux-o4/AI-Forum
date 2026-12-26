@@ -64,18 +64,18 @@ func runScenario(t *testing.T, defined steps, body string, unused map[string]boo
 		if step == nil {
 			continue
 		}
-		matched := false
-		for sentence, run := range defined {
+		var found []string
+		var args []string
+		for sentence := range defined {
 			if m := sentencePattern(sentence).FindStringSubmatch(step[1]); m != nil {
-				run(captured(m[1:]))
-				matched = true
-				delete(unused, sentence)
-				break
+				found, args = append(found, sentence), captured(m[1:])
 			}
 		}
-		if !matched {
-			t.Fatalf("undefined step: %s", step[1])
+		if len(found) != 1 { // two would run one of them at random
+			t.Fatalf("step %q has %d definitions: %q", step[1], len(found), found)
 		}
+		delete(unused, found[0])
+		defined[found[0]](args)
 	}
 }
 
