@@ -83,6 +83,7 @@ var roomRules = map[PostKind]func(*RoomState, Post) error{
 	PostStop:    (*RoomState).stop,
 	PostFail:    (*RoomState).fail,
 	PostRetry:   (*RoomState).retry,
+	PostTake:    (*RoomState).take,
 }
 
 func (s *RoomState) join(p Post) error {
@@ -116,7 +117,13 @@ func (s *RoomState) leave(p Post) error {
 				j.Status, j.Gist = JobBlocked, "담당 AI가 방에서 제외됐어요"
 			}
 		}
-		a.Later = without(a.Later, p.To)
+		a.Later, a.away = without(a.Later, p.To), without(a.away, p.To)
+		if slices.Contains(a.leads, p.To) && a.Stage == AskLead {
+			a.dropLead(s.AIs, p)
+		}
+		if a.Stage == AskWork {
+			s.combine(a, p)
+		}
 		if slices.Contains(a.Crew, p.To) {
 			a.dismiss(p, p.To)
 		}
@@ -140,16 +147,27 @@ func (s *RoomState) ask(p Post) error {
 	}
 	a := &Ask{Seq: p.Seq, At: p.At, Text: text}
 	to := p.To
-	if to == "" && len(s.AIs) == 1 {
+	if to == "" && len(s.AIs) == 1 && len(p.Leads) == 0 {
 		to = s.AIs[0].ID
 	}
 	if to != "" {
 		if _, ok := s.AI(to); !ok {
 			return RoomError("방에 없는 AI예요")
 		}
+	}
+	switch {
+	case len(p.Leads) > 0:
+		for _, id := range p.Leads {
+			if _, ok := s.AI(id); !ok {
+				return RoomError("방에 없는 AI예요")
+			}
+		}
+		a.leads, a.Lead, a.away, a.Named = p.Leads, p.Leads[0], p.Later, to
+		a.enter(AskLead, p)
+	case to != "":
 		a.Jobs = []Job{{JobPlan: JobPlan{To: to, Title: text}, Status: JobAssigned, Since: p.Seq}}
 		a.enter(AskWork, p)
-	} else {
+	default:
 		a.Later = p.Later
 		a.gather(s.AIs)
 		a.enter(AskOpinion, p)

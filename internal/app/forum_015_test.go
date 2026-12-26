@@ -115,7 +115,7 @@ func companionSteps(t *testing.T) steps {
 			}
 		},
 		"{}을 골라 {}라고 시작한다": func(a []string) {
-			_, err := w.Begin(w.ctx, roomOwner, a[1], id)
+			_, err := w.Begin(w.ctx, roomOwner, a[1], "", id)
 			w.must(err)
 		},
 	}

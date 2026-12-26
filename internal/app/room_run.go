@@ -16,6 +16,7 @@ type RoomTurn struct {
 	Briefing domain.Briefing // exactly one duty
 	Said     []Said          // the full texts behind the summaries in the briefing
 	Files    []domain.File   // what it handed in before, when the work came back
+	Before   []Earlier       // what was said before this
 	Refused  string          // why its last answer was not accepted
 }
 
@@ -24,6 +25,8 @@ type Said struct {
 	From string `json:"from"`
 	Post int64  `json:"post"`
 	Body string `json:"body"`
+	// Files are there for the parts of shared work.
+	Files []domain.File `json:"files,omitempty"`
 }
 
 // RoomPlayer answers for AIs the server can wake by itself: examples, and the ones on this PC (ADR-0029).
@@ -88,7 +91,8 @@ func (r *Rooms) wake(l *liveRoom) {
 		if duties := l.state.Duties(ai.ID); len(duties) > 0 {
 			turn := RoomTurn{AI: ai, Briefing: l.state.Briefing(ai.ID, nil, r.now())}
 			turn.Briefing.Todo = turn.Briefing.Todo[:1]
-			turn.Said = l.saidBefore(duties[0])
+			turn.Said = append(l.saidBefore(duties[0]), l.parts(duties[0])...)
+			turn.Before = l.earlier(duties[0].Ask)
 			r.start(l, player, turn, &roomRun{duty: duties[0], since: r.now().UTC()})
 		}
 	}
@@ -115,6 +119,7 @@ func (r *Rooms) start(l *liveRoom, player RoomPlayer, turn RoomTurn, run *roomRu
 func (r *Rooms) play(ctx context.Context, roomID string, player RoomPlayer, turn RoomTurn, run *roomRun) {
 	turn.Said = r.inFull(ctx, roomID, turn.Said)
 	turn.Files = r.handedIn(ctx, roomID, run.duty)
+	turn.Before = r.withLastInFull(ctx, roomID, turn.Before)
 	for try := 1; ; try++ {
 		answer, err := r.patiently(ctx, player, turn)
 		if ctx.Err() != nil {
@@ -187,6 +192,9 @@ func troubleOf(aiID string, d domain.Duty, failure error) domain.Post {
 // saidBefore lists what has a longer text and is open to everyone by the time of this work.
 func (l *liveRoom) saidBefore(d domain.Duty) []Said {
 	a := l.state.FindAsk(d.Ask)
+	if d.Kind == domain.DutyLead {
+		return nil
+	}
 	if d.Kind == domain.DutyOpinion {
 		return nil // nobody sees another opinion before giving one
 	}
@@ -208,7 +216,7 @@ func (r *Rooms) inFull(ctx context.Context, roomID string, said []Said) []Said {
 	out := make([]Said, 0, len(said))
 	for _, s := range said {
 		if post, err := r.store.PostAt(ctx, roomID, s.Post); err == nil {
-			s.Body = post.Body
+			s.Body, s.Files = post.Body, within(post.Files, partsBytes)
 			out = append(out, s)
 		}
 	}

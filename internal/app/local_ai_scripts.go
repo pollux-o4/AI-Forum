@@ -31,7 +31,21 @@ func answerSchema(required, properties string) json.RawMessage {
 
 var talkFields = `"pass":{"type":"boolean"},"gist":` + stringField + `,"body":` + stringField + `,"evidence":` + stringList
 
+var fileFields = `"files":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["name","content"],"properties":{"name":{"type":"string"},"content":{"type":"string"}}}}`
+
 var roommateScripts = map[domain.DutyKind]roommateScript{
+	domain.DutyLead: {
+		task: `사용자가 방에 말했다. 당신이 가장 먼저 받는다. 앞서 나눈 대화가 있으면 그 이어지는 말로 읽는다. 셋 중 하나를 고른다.
+1. 바로 답하기: 인사, 질문, 짧은 조사와 글처럼 혼자 끝낼 수 있으면 지금 끝낸다. gist에 답의 핵심, body에 나머지를 쓴다. 문서로 써야 할 만큼 길면 files에 완성된 글로 담는다. jobs는 비우고 discuss는 false다. 대부분은 이것이다.
+2. 나눠 맡기기: 서로 다른 갈래로 나누면 더 빠르거나 좋아지는 큰 일이면 jobs에 2~4개로 나눈다. to는 ais의 id, title은 만들 것, done_when은 무엇이 들어 있으면 끝인지다. 당신도 하나를 맡는다. 겹치지 않게 나눈다. 다 끝나면 당신이 하나로 합치게 되니 합치는 일은 넣지 않는다. gist에는 누가 무엇을 하는지 사용자에게 한 문장으로 알리고 body와 files는 비운다.
+3. 의논하기: 사용자가 의논이나 비교를 부탁했거나, 여러 안의 장단점을 견줘 사용자가 직접 골라야 하는 결정이면 discuss를 true로 한다. gist에 무엇을 의논할지 한 문장으로 쓰고 나머지는 비운다.
+- away에 있는 AI는 언제 올지 모른다. 그 AI만 할 수 있는 일(전화, 예약, 주문, 그 앱에 있는 사용자의 정보)일 때만 맡긴다.
+- called는 사용자가 이름을 부른 AI다. 있으면 jobs에 그 AI의 일을 꼭 하나 넣는다. 지금 자리에 없으니, 기다리지 않고 할 수 있는 만큼을 당신의 일로 함께 넣어 먼저 결과를 낸다. gist에는 당신이 먼저 무엇을 하고 그 AI가 와서 무엇을 이어 하는지 쓴다.
+- 전화나 예약처럼 아무도 못 하는 일이면 했다고 하지 말고, 사용자가 바로 할 수 있게 준비해 준다.`,
+		schema: answerSchema(`"gist","body","evidence","files","jobs","discuss"`, `"gist":`+stringField+`,"body":`+stringField+`,"evidence":`+stringList+`,"discuss":{"type":"boolean"},
+"jobs":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["to","title","done_when"],"properties":{"to":{"type":"string"},"title":{"type":"string"},"done_when":{"type":"string"}}}},
+`+fileFields),
+	},
 	domain.DutyOpinion: {
 		task:   "지금은 첫 의견이다. user_says에 대해 당신의 관점에서 가장 나은 답 하나를 구체적으로 고르고 이유를 말한다. body 끝에는 그다음으로 나은 답과 그것을 고르지 않은 까닭을 한 문장으로 적는다. 다른 AI의 의견은 아직 볼 수 없다.",
 		schema: answerSchema(`"gist","body","evidence"`, `"gist":`+stringField+`,"body":`+stringField+`,"evidence":`+stringList),
@@ -63,9 +77,11 @@ var roommateScripts = map[domain.DutyKind]roommateScript{
 		task: `지금은 맡은 일을 할 차례다. job.title이 할 일이고, 없으면 user_says가 할 일이다. job.done_when을 모두 채운다.
 - 결과물은 files에 완성된 글로 담는다. 보통 마크다운 파일 하나면 된다. name은 내용을 알 수 있는 한국어 이름에 .md나 .csv, .txt, .html을 붙이고 폴더는 쓰지 않는다. 짧게 답하면 되는 일이면 files를 비우고 body에 답한다.
 - 사용자가 그대로 쓸 수 있게 쓴다. 결론이 먼저, 표와 목록은 필요한 만큼만. 빈칸이나 "추후 작성"을 남기지 않는다. 확인하지 못한 것은 그 자리에 밝힌다.
+- job.with는 다른 AI가 나란히 하는 일이다. 겹치지 않게 당신 몫만 한다. result가 있으면 이미 끝난 것이니 그 위에 이어서 한다.
+- job.combine이 true면 "의논의 본문"에 있는 결과들을 사용자가 그대로 쓸 결과 하나로 합친다. 서로 어긋나면 근거가 나은 쪽을 고르고, 빠진 몫이 있으면 밝힌다. 새로 조사하지 않는다.
 - redo가 있으면 지난번에 낸 파일을 그 말대로 고쳐 전체를 다시 낸다.
 - gist는 무엇을 만들었고 결론이 무엇인지 한 문장이다. 할 수 없는 일이면 blocked를 true로 하고 gist에 필요한 것을 적는다.`,
 		schema: answerSchema(`"blocked","gist","body","evidence","files"`, `"blocked":{"type":"boolean"},"gist":`+stringField+`,"body":`+stringField+`,"evidence":`+stringList+`,
-"files":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["name","content"],"properties":{"name":{"type":"string"},"content":{"type":"string"}}}}`),
+`+fileFields),
 	},
 }

@@ -73,6 +73,8 @@ func (p *pcAIs) Ask(ctx context.Context, appID string, prompt domain.Prompt) (do
 	}
 	answer := map[string]any{"gist": "한 줄", "body": "이유", "evidence": []string{}}
 	switch string(prompt.Schema) {
+	case string(roommateScripts[domain.DutyLead].schema):
+		answer["discuss"] = true // these scenarios are about discussions
 	case string(roommateScripts[domain.DutyRebut].schema), string(roommateScripts[domain.DutyReply].schema):
 		answer["pass"] = true
 	case string(roommateScripts[domain.DutyJob].schema):
@@ -215,7 +217,7 @@ func Test_forum_014_local_ai(t *testing.T) {
 				w.view()
 			},
 			"주인이 {}을 묻는다": func(a []string) {
-				room, err := w.Begin(ctx, roomOwner, a[0])
+				room, err := w.Begin(ctx, roomOwner, a[0], "")
 				w.roomID, refused = room.ID, err
 			},
 			"요청은 거절되고 방은 {}개다": func(a []string) {
@@ -286,7 +288,7 @@ func Test_forum_014_any_length_fits(t *testing.T) {
 	for _, n := range []int{1, 39, 40, 41, 120, 121, 999, 1000} {
 		text := strings.Repeat("가", n)
 		rooms := NewRooms(newMemRoomStore(), nil, WithLocalRoommates(LocalRoommates{AIs: &pcAIs{held: true, apps: []LocalApp{{ID: "pc", Name: "코덱스", Ready: true}}}, Now: time.Now}))
-		if _, err := rooms.Begin(t.Context(), roomOwner, text); err != nil {
+		if _, err := rooms.Begin(t.Context(), roomOwner, text, ""); err != nil {
 			t.Errorf("%d글자 질문: %v", n, err)
 		}
 		rooms.Close()

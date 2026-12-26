@@ -18,6 +18,7 @@ const (
 	DutyReply    DutyKind = "reply"
 	DutyOrganize DutyKind = "organize"
 	DutyJob      DutyKind = "job"
+	DutyLead     DutyKind = "lead"   // what the user just said, to answer or to share out
 	DutyReview   DutyKind = "review" // a look at the finished brief, by an AI that came later
 )
 
@@ -53,7 +54,7 @@ func ParseDutyID(id string) (Duty, bool) {
 	}
 	d := Duty{Kind: DutyKind(parts[1]), Ask: ask}
 	if len(parts) == 2 {
-		return d, d.Kind == DutyOpinion || d.Kind == DutyRebut || d.Kind == DutyOrganize || d.Kind == DutyReview
+		return d, d.Kind == DutyOpinion || d.Kind == DutyRebut || d.Kind == DutyOrganize || d.Kind == DutyReview || d.Kind == DutyLead
 	}
 	if len(parts) != 4 {
 		return Duty{}, false
@@ -75,7 +76,7 @@ func ParseDutyID(id string) (Duty, bool) {
 	return d, true
 }
 
-var stageDuty = map[AskStage]DutyKind{AskOpinion: DutyOpinion, AskRebut: DutyRebut, AskBrief: DutyOrganize}
+var stageDuty = map[AskStage]DutyKind{AskLead: DutyLead, AskOpinion: DutyOpinion, AskRebut: DutyRebut, AskBrief: DutyOrganize}
 
 // Duties lists what the AI owes now, oldest ask first.
 func (s *RoomState) Duties(ai string) []Duty {
@@ -113,49 +114,6 @@ func (s *RoomState) Rings(seat RoomSeat, now time.Time) bool {
 	}
 	return !now.Before(seat.ReadAt.Add(RingAgainAfter)) ||
 		slices.ContainsFunc(duties, func(d Duty) bool { return d.Since > seat.ReadSeq })
-}
-
-// Line is another AI's point in one sentence. Post finds the full text when it is needed.
-type Line struct {
-	From     string   `json:"from"`
-	Gist     string   `json:"gist"`
-	Evidence []string `json:"evidence,omitempty"`
-	Post     int64    `json:"post"`
-}
-
-// Dispute is a point between two AIs, by name.
-type Dispute struct {
-	Post   int64       `json:"post"`
-	From   string      `json:"from"`
-	To     string      `json:"to"`
-	Says   string      `json:"says"`
-	Last   string      `json:"last,omitempty"`
-	LastBy string      `json:"last_by,omitempty"`
-	Status PointStatus `json:"status"`
-}
-
-// Task is one duty with just enough context to do it. What the AI already has is left out.
-type Task struct {
-	ID        string    `json:"id"`
-	Do        DutyKind  `json:"do"`
-	UserSays  string    `json:"user_says,omitempty"`
-	UserAdded []string  `json:"user_added,omitempty"`
-	YourView  string    `json:"your_view,omitempty"`
-	Others    []Line    `json:"others,omitempty"`
-	About     *Dispute  `json:"about,omitempty"`    // what to answer; replying only
-	Disputes  []Dispute `json:"disputes,omitempty"` // the other ones
-	Job       *JobTask  `json:"job,omitempty"`
-	Brief     string    `json:"recommended,omitempty"` // what the others came to; reviewing only
-	AIs       []RoomAI  `json:"ais,omitempty"`         // who can be given work; organizing only
-}
-
-// JobTask is the work of a DutyJob. Title is left out when the user's own words are the job.
-type JobTask struct {
-	Title    string `json:"title,omitempty"`
-	DoneWhen string `json:"done_when,omitempty"`
-	Decided  string `json:"decided,omitempty"`
-	LastTime string `json:"last_time,omitempty"`
-	Redo     string `json:"redo,omitempty"`
 }
 
 // Seen is how far an AI has read, per ask. The AI keeps it and sends it back; the server never guesses,
@@ -202,7 +160,7 @@ const BriefingMaxRunes = MaxOpenAsks*(AskMaxRunes*(1+MaxNotes)+
 	(2+maxVoiceEvidence)*MaxRoomAIs*GistMaxRunes+ // what the others said
 	GistMaxRunes+ // what they recommend
 	2*4*MaxRoomAIs*GistMaxRunes+ // disputes: names, both sides, and once more as the one to answer
-	MaxOptionJobs*(AskMaxRunes+4*GistMaxRunes)) + briefingDecisions*2*GistMaxRunes
+	MaxOptionJobs*(AskMaxRunes+(4+3*MaxOptionJobs)*GistMaxRunes)) + briefingDecisions*2*GistMaxRunes
 
 // Briefing collects the AI's duties and what happened in those asks since it last looked. It never
 // repeats a full text, and never shows a round's answers while that round is still open.
@@ -249,62 +207,6 @@ func (s *RoomState) stays(ai string, now time.Time) bool {
 	return now.Sub(s.At) < StayFor && slices.ContainsFunc(s.open, func(a *Ask) bool {
 		return a.Stage != AskWork && slices.Contains(a.Crew, ai)
 	})
-}
-
-func (s *RoomState) task(d Duty, ai string, since int64) Task {
-	a := s.FindAsk(d.Ask)
-	t := Task{ID: d.ID(), Do: d.Kind}
-	if since == 0 {
-		t.UserSays = a.Text
-	}
-	if a.noted > since {
-		t.UserAdded = a.Notes
-	}
-	if d.Kind == DutyJob {
-		if d.Since > since {
-			t.Job = s.jobTask(a, a.Jobs[d.Job-1])
-		}
-		return t
-	}
-	if d.Kind == DutyOrganize {
-		t.AIs = s.AIs
-	}
-	if d.Kind == DutyOpinion {
-		return t
-	}
-	if since == 0 {
-		t.YourView = viewOf(a.Opinions, ai)
-	}
-	if d.Kind == DutyReview && a.briefed > since {
-		t.Brief = clip(a.titleOf(a.Decision.RecommendedID), GistMaxRunes)
-	}
-	t.Others = append(s.lines(a.Opinions, ai, a.heard, since), s.lines(a.Rebuts, ai, a.argued, since)...)
-	for _, p := range a.Points {
-		dispute := s.dispute(p)
-		switch {
-		case d.Kind == DutyReply && dispute.Post == d.Point:
-			t.About = &dispute
-		case news(p.Seq, a.argued, since):
-			t.Disputes = append(t.Disputes, dispute)
-		}
-	}
-	return t
-}
-
-func (s *RoomState) jobTask(a *Ask, j Job) *JobTask {
-	job := &JobTask{DoneWhen: j.DoneWhen, Redo: j.Redo, LastTime: j.Gist}
-	if a.Decision != nil {
-		job.Title, job.Decided = j.Title, clip(a.ChosenTitle(), GistMaxRunes)
-	}
-	return job
-}
-
-func (s *RoomState) dispute(p Point) Dispute {
-	id, _ := strconv.ParseInt(p.ID, 10, 64) // pointID made it
-	return Dispute{
-		Post: id, From: s.Names[p.RaisedBy], To: s.Names[p.Against], Says: p.Title,
-		Last: p.Stand, LastBy: s.Names[p.StandBy], Status: p.Status,
-	}
 }
 
 // news reports whether something said at seq and made known at told is new to an AI that read up to since.

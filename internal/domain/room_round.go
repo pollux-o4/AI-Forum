@@ -28,6 +28,8 @@ func (a *Ask) Missing() []string {
 		return nil
 	}
 	switch a.Stage {
+	case AskLead:
+		return []string{a.Lead}
 	case AskBrief:
 		return []string{a.Organizer}
 	case AskReply:

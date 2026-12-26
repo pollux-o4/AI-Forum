@@ -9,6 +9,7 @@ import (
 type AskStage string
 
 const (
+	AskLead    AskStage = "lead" // one AI is finding out what this needs
 	AskOpinion AskStage = "opinion"
 	AskRebut   AskStage = "rebut"
 	AskReply   AskStage = "reply"
@@ -49,11 +50,14 @@ type Job struct {
 	Redo     string    `json:"redo,omitempty"`
 	Gist     string    `json:"gist,omitempty"`
 	Report   int64     `json:"report,omitempty"`
-	More     bool      `json:"more,omitempty"`
+	Text     string    `json:"text,omitempty"` // the whole answer when it is short
+	More     bool      `json:"more,omitempty"` // there is a longer text to ask for
 	Evidence []string  `json:"evidence,omitempty"`
 	Files    []string  `json:"files,omitempty"` // names; the report has the texts
 	// Failed is a job that is blocked only because no answer came: trying again is enough.
 	Failed bool `json:"failed,omitempty"`
+	// Combines is the last job of shared work: one result out of the parts.
+	Combines bool `json:"combines,omitempty"`
 }
 
 // Ask is one request of the user and everything that came of it.
@@ -67,6 +71,11 @@ type Ask struct {
 	Since   int64     `json:"-"` // the post that opened the stage, or the user's latest note
 	Moved   int64     `json:"-"` // the last post that changed anything here
 	Crew    []string  `json:"crew,omitempty"`
+	// Lead took this ask, and Says is what it told the user when others help (FORUM-017).
+	Lead string `json:"lead,omitempty"`
+	Says *Voice `json:"says,omitempty"`
+	// Named is the AI the user called although it is away.
+	Named string `json:"named,omitempty"`
 	// Later lists the AIs nobody waits for, whose view is still welcome (FORUM-016).
 	Later     []string  `json:"later,omitempty"`
 	Opinions  []Voice   `json:"opinions,omitempty"`
@@ -85,6 +94,9 @@ type Ask struct {
 	Plans map[string][]JobPlan `json:"plans,omitempty"`
 	// Yours is derived for display: true when the ask waits for the owner's answer.
 	Yours bool `json:"yours,omitempty"`
+
+	leads []string // who can take this ask, in order
+	away  []string // who was not here when it was asked
 
 	// When something became known to the crew, which can be later than when it was written.
 	heard   int64 // opinions

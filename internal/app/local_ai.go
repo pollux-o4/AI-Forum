@@ -73,6 +73,16 @@ func (p LocalRoommates) Crew(ctx context.Context) []domain.RoomAI {
 	return crew
 }
 
+// Host is the AI that comes into a room where nobody can answer at once.
+func (p LocalRoommates) Host(seated []domain.RoomAI) (domain.RoomAI, bool) {
+	for _, app := range p.AIs.Apps() {
+		if app.Ready {
+			return p.Join(app.ID, seated)
+		}
+	}
+	return domain.RoomAI{}, false
+}
+
 // Join prepares one more AI for a room that already has seated AIs.
 func (p LocalRoommates) Join(appID string, seated []domain.RoomAI) (domain.RoomAI, bool) {
 	app, ok := p.app(appID)
@@ -163,6 +173,10 @@ func fitted(s Submission) Submission {
 	s.Gist = clip(s.Gist, domain.GistMaxRunes)
 	s.Body = clip(s.Body, domain.PostBodyMaxRunes)
 	s.Evidence = s.Evidence[:min(len(s.Evidence), domain.MaxEvidence)]
+	for i := range s.Jobs {
+		s.Jobs[i].Title = clip(s.Jobs[i].Title, domain.GistMaxRunes)
+		s.Jobs[i].DoneWhen = clip(s.Jobs[i].DoneWhen, domain.GistMaxRunes)
+	}
 	if s.Brief != nil {
 		for _, plans := range s.Brief.Jobs {
 			for i := range plans {
@@ -176,6 +190,9 @@ func fitted(s Submission) Submission {
 
 func roommateMaterial(turn RoomTurn) string {
 	parts := []string{quoted("할 일과 지금까지의 의논", encode(turn.Briefing))}
+	if len(turn.Before) > 0 {
+		parts = append(parts, quoted("이 방에서 나눈 대화", encode(turn.Before)))
+	}
 	if len(turn.Said) > 0 {
 		parts = append(parts, quoted("의논의 본문", encode(turn.Said)))
 	}

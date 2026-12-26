@@ -28,15 +28,16 @@ func (s *RoomState) report(p Post) error {
 	if err != nil {
 		return err
 	}
-	j.Gist, j.Report, j.Evidence, j.Files, j.More = p.Gist, p.Seq, p.Evidence, names, p.Body != ""
+	j.handIn(p, names)
 	switch {
 	case p.Blocked:
 		j.Status = JobBlocked
-	case j.DoneWhen == "": // asked directly: the answer itself is the result
+	case j.DoneWhen == "" || a.Says != nil && a.Decision == nil: // part of a conversation: the answer itself is the result
 		j.Status = JobDone
 	default:
 		j.Status = JobReported
 	}
+	s.combine(a, p)
 	a.closeIfDone(p)
 	return nil
 }

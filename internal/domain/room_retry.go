@@ -7,7 +7,7 @@ import "slices"
 // fail records why. The others go on without the AI; when nobody is left the ask waits for the user.
 func (s *RoomState) fail(p Post) error {
 	if p.Job > 0 {
-		_, j, err := s.jobOf(p)
+		a, j, err := s.jobOf(p)
 		if err != nil {
 			return err
 		}
@@ -15,6 +15,7 @@ func (s *RoomState) fail(p Post) error {
 			return ErrDutyOver
 		}
 		j.Status, j.Failed, j.Gist = JobBlocked, true, p.Gist
+		s.combine(a, p)
 		return nil
 	}
 	a, err := s.openAsk(p)
@@ -28,8 +29,11 @@ func (s *RoomState) fail(p Post) error {
 	if !a.owes(p.From) {
 		return ErrDutyOver
 	}
+	if a.Stage == AskLead && a.nextLead(p) { // the user only sees that somebody else answers
+		return nil
+	}
 	a.Troubles = append(slices.Clone(a.Troubles), Voice{AI: p.From, Seq: p.Seq, Gist: p.Gist})
-	if len(a.Crew) == 1 {
+	if len(a.Crew) == 1 || a.Stage == AskLead {
 		a.Stuck = true
 		return nil
 	}
@@ -45,7 +49,11 @@ func (s *RoomState) retry(p Post) error {
 	}
 	if a.Stuck {
 		a.Stuck, a.Troubles = false, nil
-		a.gather(s.AIs)
+		if a.Stage == AskLead {
+			a.Lead = a.leads[0]
+		} else {
+			a.gather(s.AIs)
+		}
 		a.Since, a.StageAt = p.Seq, p.At
 		a.advance(p)
 		return nil

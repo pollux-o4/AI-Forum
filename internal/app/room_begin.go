@@ -12,8 +12,8 @@ import (
 const errNoCrew = domain.RoomError("지금 답할 수 있는 AI가 없어요. PC에서 로그인하거나 내 AI를 연결해 주세요")
 
 // Begin opens a room for one question and asks it at once (FORUM-014), also to the owner's own AIs
-// named in guests (FORUM-015). It leaves nothing behind when the question cannot be asked.
-func (r *Rooms) Begin(ctx context.Context, ownerID, question string, guests ...string) (domain.Room, error) {
+// named in guests (FORUM-015). The user called the one in to. It leaves nothing behind when the question cannot be asked.
+func (r *Rooms) Begin(ctx context.Context, ownerID, question, to string, guests ...string) (domain.Room, error) {
 	var crew []domain.RoomAI
 	if r.mates != nil {
 		crew = r.mates.Crew(ctx)
@@ -35,12 +35,21 @@ func (r *Rooms) Begin(ctx context.Context, ownerID, question string, guests ...s
 				return err
 			}
 		}
+		p := domain.Post{Kind: domain.PostAsk, From: domain.FromUser, Body: question}
 		for _, id := range guests {
-			if _, err := r.bring(ctx, l, id); err != nil {
+			ai, err := r.bring(ctx, l, id)
+			if err != nil {
 				return err
 			}
+			if id == to {
+				p.To = ai.ID
+			}
 		}
-		return r.commit(ctx, l, r.asked(l, domain.Post{Kind: domain.PostAsk, From: domain.FromUser, Body: question}))
+		p, err := r.hosted(ctx, l, p)
+		if err != nil {
+			return err
+		}
+		return r.commit(ctx, l, p)
 	})
 	if err != nil {
 		return domain.Room{}, errors.Join(err, r.Delete(context.WithoutCancel(ctx), ownerID, room.ID))

@@ -71,6 +71,7 @@ const (
 	PostStop    PostKind = "stop"
 	PostFail    PostKind = "fail"  // an AI the server woke could not answer (FORUM-014)
 	PostRetry   PostKind = "retry" // the user lets it try again
+	PostTake    PostKind = "take"  // the lead answers, shares the work or opens a discussion (FORUM-017)
 )
 
 // RoomAI is a personal AI with a place in the room.
@@ -122,6 +123,10 @@ type Post struct {
 	Files    []File    `json:"files,omitempty"`
 	// Later names the AIs that were away when everyone was asked. Nobody waits for them (FORUM-016).
 	Later []string `json:"later,omitempty"`
+	// Leads names who can take an ask at once, in order. A lead hands in Jobs or asks to Discuss.
+	Leads   []string  `json:"leads,omitempty"`
+	Jobs    []JobPlan `json:"jobs,omitempty"`
+	Discuss bool      `json:"discuss,omitempty"`
 }
 
 // Room belongs to one account. Auto goes ahead with the recommended option without asking.

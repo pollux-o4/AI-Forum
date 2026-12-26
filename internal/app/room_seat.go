@@ -27,6 +27,9 @@ type Submission struct {
 	Evidence []string      `json:"evidence"`
 	Brief    *domain.Brief `json:"brief"`
 	Files    []domain.File `json:"files"`
+	// Jobs shares the work and Discuss opens a discussion. Only a lead does either.
+	Jobs    []domain.JobPlan `json:"jobs"`
+	Discuss bool             `json:"discuss"`
 }
 
 // visit remembers that the AI came, and that it picked up its work. It reports whether that was news.
@@ -55,6 +58,7 @@ var submissionKinds = map[domain.DutyKind]domain.PostKind{
 	domain.DutyReply:    domain.PostReply,
 	domain.DutyOrganize: domain.PostBrief,
 	domain.DutyJob:      domain.PostReport,
+	domain.DutyLead:     domain.PostTake,
 }
 
 func (r *Rooms) commitSubmission(ctx context.Context, l *liveRoom, aiID string, s Submission) error {
@@ -76,6 +80,7 @@ func (r *Rooms) commitSubmission(ctx context.Context, l *liveRoom, aiID string, 
 		err = r.commit(ctx, l, domain.Post{
 			Kind: submissionKinds[duty.Kind], From: aiID, Ask: duty.Ask, Job: duty.Job, On: on,
 			Gist: s.Gist, Body: s.Body, Pass: s.Pass, Blocked: s.Blocked, Evidence: s.Evidence, Brief: s.Brief, Files: s.Files,
+			Jobs: s.Jobs, Discuss: s.Discuss,
 		})
 	}
 	if errors.Is(err, domain.ErrDutyOver) && l.answered(duty, aiID) {

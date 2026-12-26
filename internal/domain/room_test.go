@@ -76,7 +76,7 @@ func (w *roomWalk) someone() string { return fmt.Sprintf("ai%d", w.IntN(4)) }
 func (w *roomWalk) next() Post {
 	kinds := []PostKind{
 		PostJoin, PostLeave, PostAsk, PostAsk, PostAdd, PostAdd, PostAdd, PostAdd, PostOpinion, PostRebut, PostReply, PostBrief, PostChoose,
-		PostReport, PostConfirm, PostRedo, PostHandOff, PostSkip, PostStop, PostFail, PostRetry,
+		PostReport, PostConfirm, PostRedo, PostHandOff, PostSkip, PostStop, PostFail, PostRetry, PostTake,
 	}
 	p := Post{
 		Seq: w.state.Seq + 1, At: roomStart.Add(time.Duration(w.state.Seq) * time.Minute),
@@ -97,7 +97,7 @@ func (w *roomWalk) next() Post {
 		switch missing := a.Missing(); {
 		case len(missing) > 0:
 			p.From = missing[w.IntN(len(missing))]
-			p.Kind = map[AskStage]PostKind{AskOpinion: PostOpinion, AskRebut: PostRebut, AskReply: PostReply, AskBrief: PostBrief}[a.Stage]
+			p.Kind = map[AskStage]PostKind{AskOpinion: PostOpinion, AskRebut: PostRebut, AskReply: PostReply, AskBrief: PostBrief, AskLead: PostTake}[a.Stage]
 			if a.Stage == AskRebut {
 				p.On = a.Opinions[w.IntN(len(a.Opinions))].Seq
 			}
@@ -131,7 +131,14 @@ func (w *roomWalk) next() Post {
 		for _, ai := range w.state.AIs {
 			if w.IntN(3) == 0 {
 				p.Later = append(p.Later, ai.ID)
+			} else if w.IntN(2) == 0 {
+				p.Leads = append(p.Leads, ai.ID)
 			}
+		}
+	case PostTake:
+		p.Discuss = w.IntN(3) == 0
+		for range w.IntN(4) {
+			p.Jobs = append(p.Jobs, JobPlan{To: w.someone(), Title: "몫", DoneWhen: "있다"})
 		}
 	case PostBrief:
 		p.Brief = testBrief(w.someone(), w.someone())
@@ -245,7 +252,7 @@ func TestRoomInvariantsUnderAnyOrder(t *testing.T) {
 	if reviewed == 0 {
 		t.Error("임의 순서가 추천안 검토에 닿지 못해 검사가 비어 있다")
 	}
-	for _, stage := range []AskStage{AskOpinion, AskRebut, AskReply, AskBrief, AskChoose, AskWork, AskClosed} {
+	for _, stage := range []AskStage{AskLead, AskOpinion, AskRebut, AskReply, AskBrief, AskChoose, AskWork, AskClosed} {
 		if reached[stage] == 0 {
 			t.Errorf("임의 순서가 %s 단계에 닿지 못해 검사가 비어 있다", stage)
 		}

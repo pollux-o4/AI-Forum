@@ -288,7 +288,13 @@ func (r *Rooms) Act(ctx context.Context, ownerID, roomID string, p domain.Post) 
 		return RoomView{}, domain.RoomError("지원하지 않는 요청이에요")
 	}
 	p.From = domain.FromUser
-	return r.change(ctx, ownerID, roomID, func(l *liveRoom) error { return r.commit(ctx, l, r.asked(l, p)) })
+	return r.change(ctx, ownerID, roomID, func(l *liveRoom) error {
+		p, err := r.hosted(ctx, l, p)
+		if err != nil {
+			return err
+		}
+		return r.commit(ctx, l, p)
+	})
 }
 
 // asked names the AIs that are away when everyone is asked, so that the others start without them
@@ -298,11 +304,7 @@ func (r *Rooms) asked(l *liveRoom, p domain.Post) domain.Post {
 	if p.Kind != domain.PostAsk || p.To != "" {
 		return p
 	}
-	for _, ai := range l.state.AIs {
-		if r.playerOf(ai) == nil && !r.onTheLine(l.seats[ai.ID]) {
-			p.Later = append(p.Later, ai.ID)
-		}
-	}
+	p.Later = r.absent(l)
 	return p
 }
 
