@@ -139,14 +139,17 @@ dialog::backdrop {
   .space-new > div {
     @apply self-center sm:self-auto;
   }
-  /* 하나뿐이면 넓은 화면에서도 한 줄로 눕는다. */
-  .space-alone .space-card {
+  /* 이름과 상태가 먼저인 목록은 넓은 화면에서도 한 줄로 눕는다. */
+  .space-rows .space-card {
     @apply sm:flex-row sm:p-3;
   }
-  .space-alone .space-cover {
+  .space-rows .space-cover {
     @apply sm:aspect-square sm:w-20;
   }
-  .space-alone .space-card > div {
+  .space-rows .space-remove {
+    @apply sm:static;
+  }
+  .space-rows .space-card > div {
     @apply sm:self-center;
   }
 
@@ -163,6 +166,22 @@ dialog::backdrop {
   }
   .faces > * + * {
     @apply -ml-1.5 sm:-ml-2;
+  }
+
+  .space-rows .faces > * {
+    @apply h-8 w-8 text-sm;
+  }
+  .space-rows .faces > * + * {
+    @apply -ml-2.5;
+  }
+
+  .recipients {
+    @apply flex flex-wrap gap-1;
+  }
+  @media (width < 40rem) {
+    form:not(:focus-within, [data-used]) > .recipients {
+      display: none;
+    }
   }
 
   .hero-composer .composer {
