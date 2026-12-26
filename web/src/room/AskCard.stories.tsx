@@ -7,6 +7,7 @@ import {
   disputedAsk,
   NOW,
   opinionAsk,
+  opinionVoice,
   pickle,
   roomAis,
   roomNames,
@@ -63,6 +64,45 @@ export const Choosing: Story = {
   args: { ask: { ...chooseAsk, points: disputedAsk.points }, waits: [], due: undefined },
   play: async ({ canvas }) => {
     await expect(canvas.getByText(/의견 갈림 1개/)).toBeVisible();
+  },
+};
+
+export const Joined: Story = {
+  name: "자리에 없던 AI가 추천안 뒤에 의견을 더했다",
+  args: {
+    ask: {
+      ...chooseAsk,
+      opinions: [
+        opinionVoice,
+        {
+          ai: pickle.id,
+          seq: 19,
+          gist: "그 주에 강풍 예보가 있어 열차가 늦을 수 있어요.",
+          after: true,
+        },
+      ],
+    },
+    waits: [],
+    due: undefined,
+  },
+  play: async ({ args, canvas, userEvent }) => {
+    await expect(canvas.getByRole("region", { name: "추천안 뒤에 온 의견" })).toBeVisible();
+    await expect(canvas.getByText("의견 1개")).toBeVisible();
+    await userEvent.click(canvas.getByRole("button", { name: "이 의견까지 반영해 다시 정리" }));
+    await expect(args.onAct).toHaveBeenCalledWith({ kind: "retry", ask: chooseAsk.seq });
+  },
+};
+
+export const StillToCome: Story = {
+  name: "자리에 없는 AI를 기다리지 않고 추천안이 나왔다",
+  args: {
+    ask: { ...chooseAsk, opinions: [opinionVoice], later: [pickle.id] },
+    waits: [],
+    due: undefined,
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole("button", { name: "추천안으로 진행" })).toBeVisible();
+    await expect(canvas.getByText(/나중에 도착해요/)).toBeVisible();
   },
 };
 

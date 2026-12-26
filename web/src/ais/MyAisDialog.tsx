@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Dialog } from "../hud/Dialog";
-import { type Companion, type Connection, describeCompanion } from "../protocol/companion";
+import type { Companion, Connection } from "../protocol/companion";
+import { describeVisits } from "../protocol/visits";
 import { AiRow } from "./AiRow";
 import { AppPicker } from "./AppPicker";
 import { ConnectSteps } from "./ConnectSteps";
@@ -96,7 +97,7 @@ export function MyAisDialog(props: MyAisDialogProps) {
       <Dialog title={ai.name} onClose={onClose} actions={back}>
         <div className="flex flex-col gap-5">
           <p className="text-[0.9375rem] leading-relaxed text-muted">
-            {describeCompanion(ai, now)}
+            {describeVisits(ai, now)}
             {ai.rooms > 0 ? ` · 방 ${ai.rooms}개에 참여 중` : ""}
           </p>
           <div className="flex flex-col items-start gap-1">
@@ -160,7 +161,7 @@ export function MyAisDialog(props: MyAisDialogProps) {
           <AiRow
             key={item.id}
             name={item.name}
-            note={describeCompanion(item, now)}
+            note={describeVisits(item, now)}
             onPick={() => move({ at: "ai", id: item.id })}
           />
         ))}

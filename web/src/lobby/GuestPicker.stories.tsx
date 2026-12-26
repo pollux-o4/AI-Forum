@@ -6,7 +6,7 @@ import { GuestPicker } from "./GuestPicker";
 const meta = {
   title: "로비/함께 부를 AI",
   component: GuestPicker,
-  args: { ais: myAis, picked: [], onChange: fn() },
+  args: { ais: myAis, picked: [], now: Date.now(), led: true, onChange: fn() },
 } satisfies Meta<typeof GuestPicker>;
 export default meta;
 type Story = StoryObj<typeof meta>;

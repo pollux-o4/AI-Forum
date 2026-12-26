@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { AiState, Job, Post, RoomAi } from "../protocol/room";
+import { nextVisit } from "../protocol/visits";
 import { Avatar } from "../ui/Avatar";
 import { Composer } from "../ui/Composer";
 import { EvidenceList } from "../ui/EvidenceList";
@@ -19,12 +20,19 @@ const WAITING: Record<AiState, string> = {
   working: "작업 중",
 };
 
+/** 언제 시작할지 알면 그때를 말한다. 모르면 상태만 말한다. */
+function waitingFor(ai: RoomAi, now: number): string {
+  const next = ai.state === "called" ? nextVisit(ai, now) : undefined;
+  return next ? `${next} 시작` : WAITING[ai.state];
+}
+
 interface JobRowProps {
   job: Job;
   name: string;
   /** 사용자의 말이 그대로 일이면 제목을 되풀이하지 않는다. */
   hideTitle?: boolean;
   ais: readonly RoomAi[];
+  now: number;
   busy: boolean;
   onRead: (seq: number) => Promise<Post | null>;
   /** 보고에 담긴 파일의 저장 주소. */
@@ -46,7 +54,7 @@ export function JobRow(props: JobRowProps) {
   const others = ais.filter((ai) => ai.id !== job.to);
   const status =
     job.status === "assigned"
-      ? { label: owner ? WAITING[owner.state] : "배정 완료", tone: "text-muted" }
+      ? { label: owner ? waitingFor(owner, props.now) : "배정 완료", tone: "text-muted" }
       : STATUS[job.status];
   const stuck = job.status === "blocked";
   const { report, files } = job;

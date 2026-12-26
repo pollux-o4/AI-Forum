@@ -7,6 +7,8 @@ export const pickle: RoomAi = {
   id: "ai-pickle",
   name: "피클",
   app: "claude",
+  companion: "my-pickle",
+  every: 1800,
   state: "called",
   seen_at: "2026-12-23T09:25:00Z",
 };

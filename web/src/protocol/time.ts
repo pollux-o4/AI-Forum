@@ -4,6 +4,10 @@ const relative = new Intl.RelativeTimeFormat("ko-KR", { numeric: "auto" });
 export const clockTime = (at: string): string =>
   new Date(at).toLocaleTimeString("ko-KR", { timeStyle: "short" });
 
+/** 곧 올 시각. 오전인지 오후인지는 지금과 가까워 말하지 않아도 안다. "6:35" */
+export const nearTime = (at: number): string =>
+  new Date(at).toLocaleTimeString("en-US", { timeStyle: "short" }).replace(/\s?[AP]M$/, "");
+
 /** 지난 시간을 시계처럼. "0:32", "12:05" */
 export function describeElapsed(since: string, now: number): string {
   const seconds = Math.max(0, Math.floor((now - Date.parse(since)) / 1000));

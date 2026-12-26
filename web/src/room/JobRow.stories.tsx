@@ -4,6 +4,7 @@ import {
   assignedJob,
   blockedJob,
   muse,
+  NOW,
   pickle,
   reportedJob,
   roomAis,
@@ -17,6 +18,7 @@ const meta = {
     job: reportedJob,
     name: muse.name,
     ais: roomAis,
+    now: NOW,
     busy: false,
     onRead: fn(async () => ({
       from: muse.id,

@@ -1,18 +1,21 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { expect, fn } from "storybook/test";
-import { pickle, roomAis } from "../../scenarios/roomViews";
+import { myAis } from "../../scenarios/pcRoom";
+import { NOW, pickle, roomAis } from "../../scenarios/roomViews";
 import { RoomComposer } from "./RoomComposer";
+import { type Recipient, recipientsOf } from "./recipients";
 
 function ControlledComposer(props: {
-  ais: typeof roomAis;
+  ais: readonly Recipient[];
   busy?: boolean;
-  onSend: (body: string, to?: string) => Promise<boolean>;
+  onSend: (body: string, to?: Recipient) => Promise<boolean>;
 }) {
   const [text, setText] = useState("");
   return (
     <RoomComposer
       ais={props.ais}
+      now={NOW}
       busy={props.busy ?? false}
       text={text}
       onTextChange={setText}
@@ -25,7 +28,7 @@ const meta = {
   title: "방/입력 칸",
   component: ControlledComposer,
   args: {
-    ais: roomAis,
+    ais: recipientsOf(roomAis, [], true),
     onSend: fn(async () => true),
   },
 } satisfies Meta<typeof ControlledComposer>;
@@ -39,7 +42,10 @@ export const PickRecipient: Story = {
     const button = canvas.getByRole("button", { name: "요청" });
     await userEvent.type(canvas.getByRole("textbox"), "시간표 확인해 줘");
     await userEvent.click(button);
-    await expect(args.onSend).toHaveBeenCalledWith("시간표 확인해 줘", pickle.id);
+    await expect(args.onSend).toHaveBeenCalledWith(
+      "시간표 확인해 줘",
+      expect.objectContaining({ id: pickle.id }),
+    );
     await expect(canvas.getByRole("textbox")).toHaveValue("");
   },
 };
@@ -80,5 +86,27 @@ export const TypingWhileSending: Story = {
 
 export const SingleAi: Story = {
   name: "AI가 하나뿐",
-  args: { ais: [pickle] },
+  args: { ais: recipientsOf([pickle], [], true) },
+};
+
+export const CallByName: Story = {
+  name: "@로 방에 없는 내 AI를 부른다",
+  args: {
+    ais: recipientsOf([{ ...pickle, id: "a1", name: "코덱스", companion: undefined }], myAis, true),
+  },
+  play: async ({ args, canvas, userEvent }) => {
+    const input = canvas.getByRole("textbox");
+    await userEvent.type(input, "@피");
+    await expect(canvas.queryByRole("radio", { name: "코덱스" })).toBeNull();
+    await expect(canvas.getByRole("button", { name: "요청" })).toBeDisabled();
+    await userEvent.type(input, "{Enter}숙소 찾아 줘");
+    await expect(input).toHaveValue("@피클 숙소 찾아 줘");
+    await expect(canvas.getByRole("radio", { name: "피클" })).toBeChecked();
+    await expect(input).toHaveAccessibleDescription(/보내면 방에 초대해요/);
+    await userEvent.click(canvas.getByRole("button", { name: "요청" }));
+    await expect(args.onSend).toHaveBeenCalledWith(
+      "숙소 찾아 줘",
+      expect.objectContaining({ id: myAis[0].id, outside: true }),
+    );
+  },
 };

@@ -63,7 +63,7 @@ export const FromThisPc: Story = {
   args: { pc: signedOutPc },
   play: async ({ args, canvas, userEvent }) => {
     await expect(canvas.getByRole("button", { name: /클로드 로그인이 만료/ })).toBeDisabled();
-    await userEvent.click(canvas.getByRole("button", { name: "코덱스" }));
+    await userEvent.click(canvas.getByRole("button", { name: /^코덱스/ }));
     await expect(args.onCall).toHaveBeenCalledWith("코덱스", "pc-codex");
     await waitFor(() => expect(args.onClose).toHaveBeenCalled());
   },

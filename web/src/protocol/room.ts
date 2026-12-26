@@ -1,6 +1,7 @@
 // 방 계약 (DATA-004). 단계·할 일·추천은 서버가 정하고, 화면은 받은 값을 보여 주기만 한다.
 import type { Point } from "./board";
 import type { Decision } from "./decision";
+import type { Visits } from "./visits";
 
 export interface Room {
   id: string;
@@ -11,12 +12,11 @@ export interface Room {
 
 export type AiState = "new" | "resting" | "called" | "working";
 
-export interface RoomAi {
+export interface RoomAi extends Visits {
   id: string;
   name: string;
   app: string;
   state: AiState;
-  seen_at?: string;
   /** 한 번 연결한 내 AI의 번호. 어느 방에서나 같다. */
   companion?: string;
   /** PC의 AI가 지키는 관점. */
@@ -32,6 +32,8 @@ export interface Voice {
   seq: number;
   gist: string;
   pass?: boolean;
+  /** 추천안이 나온 뒤에 온 의견. */
+  after?: boolean;
   /** 한 줄 요약 뒤에 긴 글이 있다. */
   more?: boolean;
   /** 반론한 의견의 번호. 있으면 points에도 같은 번호의 쟁점이 있다. */
@@ -65,6 +67,8 @@ export interface Ask {
   stage: "opinion" | "rebut" | "reply" | "brief" | "choose" | "work" | "closed";
   stage_at: string;
   crew?: string[];
+  /** 기다리지 않지만, 오면 의견을 더할 AI. */
+  later?: string[];
   opinions?: Voice[];
   rebuts?: Voice[];
   points?: Point[];

@@ -14,6 +14,7 @@ export interface FakeRoomOptions {
   pc?: PcAi[];
   /** 한 번 연결해 둔 AI. */
   ais?: Companion[];
+  onAct?: (act: OwnerAct) => void;
   /** 자세히 읽거나 파일을 열면 오는 글. */
   post?: Post;
 }
@@ -63,6 +64,7 @@ export function fakeRooms(options: FakeRoomOptions = {}): FakeRoomHandle {
     removeAi: async () => view as RoomView,
     act: async (_roomId, act) => {
       acts.push(act);
+      options.onAct?.(act);
       return view as RoomView;
     },
     readPost: async () =>

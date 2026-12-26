@@ -5,7 +5,7 @@ import type { AiDoor } from "../ais/door";
 import { Dialog } from "../hud/Dialog";
 import type { Connection } from "../protocol/companion";
 import { EXAMPLE_APP, type RoomAi } from "../protocol/room";
-import { describeSince } from "../protocol/time";
+import { describeVisits } from "../protocol/visits";
 
 interface AiDialogProps {
   ai: RoomAi;
@@ -42,7 +42,7 @@ export function AiDialog({
             : local
               ? `${ai.problem ?? "이 PC에서 바로 답해요."} ${ai.lens ?? ""}`
               : ai.seen_at
-                ? `최근 접속: ${describeSince(ai.seen_at, now)}. 바로 호출하려면 해당 앱에서 “방 확인해 줘”라고 요청하세요.`
+                ? `${describeVisits(ai, now)}. 이 AI는 앱이 확인하러 올 때 답해요. 급하면 해당 앱에서 “방 확인해 줘”라고 요청하세요.`
                 : "아직 연결되지 않았어요. 연결 문장을 해당 앱에 붙여 넣었는지 확인하세요."}
         </p>
         {made ? (

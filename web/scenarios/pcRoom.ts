@@ -23,7 +23,7 @@ const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000).
 
 /** 한 번 연결해 둔 AI와, 아직 문장을 붙여 넣지 않은 AI. */
 export const myAis: Companion[] = [
-  { id: "ai-pickle", name: "피클", app: "pickle", seen_at: minutesAgo(12), rooms: 2 },
+  { id: "ai-pickle", name: "피클", app: "pickle", seen_at: minutesAgo(12), every: 1800, rooms: 2 },
   { id: "ai-muse", name: "뮤즈", app: "muse", rooms: 0 },
 ];
 

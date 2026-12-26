@@ -130,7 +130,9 @@ export function LobbyApp({ connect = connectToLobby }: { connect?: () => LobbyCo
               <span className="tabular-nums">{startNote(account)}</span>
             ) : null
           }
-          guests={pc ? <GuestPicker {...guests} /> : null}
+          guests={
+            pc ? <GuestPicker {...guests} now={now} led={pc.some(({ ready }) => ready)} /> : null
+          }
           otherWay={
             pc ? "토론 무대로 보기" : account?.hosted ? "다른 방식으로 시작" : "무대와 연사 고르기"
           }

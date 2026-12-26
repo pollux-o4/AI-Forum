@@ -99,7 +99,7 @@ export default defineConfig(({ command }) => ({
     // 화면이 이미 요구하는 브라우저(:has, scrollbar-gutter)에는 옛 문법 변환과 보조 코드가 필요 없다.
     target: "es2022",
     modulePreload: { polyfill: false },
-    // 작은 조각은 요청과 압축에서 손해다. 재 보니 1200에서 합계와 방 화면이 줄었고, 더 키우면 안 쓰는 코드까지 받는다.
-    rollupOptions: { output: { experimentalMinChunkSize: 1200 } },
+    // 작은 조각은 요청과 압축에서 손해다. 재 보니 1400에서 모든 화면과 합계가 상한 안이고, 더 키우면 안 쓰는 코드까지 받는다.
+    rollupOptions: { output: { experimentalMinChunkSize: 1400 } },
   },
 }));

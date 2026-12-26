@@ -5,7 +5,7 @@ import { AiRow } from "./AiRow";
 const meta = {
   title: "내 AI/AI 한 줄",
   component: AiRow,
-  args: { name: "피클", note: "최근 접속: 12분 전", onPick: fn() },
+  args: { name: "피클", note: "마지막 확인 12분 전", onPick: fn() },
   decorators: [
     (Story) => (
       <ul>

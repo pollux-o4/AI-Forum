@@ -1,9 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
-import { expect, screen, waitFor } from "storybook/test";
+import { expect, fn, screen, waitFor } from "storybook/test";
 import { RoomApp } from "../src/RoomApp";
 import { type FakeRoomOptions, fakeRooms } from "./fakeRooms";
-import { pcMaking, pcReport, pcReported, pcThinking, readyPc } from "./pcRoom";
+import { myAis, pcMaking, pcReport, pcReported, pcThinking, readyPc } from "./pcRoom";
 import { chooseAsk, sampleRoomView, workAsk } from "./roomViews";
 
 function RoomScenario(options: FakeRoomOptions) {
@@ -72,6 +72,18 @@ export const PcReported: Story = {
     await expect(screen.getByRole("link", { name: "파일로 저장" })).toHaveAttribute(
       "href",
       "#file",
+    );
+  },
+};
+
+export const CallOutsider: Story = {
+  name: "@로 방에 없는 내 AI를 불러 초대와 요청을 한 번에 한다",
+  args: { view: pcThinking, pc: readyPc, ais: myAis, onAct: fn() },
+  play: async ({ args, canvas, userEvent }) => {
+    await userEvent.type(await canvas.findByRole("textbox"), "@피클 숙소 찾아 줘");
+    await userEvent.click(canvas.getByRole("button", { name: "요청" }));
+    await waitFor(() =>
+      expect(args.onAct).toHaveBeenCalledWith({ kind: "ask", body: "숙소 찾아 줘", to: "ai-new" }),
     );
   },
 };

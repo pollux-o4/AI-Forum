@@ -6,12 +6,10 @@ import { EXAMPLE_APP, isOverdue, type RoomView } from "./protocol/room";
 import type { OpenDialog } from "./RoomDialogs";
 import { AiStrip } from "./room/AiStrip";
 import { AskCard } from "./room/AskCard";
-import { AwaitConnect } from "./room/AwaitConnect";
-import { FirstAsks } from "./room/FirstAsks";
 import { QuietLine } from "./room/QuietLine";
 import { RoomBar } from "./room/RoomBar";
 import { RoomComposer } from "./room/RoomComposer";
-import { RoomStart } from "./room/RoomStart";
+import { recipientsOf } from "./room/recipients";
 import { connectToRooms, type RoomConnection } from "./roomConnection";
 import { LOBBY, loginHref, NEW } from "./screens";
 import { useRooms } from "./useRooms";
@@ -20,7 +18,11 @@ import { useTitle } from "./useTitle";
 /** 내 PC의 AI에게는 방을 만들지 않고 묻기만 하면 된다. */
 const ASK = `${LOBBY}${NEW}`;
 
-const RoomDialogs = later(() => import("./RoomDialogs").then((m) => m.RoomDialogs));
+const loadOnDemand = () => import("./room/onDemand");
+const RoomDialogs = later(() => loadOnDemand().then((m) => m.RoomDialogs));
+const AwaitConnect = later(() => loadOnDemand().then((m) => m.AwaitConnect));
+const FirstAsks = later(() => loadOnDemand().then((m) => m.FirstAsks));
+const RoomStart = later(() => loadOnDemand().then((m) => m.RoomStart));
 
 const MAX_AIS = 6;
 const MINUTE = 60_000;
@@ -116,6 +118,7 @@ export function RoomApp({ connect = connectToRooms }: { connect?: () => RoomConn
             <h1 className="sr-only">{title}</h1>
             <AiStrip
               ais={ais}
+              now={now}
               onCall={ais.length < MAX_AIS ? () => setOpen({ kind: "call" }) : undefined}
               onOpen={({ id }) => setOpen({ kind: "ai", id })}
             />
@@ -175,13 +178,16 @@ export function RoomApp({ connect = connectToRooms }: { connect?: () => RoomConn
         <div className="sticky bottom-0 z-20 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
           <RoomComposer
             key={roomId}
-            ais={ais}
+            ais={recipientsOf(ais, account?.ais ?? [], ais.length < MAX_AIS)}
+            now={now}
             busy={busy}
             text={text}
             onTextChange={setText}
-            onSend={(body, to) => {
+            onSend={async (body, to) => {
               followEnd();
-              return desk.act({ kind: "ask", body, to });
+              const seat = to?.outside ? await desk.bringAi(to.id) : null;
+              if (to?.outside && !seat) return false;
+              return desk.act({ kind: "ask", body, to: seat?.ai.id ?? to?.id });
             }}
           />
         </div>

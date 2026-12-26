@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn } from "storybook/test";
-import { muse, pickle, roomAis } from "../../scenarios/roomViews";
+import { muse, NOW, pickle, roomAis } from "../../scenarios/roomViews";
 import { EXAMPLE_APP } from "../protocol/room";
 import { AiStrip } from "./AiStrip";
 
@@ -9,6 +9,7 @@ const meta = {
   component: AiStrip,
   args: {
     ais: roomAis,
+    now: NOW,
     onCall: fn(),
     onOpen: fn(),
   },
@@ -19,7 +20,7 @@ type Story = StoryObj<typeof meta>;
 export const Default: Story = {
   name: "기본",
   play: async ({ args, canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole("button", { name: "피클 응답 대기" }));
+    await userEvent.click(canvas.getByRole("button", { name: /피클.*쯤 확인/ }));
     await expect(args.onOpen).toHaveBeenCalledWith(pickle);
     await userEvent.click(canvas.getByRole("button", { name: "AI 초대" }));
     await expect(args.onCall).toHaveBeenCalledOnce();

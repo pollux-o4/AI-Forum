@@ -11,11 +11,13 @@ import {
   type Voice,
 } from "../protocol/room";
 import { clockTime, describeSince } from "../protocol/time";
+import { describeArrivals } from "../protocol/visits";
 import { Composer } from "../ui/Composer";
 import { Fold } from "../ui/Fold";
 import { Steps } from "../ui/Steps";
 import { ChoiceCard } from "./ChoiceCard";
 import { JobRow } from "./JobRow";
+import { LateVoices, StillToCome } from "./LateVoices";
 import { PendingLine } from "./PendingLine";
 import { ReadMore } from "./ReadMore";
 import { VoiceLine } from "./VoiceLine";
@@ -59,7 +61,7 @@ function headline(ask: Ask, ais: readonly RoomAi[]): string {
     const working = ask.jobs?.some(
       (job) => ais.find((ai) => ai.id === job.to)?.state === "working",
     );
-    return working ? STAGES.work.label : "요청 완료";
+    return working ? STAGES.work.label : "시작 대기 중";
   }
   return STAGES[ask.stage].label;
 }
@@ -82,7 +84,9 @@ export function AskCard(props: AskCardProps) {
       />
     );
   const said = [...(ask.opinions ?? []), ...(ask.rebuts ?? [])].filter((voice) => !voice.pass);
-  const voices = said.filter((voice) => !voice.on);
+  const voices = said.filter((voice) => !voice.on && !voice.after);
+  const added = said.filter((voice) => voice.after);
+  const later = ais.filter((ai) => ask.later?.includes(ai.id));
   const points = ask.points ?? [];
   const contested = points.filter((point) => point.status !== "settled").length;
   const dispute = (point: Point) => {
@@ -155,8 +159,13 @@ export function AskCard(props: AskCardProps) {
         {talking && away.length > 0 ? (
           <div className="flex flex-col gap-2">
             <p className="text-sm leading-relaxed text-muted">
-              <b className="font-semibold text-label">{away.map(name).join(", ")}</b> 응답 대기 중
-              {due ? <br /> : null}
+              <b className="font-semibold text-label">
+                {describeArrivals(
+                  away.map((id) => ais.find((ai) => ai.id === id) ?? { name: name(id) }),
+                  now,
+                )}
+              </b>{" "}
+              응답 대기 중{due ? <br /> : null}
               {due ? `${clockTime(due)}까지 답이 없으면 모인 의견으로 진행해요.` : null}
               {isSlow(ask, now) ? <br /> : null}
               {isSlow(ask, now) ? "해당 앱에서 “방 확인해 줘”라고 요청하면 바로 응답해요." : null}
@@ -193,6 +202,15 @@ export function AskCard(props: AskCardProps) {
             onChoose={(option) => act("choose", { option })}
           />
         ) : null}
+        {added.length > 0 ? (
+          <LateVoices
+            busy={busy}
+            onReconsider={ask.stage === "choose" ? () => act("retry") : undefined}
+          >
+            {added.map(line)}
+          </LateVoices>
+        ) : null}
+        {later.length > 0 && !closed && !finished ? <StillToCome ais={later} now={now} /> : null}
         {ask.jobs?.map((job, index) => (
           <JobRow
             key={`${job.title}-${job.to}`}
@@ -200,6 +218,7 @@ export function AskCard(props: AskCardProps) {
             hideTitle={direct}
             name={name(job.to)}
             ais={ais}
+            now={now}
             busy={busy}
             onRead={props.onRead}
             fileHref={props.fileHref}

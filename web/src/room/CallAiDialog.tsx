@@ -6,8 +6,9 @@ import { doorOf } from "../ais/connectGuide";
 import type { AiDoor } from "../ais/door";
 import { Dialog } from "../hud/Dialog";
 import type { PcAi } from "../protocol/account";
-import { type Companion, describeCompanion } from "../protocol/companion";
+import type { Companion } from "../protocol/companion";
 import type { AiSeat, RoomAi } from "../protocol/room";
+import { describeVisits } from "../protocol/visits";
 import { Fold } from "../ui/Fold";
 
 interface CallAiDialogProps {
@@ -75,7 +76,7 @@ export function CallAiDialog(props: CallAiDialogProps) {
                 <AiRow
                   key={ai.id}
                   name={ai.name}
-                  note={describeCompanion(ai, now)}
+                  note={describeVisits(ai, now)}
                   disabled={busy}
                   onPick={() => enter(props.onBring(ai.id))}
                 />
@@ -91,7 +92,7 @@ export function CallAiDialog(props: CallAiDialogProps) {
                 <AiRow
                   key={ai.id}
                   name={ai.name}
-                  note={ai.problem}
+                  note={ai.problem ?? "부르면 바로 답해요"}
                   disabled={busy || !ai.ready}
                   onPick={() => enter(props.onCall(ai.name, ai.id))}
                 />
