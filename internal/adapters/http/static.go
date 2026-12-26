@@ -52,9 +52,29 @@ func acceptsGzip(r *http.Request) bool {
 	return false
 }
 
-func spaHandler(staticFS fs.FS) http.Handler {
+// trialMarks tell the trial server apart from the stable one, on screen and on a phone's home screen (ADR-0031).
+var trialMarks = map[string]*strings.Replacer{
+	"index.html":           strings.NewReplacer("<html ", `<html data-channel="trial" `),
+	"manifest.webmanifest": strings.NewReplacer(`"AI-Forum"`, `"AI-Forum 개발용"`),
+}
+
+func spaHandler(staticFS fs.FS, trial bool) http.Handler {
 	fileServer := http.FileServer(http.FS(staticFS))
 	zipped := &gzipCache{fsys: staticFS}
+	page := func(w http.ResponseWriter, name, contentType string) error {
+		raw, err := fs.ReadFile(staticFS, name)
+		if err != nil {
+			return err
+		}
+		text := string(raw)
+		if trial {
+			text = trialMarks[name].Replace(text)
+		}
+		w.Header().Set("Content-Type", contentType)
+		w.Header().Set("Cache-Control", "no-cache")
+		_, _ = io.WriteString(w, text)
+		return nil
+	}
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		cleanPath := strings.TrimPrefix(path.Clean(r.URL.Path), "/")
@@ -62,6 +82,9 @@ func spaHandler(staticFS fs.FS) http.Handler {
 			cleanPath = ""
 		}
 
+		if cleanPath == "manifest.webmanifest" && page(w, cleanPath, "application/manifest+json") == nil {
+			return
+		}
 		if cleanPath != "" {
 			if info, err := fs.Stat(staticFS, cleanPath); err == nil && !info.IsDir() {
 				if strings.HasPrefix(cleanPath, "assets/") {
@@ -89,17 +112,10 @@ func spaHandler(staticFS fs.FS) http.Handler {
 			}
 		}
 
-		f, err := staticFS.Open("index.html")
-		if err != nil {
+		if page(w, "index.html", "text/html; charset=utf-8") != nil {
 			w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 			w.WriteHeader(http.StatusServiceUnavailable)
 			_, _ = w.Write([]byte("web bundle not built yet: run `mise run build:web` or `mise run dev:web`\n"))
-			return
 		}
-		defer f.Close()
-
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		w.Header().Set("Cache-Control", "no-cache")
-		_, _ = io.Copy(w, f)
 	})
 }

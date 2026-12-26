@@ -97,11 +97,16 @@ dialog::backdrop {
 /* 로비의 카드. 휴대폰에서는 한 줄, 넓은 화면에서는 그림이 위로 간다. */
 @layer components {
   .logo {
-    @apply shrink-0 rounded-lg;
+    @apply relative shrink-0 rounded-lg;
     transition: transform 240ms var(--ease-soft);
   }
   .logo:active {
     transform: scale(0.94);
+  }
+  /* 안정판과 헷갈리지 않게 하는 표시. 개발용 서버가 html에 표식을 심는다(ADR-0031). */
+  [data-channel="trial"] .logo::after {
+    content: "개발";
+    @apply pointer-events-none absolute inset-x-0 -bottom-1.5 mx-auto w-fit rounded-full bg-accent px-1.5 text-xs leading-4 font-bold text-accent-ink;
   }
 
   .space-card {

@@ -16,7 +16,7 @@ func TestStaticAssetsAreCompressedAndCached(t *testing.T) {
 		"index.html":       {Data: []byte("<html></html>")},
 		"sw.js":            {Data: []byte(script)},
 		"assets/app-ab.js": {Data: []byte(script)},
-	})
+	}, false)
 	for _, tc := range []struct {
 		path, accept string
 		zipped       bool
@@ -51,6 +51,26 @@ func TestStaticAssetsAreCompressedAndCached(t *testing.T) {
 		}
 		if got := strings.Contains(rec.Header().Get("Cache-Control"), "immutable"); got != tc.immutable {
 			t.Errorf("%s: immutable=%v, want %v", tc.path, got, tc.immutable)
+		}
+	}
+}
+
+func Test_ops_007_the_trial_server_is_marked(t *testing.T) {
+	bundle := fstest.MapFS{
+		"index.html":           {Data: []byte(`<html lang="ko"><title>AI-Forum</title></html>`)},
+		"manifest.webmanifest": {Data: []byte(`{"name":"AI-Forum","short_name":"AI-Forum"}`)},
+		"sw.js":                {Data: []byte("self")},
+	}
+	for path, want := range map[string]string{
+		"/":                     `<html data-channel="trial" lang="ko"><title>AI-Forum</title></html>`,
+		"/room/1":               `<html data-channel="trial" lang="ko"><title>AI-Forum</title></html>`,
+		"/manifest.webmanifest": `{"name":"AI-Forum 개발용","short_name":"AI-Forum 개발용"}`,
+		"/sw.js":                "self",
+	} {
+		rec := httptest.NewRecorder()
+		NewHandlerWithOptions(nil, bundle, HandlerOptions{Trial: true}).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+		if rec.Code != http.StatusOK || rec.Body.String() != want {
+			t.Errorf("%s: %d %q, want %q", path, rec.Code, rec.Body, want)
 		}
 	}
 }

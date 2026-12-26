@@ -41,6 +41,7 @@ func main() {
 	freePool := flag.Int("free-pool", 500, "credits all free accounts may spend together per day (0: no cap)")
 	personal := flag.Bool("personal", false, "one owner, this PC only, and its own Claude Code or Codex as the AIs (ADR-0028)")
 	hosts := flag.String("allow-host", "", "with -personal: other names of this server, separated by commas (pc.example.ts.net:8445)")
+	trial := flag.Bool("trial", false, "mark every screen as the trial server, next to a stable one (ADR-0031)")
 	flag.Parse()
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -53,7 +54,7 @@ func main() {
 		}
 		return
 	}
-	opts := options{addr: *addr, dbPath: *dbPath, pace: *pace, freePool: *freePool, personal: *personal, hosts: *hosts}
+	opts := options{addr: *addr, dbPath: *dbPath, pace: *pace, freePool: *freePool, personal: *personal, hosts: *hosts, trial: *trial}
 	if err := serve(ctx, opts); err != nil {
 		log.Fatal(err)
 	}
@@ -65,6 +66,7 @@ type options struct {
 	freePool     int
 	personal     bool
 	hosts        string
+	trial        bool
 }
 
 func serve(ctx context.Context, opts options) error {
@@ -144,6 +146,7 @@ func serve(ctx context.Context, opts options) error {
 		RoomMCP:      mcp.NewRoomServer(rooms, mcp.WithRateLimiter(mcpCalls)),
 		Identity:     signIn,
 		HostedReady:  hosted != nil,
+		Trial:        opts.trial,
 		Personal:     own,
 		RoomStarters: mock.RoomStarters(),
 	})))

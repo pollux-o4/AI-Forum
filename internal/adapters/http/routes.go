@@ -45,6 +45,8 @@ type HandlerOptions struct {
 	RoomStarters []string
 	// Personal turns the server into the owner's own (ADR-0028). Nil keeps accounts per browser.
 	Personal *Personal
+	// Trial marks every screen as the trial server (ADR-0031).
+	Trial bool
 }
 
 // NewHandler wires inbound HTTP/API boundaries and SPA static fallback (ADR-0007, ADR-0008).
@@ -114,7 +116,7 @@ func NewHandlerWithOptions(svc *app.Service, staticFS fs.FS, opts HandlerOptions
 
 	mux.Handle("/api/", http.NotFoundHandler())
 	mux.Handle("/ws/", http.NotFoundHandler())
-	mux.Handle("/", spaHandler(staticFS))
+	mux.Handle("/", spaHandler(staticFS, opts.Trial))
 	return h.onlyKnownHosts(h.gate(mux))
 }
 

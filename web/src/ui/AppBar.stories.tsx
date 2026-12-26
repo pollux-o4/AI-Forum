@@ -14,6 +14,17 @@ export const Default: Story = {
   name: "기본",
 };
 
+export const Trial: Story = {
+  name: "개발용 서버",
+  decorators: [
+    (Story) => (
+      <div data-channel="trial">
+        <Story />
+      </div>
+    ),
+  ],
+};
+
 export const WithActions: Story = {
   name: "오른쪽 할 일과 연결 알림",
   args: {
