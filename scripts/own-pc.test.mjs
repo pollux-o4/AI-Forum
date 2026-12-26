@@ -40,12 +40,16 @@ esac`,
   chmodSync(at("bin/systemctl"), 0o755);
 
   const downloads = [];
+  const asked = new Set();
   const server = createServer((req, res) => {
     if (req.url === "/health") {
       const up = readFileSync(at("app/aiforum"), "utf8").startsWith("good");
       return res.writeHead(up ? 200 : 503).end('{"app":"ai-forum"}');
     }
-    if (req.url === "/latest" && build) return res.end(`${digest} ${COMMIT}\n`);
+    if (req.url.startsWith("/latest?") && build) {
+      asked.add(req.url);
+      return res.end(`${digest} ${COMMIT}\n`);
+    }
     if (req.url === `/aiforum-${COMMIT}`) {
       downloads.push(req.url);
       return res.end(build);
@@ -68,6 +72,7 @@ esac`,
     AIFORUM_TRIES: "1",
   };
   return {
+    asked,
     downloads,
     finishWork: () => writeFileSync(at("cgroup/cgroup.procs"), "1\n"),
     read: (path) => readFileSync(at(path), "utf8"),
@@ -90,6 +95,7 @@ test("ops_007 새 배포판을 적용하고, 같은 배포판은 다시 받지 �
   assert.equal(it.read("data/before-update/aiforum.db"), "rooms");
   assert.deepEqual(await it.update(), { code: 0, said: "" });
   assert.equal(it.downloads.length, 1);
+  assert.equal(it.asked.size, 2, "안내는 매번 다른 주소로 물어 저장된 옛 응답을 피한다");
 });
 
 test("ops_007 켜지지 않으면 프로그램과 데이터를 되돌리고, 그 배포판은 다시 시도하지 않는다", async (t) => {

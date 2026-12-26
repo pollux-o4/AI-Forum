@@ -34,7 +34,8 @@ cd "$app"
 exec 9>update.lock
 flock -n 9 || exit 0
 
-latest=$(fetch --max-time 20 "$source/latest" 2>/dev/null) || { echo "배포판을 확인하지 못했다. 다음 차례에 다시 본다"; exit 0; }
+# GitHub은 같은 주소의 옛 응답을 먼저 내주므로 매번 다른 주소로 묻는다.
+latest=$(fetch --max-time 20 "$source/latest?$EPOCHREALTIME" 2>/dev/null) || { echo "배포판을 확인하지 못했다. 다음 차례에 다시 본다"; exit 0; }
 [[ $latest =~ ^([0-9a-f]{64})\ ([0-9a-f]{40})$ ]] || { echo "배포판 안내의 형식이 다르다" >&2; exit 1; }
 digest=${BASH_REMATCH[1]} commit=${BASH_REMATCH[2]} next=next-${BASH_REMATCH[1]}
 matches aiforum && exit 0
