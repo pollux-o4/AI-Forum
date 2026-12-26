@@ -45,6 +45,23 @@ export const Pick: Story = {
     await expect(canvas.getByRole("combobox")).toHaveTextContent("강태윤에게");
   },
 };
+export const Resized: Story = {
+  name: "화면 크기가 바뀌어도 열린 채 따라감",
+  play: async ({ args, canvas, canvasElement, userEvent }) => {
+    const trigger = canvas.getByRole("combobox");
+    await userEvent.click(trigger);
+    const option = await canvas.findByRole("option", { name: "강태윤에게" });
+    canvasElement.style.paddingTop = "120px";
+    window.dispatchEvent(new Event("resize"));
+    await waitFor(() =>
+      expect(canvas.getByRole("listbox").offsetTop).toBeGreaterThan(
+        trigger.getBoundingClientRect().bottom,
+      ),
+    );
+    await userEvent.click(option);
+    await expect(args.onChange).toHaveBeenCalledWith("kang");
+  },
+};
 export const Keyboard: Story = {
   name: "키보드로 선택",
   play: async ({ canvas, userEvent }) => {

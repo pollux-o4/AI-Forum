@@ -43,17 +43,20 @@ export function Select<Id extends string>(props: SelectProps<Id>) {
     if (open) menu.current?.children[active]?.scrollIntoView({ block: "nearest" });
   }, [open, active]);
 
-  // 화면이 움직이면 메뉴가 버튼에서 떨어지므로 닫는다.
+  // 메뉴는 버튼 곁에 있어야 한다. 화면 크기가 바뀌면(주소창 접힘, 회전) 따라가고, 스크롤하면 닫는다.
   useEffect(() => {
     if (!open) return;
     const close = (event: Event) => {
       if (event.target !== menu.current) menu.current?.hidePopover();
     };
+    const follow = () => {
+      if (trigger.current) setPlace(placeNear(trigger.current));
+    };
     window.addEventListener("scroll", close, true);
-    window.addEventListener("resize", close);
+    window.addEventListener("resize", follow);
     return () => {
       window.removeEventListener("scroll", close, true);
-      window.removeEventListener("resize", close);
+      window.removeEventListener("resize", follow);
     };
   }, [open]);
 
