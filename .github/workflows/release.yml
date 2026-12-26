@@ -57,7 +57,7 @@ jobs:
     if: needs.ci-gate.outputs.passed != 'true'
     uses: ./.github/workflows/ci.yml
     permissions:
-      contents: read
+      contents: write # dev 푸시에서만 도는 게시 작업이 요구한다. 나머지 작업은 ci.yml의 읽기 권한을 쓴다.
       actions: read
       pull-requests: read
 

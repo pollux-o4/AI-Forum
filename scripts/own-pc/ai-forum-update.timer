@@ -1,0 +1,9 @@
+[Unit]
+Description=Check for a new AI-Forum build
+
+[Timer]
+OnStartupSec=1min
+OnUnitInactiveSec=2min
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,10 @@
+[Unit]
+Description=AI-Forum update (takes the newest build that passed CI)
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/opt/ai-forum/update
+TimeoutStartSec=6min
+UMask=0077
+NoNewPrivileges=true

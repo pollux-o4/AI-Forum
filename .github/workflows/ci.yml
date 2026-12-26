@@ -31,7 +31,7 @@ jobs:
       - run: pnpm --dir web install --frozen-lockfile
       - run: mise run setup:browser
       - run: mise run verify
-      - name: Oracle 배포용 Linux 바이너리 빌드
+      - name: 배포용 Linux 바이너리 빌드
         if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
         run: CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o bin/aiforum ./cmd/aiforum
       - uses: actions/upload-artifact@v4
@@ -84,6 +84,42 @@ jobs:
     timeout-minutes: 2
     steps:
       - run: echo "전체 검사를 통과했다."
+
+  # 내 PC가 스스로 가져갈 배포판(ADR-0030, OPS-007). PC의 주소와 열쇠는 여기에 두지 않는다.
+  publish-own-pc:
+    name: 내 PC 배포판 게시
+    needs: full
+    if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: aiforum-linux-amd64
+      - name: 최신 dev만 게시
+        run: |
+          set -euo pipefail
+          if [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/dev" --jq .sha)" != "$GITHUB_SHA" ]]; then
+            echo "더 최신 dev 커밋이 있어 게시를 건너뜁니다."
+            exit 0
+          fi
+          gh release view own-pc >/dev/null 2>&1 ||
+            gh release create own-pc --prerelease --target "$GITHUB_SHA" --title "내 PC 배포판" \
+              --notes "dev의 전체 검사를 통과한 최신 빌드. 정식 출시가 아니며 계속 바뀐다."
+          build="aiforum-$GITHUB_SHA"
+          mv aiforum "$build"
+          gh release upload own-pc "$build" --clobber
+          # PC는 latest만 본다. 파일이 다 올라간 뒤에 바꿔야 반쯤 올라간 것을 가져가지 않는다.
+          echo "$(sha256sum "$build" | cut -d' ' -f1) $GITHUB_SHA" > latest
+          gh release upload own-pc latest --clobber
+          gh release view own-pc --json assets \
+            --jq '[.assets[] | select(.name | startswith("aiforum-"))] | sort_by(.createdAt) | reverse | .[2:][].name' |
+            while read -r old; do gh release delete-asset own-pc "$old" --yes; done
 
   deploy-oracle:
     name: Oracle 배포
