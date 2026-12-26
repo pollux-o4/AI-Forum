@@ -20,7 +20,7 @@ jobs:
     if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'dev') }}
     name: 정적 점검·단위 테스트
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v5
         with:

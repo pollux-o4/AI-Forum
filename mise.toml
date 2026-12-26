@@ -127,8 +127,9 @@ run = "pnpm --dir web test:stories"
 
 [tasks."test:go"]
 wait_for = ["build:web"]
+# 끝나지 않는 시험은 CI 작업이 끊기기(5분) 전에 멈춘 자리를 남기고 실패한다.
 description = "Run Go tests with the race detector, in a random order"
-run = "go test -race -shuffle=on ./..."
+run = "go test -race -shuffle=on -timeout 2m ./..."
 
 [tasks."test:web"]
 description = "Run web unit tests"

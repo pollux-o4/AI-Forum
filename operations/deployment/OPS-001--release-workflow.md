@@ -31,6 +31,7 @@
 - 이번 출시 커밋의 `Closes: #N` 이슈가 출시 버전 안내 코멘트와 함께 닫힌다.
 
 ## 실패 대응
+- **시간 초과**: 모든 CI 작업은 5분에 끊기고 그 뒤의 게시는 하지 않는다(`scripts/workflows.test.mjs`). 끝나지 않는 Go 시험은 2분에 멈춘 자리를 남긴다. 상한을 늘리지 말고 느려진 원인을 고친다.
 - **일시 장애·플레이키 실패**: 새 병합 없이 `gh run rerun --failed`로 실패 작업만 재실행한다.
 - **코드 수정 필요**: 같은 버전을 재병합하지 않고 `dev`에서 `VERSION`의 패치 버전을 올려 새 출시 PR로 진행한다.
 - **브라우저 테스트 실패**: `web/test-results`(CI는 `e2e-report` 산출물)의 trace를 `pnpm --dir web exec playwright show-trace <trace.zip>`으로 연다. 재시도로 덮지 않고 원인을 고친다.

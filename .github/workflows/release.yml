@@ -15,6 +15,7 @@ concurrency:
 jobs:
   draft:
     runs-on: ubuntu-24.04
+    timeout-minutes: 5
     permissions:
       contents: write
     outputs:
@@ -36,6 +37,7 @@ jobs:
 
   ci-gate:
     runs-on: ubuntu-24.04
+    timeout-minutes: 5
     permissions:
       contents: read
       checks: read
@@ -65,7 +67,7 @@ jobs:
     needs: [draft, ci-gate, ci]
     if: ${{ !cancelled() && needs.draft.result == 'success' && needs.ci-gate.result == 'success' && contains(fromJSON('["success","skipped"]'), needs.ci.result) }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 5
     permissions:
       contents: write
     strategy:
@@ -103,6 +105,7 @@ jobs:
     needs: [draft, artifacts]
     if: ${{ !cancelled() && needs.artifacts.result == 'success' }}
     runs-on: ubuntu-24.04
+    timeout-minutes: 5
     permissions:
       contents: write
     steps:
@@ -115,6 +118,7 @@ jobs:
     needs: [draft, publish]
     if: ${{ !cancelled() && needs.publish.result == 'success' }}
     runs-on: ubuntu-24.04
+    timeout-minutes: 5
     permissions:
       contents: read
       issues: write
