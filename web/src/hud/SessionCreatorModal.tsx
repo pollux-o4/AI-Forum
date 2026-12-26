@@ -34,7 +34,8 @@ export function SessionCreatorModal(props: SessionCreatorModalProps) {
 
   const quick = way === "quick";
   const words = WAYS.find(({ id }) => id === way) ?? WAYS[1];
-  const cost = quick || draft.value.engine === "hosted" ? costs[way] : 0;
+  const charged = !account.pc && (quick || draft.value.engine === "hosted");
+  const cost = charged ? costs[way] : 0;
   const short = allowance.left < cost;
   const ready = quick ? draft.value.topic !== "" : draft.ready;
 

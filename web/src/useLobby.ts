@@ -43,6 +43,19 @@ export function useLobby({ client, boot }: LobbyConnection) {
     void boot.then((first) => (first ? accept(first) : load()));
   }, [accept, boot, load]);
 
+  const { account } = billing;
+  /** PC의 AI가 답할 수 있는지 다시 묻는다. 이미 묻는 중이면 서버가 그 답을 함께 준다. */
+  const checkPc = useCallback(async () => {
+    if (!account) return;
+    const { pc } = await client.checkPc();
+    applyAccount({ ...account, pc });
+  }, [account, applyAccount, client]);
+  const unknown = account?.pc?.some((ai) => ai.checking) ?? false;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 모르는 것이 생겼을 때 한 번만 묻는다.
+  useEffect(() => {
+    if (unknown) void checkPc().catch(report);
+  }, [unknown]);
+
   // 다른 화면이나 다른 탭에서 돌아오면 그 사이 바뀐 순서와 내 차례를 다시 읽는다.
   useEffect(() => {
     const update = () => {
@@ -64,6 +77,7 @@ export function useLobby({ client, boot }: LobbyConnection) {
     notice,
     dismissNotice: () => setNotice(null),
     reload: load,
+    checkPc: () => billing.attempt(checkPc),
     remove: async (space: Space): Promise<boolean> => {
       const done = await billing.attempt(() => client.remove(space));
       if (done === null) return false;
@@ -79,6 +93,9 @@ export function useLobby({ client, boot }: LobbyConnection) {
       if (made) void load();
       return made;
     },
+    /** 연 방의 번호. */
+    begin: async (question: string): Promise<string | null> =>
+      (await billing.attempt(() => client.begin(question)))?.id ?? null,
     /** 만든 포럼의 번호. */
     create: (input: NewForum): Promise<string | null> =>
       billing.attempt(() => createForum(client, input)),

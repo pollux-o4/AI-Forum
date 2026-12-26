@@ -2,11 +2,13 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn } from "storybook/test";
 import { starters } from "../../scenarios/moments";
 import { AskHero } from "./AskHero";
+import { FORUM_WORDS } from "./heroWords";
 
 const meta = {
   title: "로비/AskHero",
   component: AskHero,
   args: {
+    words: FORUM_WORDS,
     starters,
     note: "예시 대본으로 진행돼요. 실제 분석이 아니에요.",
     otherWay: "무대와 연사 고르기",

@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn, screen, within } from "storybook/test";
 import { LobbyApp } from "../src/LobbyApp";
 import { fakeHome, type HomeSituation, manySpaces, sampleSpaces } from "./fakeHome";
+import { readyPc, signedOutPc } from "./pcRoom";
 
 function LobbyScenario(situation: HomeSituation) {
   const { lobby } = fakeHome(situation);
@@ -35,7 +36,7 @@ export const WaitingForMe: Story = {
   name: "답변이 필요한 방이 있다",
   args: { spaces: sampleSpaces },
   play: async ({ canvas }) => {
-    await expect(await canvas.findByText("답변 필요 · 2개")).toBeVisible();
+    await expect(await canvas.findByText("확인 필요 · 2개")).toBeVisible();
   },
 };
 
@@ -123,5 +124,28 @@ export const ManySpaces: Story = {
     await userEvent.click(canvas.getByRole("radio", { name: "포럼" }));
     await expect(canvas.queryByText("AI 방 2")).toBeNull();
     await expect(canvas.getByText("토론 1")).toBeVisible();
+  },
+};
+
+export const OwnPc: Story = {
+  name: "내 PC의 AI에게 요청한다",
+  args: { pc: readyPc },
+  play: async ({ canvas }) => {
+    await expect(
+      await canvas.findByRole("heading", { name: "무엇을 도와드릴까요?" }),
+    ).toBeVisible();
+    await expect(canvas.getByText("클로드, 코덱스 준비됨")).toBeVisible();
+    await expect(canvas.queryByRole("button", { name: "이용 방법" })).toBeNull();
+  },
+};
+
+export const OwnPcSignedOut: Story = {
+  name: "내 PC의 AI 하나가 로그아웃됐다",
+  args: { pc: signedOutPc, spaces: [] },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole("button", { name: "클로드 연결하기" }));
+    await expect(await canvas.findByText("claude auth login")).toBeVisible();
+    await userEvent.click(canvas.getByRole("button", { name: "다시 확인" }));
+    await expect(await canvas.findByText("클로드, 코덱스 준비됨")).toBeVisible();
   },
 };

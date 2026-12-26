@@ -6,6 +6,7 @@ import { Avatar } from "../ui/Avatar";
 export function AccountLink({ account }: { account: Account | null }) {
   // 어느 상태든 너비가 같아, 계정을 알게 되어도 옆의 단추가 밀리지 않는다.
   if (!account) return <span className="w-[4.75rem] shrink-0" />;
+  if (account.pc) return null; // 내 PC에서는 누가 열어도 주인이다.
   if (account.kept) {
     return (
       <a

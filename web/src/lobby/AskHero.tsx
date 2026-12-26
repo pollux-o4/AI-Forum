@@ -1,12 +1,21 @@
-import type { Starter } from "../protocol/home";
-import { TOPIC_LIMIT } from "../protocol/newForum";
+import type { ReactNode } from "react";
 import { ComposerField } from "../ui/Composer";
 import { useDraft } from "../useDraft";
 
+export interface HeroWords {
+  title: string;
+  lead: string;
+  label: string;
+  placeholder: string;
+  /** 적을 수 있는 글자 수. */
+  limit: number;
+}
+
 interface AskHeroProps {
-  starters: readonly Starter[];
-  /** 시작하면 어떻게 되는지. 쓰는 이용량이나 예시임을 미리 알린다. */
-  note?: string;
+  words: HeroWords;
+  starters: readonly { id: string; title: string; topic: string }[];
+  /** 시작하면 어떻게 되는지. 누가 답하는지, 쓰는 이용량이나 예시임을 미리 알린다. */
+  note?: ReactNode;
   /** 다르게 시작하는 길의 이름. */
   otherWay: string;
   busy?: boolean;
@@ -20,24 +29,22 @@ interface AskHeroProps {
 
 /** 로비에서 가장 먼저 할 일. 적고 시작하면 끝이다(ADR-0027). */
 export function AskHero(props: AskHeroProps) {
-  const { starters, onStart, onChoose, busy, autoFocus } = props;
+  const { words, starters, onStart, onChoose, busy, autoFocus } = props;
   const draft = useDraft(onStart);
   return (
     <section className="mx-auto flex w-full max-w-2xl flex-col items-center gap-4 pt-10 pb-12 text-center sm:pt-20 sm:pb-20">
       <h1 className="text-[2rem] leading-tight font-bold tracking-[-0.03em] sm:text-5xl">
-        어떤 결정이 필요하세요?
+        {words.title}
       </h1>
-      <p className="text-base text-balance text-muted sm:text-lg">
-        관점이 다른 AI가 토론하고 추천안을 정리해요.
-      </p>
+      <p className="text-base text-balance text-muted sm:text-lg">{words.lead}</p>
       <div className="hero-composer mt-3 w-full text-left">
         <ComposerField
-          label="결정할 주제"
-          placeholder="예: 전세로 살까, 집을 살까?"
+          label={words.label}
+          placeholder={words.placeholder}
           submitLabel={busy ? "시작 중" : "시작"}
           autoFocus={autoFocus}
           busy={busy}
-          maxLength={TOPIC_LIMIT}
+          maxLength={words.limit}
           draft={draft}
         />
       </div>
@@ -56,7 +63,7 @@ export function AskHero(props: AskHeroProps) {
         ))}
       </ul>
       <div className="flex min-h-10 flex-wrap items-center justify-center gap-x-1 text-sm text-muted">
-        <span className="tabular-nums">{props.note}</span>
+        {props.note}
         <button type="button" onClick={() => onChoose(draft.trimmed)} className="btn btn-plain">
           {props.otherWay}
         </button>

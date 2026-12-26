@@ -3,6 +3,8 @@ import { AccountLink } from "./hud/AccountLink";
 import { Notice } from "./hud/Notice";
 import { later } from "./later";
 import { AskHero } from "./lobby/AskHero";
+import { FORUM_WORDS, PC_STARTERS, PC_WORDS } from "./lobby/heroWords";
+import { PcStatus } from "./lobby/PcStatus";
 import { SpaceList } from "./lobby/SpaceList";
 import { Plans } from "./Plans";
 import { takePreloaded } from "./preloaded";
@@ -49,6 +51,7 @@ export function LobbyApp({ connect = connectToLobby }: { connect?: () => LobbyCo
   const [open, setOpen] = useState<Open>(null);
   const close = () => setOpen(null);
   const spaces = home?.spaces ?? [];
+  const pc = account?.pc;
   const waiting = spaces.reduce((sum, { yours = 0 }) => sum + yours, 0);
   const now = useMemo(() => (home ? Date.now() : 0), [home]);
   useTitle("", waiting);
@@ -61,6 +64,11 @@ export function LobbyApp({ connect = connectToLobby }: { connect?: () => LobbyCo
     home?.starters.find((starter) => starter.topic === topic) ?? { topic };
   const start = async (topic: string) => {
     if (!account) return false;
+    if (account.pc) {
+      const room = await lobby.begin(topic);
+      if (room) connection.go(roomHref(room));
+      return room !== null;
+    }
     const { hosted, allowance, costs } = account;
     if (hosted && allowance.left < costs.forum) {
       billing.openPlans(true);
@@ -80,7 +88,7 @@ export function LobbyApp({ connect = connectToLobby }: { connect?: () => LobbyCo
         width="max-w-6xl"
         actions={
           <>
-            {account ? (
+            {account && !account.pc ? (
               <button
                 type="button"
                 onClick={() => billing.openPlans(false)}
@@ -96,10 +104,19 @@ export function LobbyApp({ connect = connectToLobby }: { connect?: () => LobbyCo
       {lobby.notice ? <Notice message={lobby.notice} onClose={lobby.dismissNotice} /> : null}
       <main className="mx-auto max-w-6xl px-4 pb-16 sm:px-6">
         <AskHero
-          starters={home?.starters ?? []}
+          words={pc ? PC_WORDS : FORUM_WORDS}
+          starters={pc ? PC_STARTERS : (home?.starters ?? [])}
           autoFocus={window.location.hash === NEW}
-          note={account ? startNote(account) : undefined}
-          otherWay={account?.hosted ? "다른 방식으로 시작" : "무대와 연사 고르기"}
+          note={
+            pc ? (
+              <PcStatus pc={pc} busy={billing.working} onCheck={() => void lobby.checkPc()} />
+            ) : account ? (
+              <span className="tabular-nums">{startNote(account)}</span>
+            ) : null
+          }
+          otherWay={
+            pc ? "토론 무대로 보기" : account?.hosted ? "다른 방식으로 시작" : "무대와 연사 고르기"
+          }
           busy={billing.working}
           onStart={start}
           onChoose={(topic) => setOpen({ kind: "creator", first: draftOf(topic) })}
@@ -110,7 +127,11 @@ export function LobbyApp({ connect = connectToLobby }: { connect?: () => LobbyCo
             now={now}
             hrefOf={hrefOf}
             newRoomHref={
-              spaces.some(({ kind }) => kind === "room") ? `${roomHref()}${NEW}` : roomHref()
+              pc
+                ? undefined
+                : spaces.some(({ kind }) => kind === "room")
+                  ? `${roomHref()}${NEW}`
+                  : roomHref()
             }
             onOpen={({ id }) =>
               void lobby
