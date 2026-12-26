@@ -2,17 +2,18 @@
 
 관련 결정: `ADR-0028`, `ADR-0018`, `ADR-0024`
 
-개인용 전환으로 닫을 예정인 서버다. 닫기 전까지 아래 절차를 따른다.
+개인용 전환으로 닫을 서버다. 자동 배포는 2026-12-27에 끊었고, 서버는 그 전 버전으로 멈춰 있다. 닫기 전까지 아래 설정과 계정 삭제 약속을 지킨다.
 
-## 배포
+## 닫기
 
-`dev` 푸시의 CI 전체 검사가 통과하면 같은 실행에서 만든 Linux 바이너리를 Oracle에 배포한다. PR·수동 CI·출시는 이 배포를 실행하지 않는다. 상태는 GitHub Actions의 ‘Oracle 배포’와 `https://aiforum.p-oneul.com/api/health`에서 확인한다.
+되돌릴 수 없는 일이므로 순서대로 한다.
 
-## 접근 권한
-
-- GitHub 환경 `oci-dev`는 `dev` 브랜치만 허용한다. 변수는 `OCI_HOST`, `OCI_USER`, 시크릿은 배포 전용 개인키 `OCI_SSH_KEY`와 관리자 SSH로 지문을 대조한 `OCI_KNOWN_HOSTS`다.
-- 서버에서 `scripts/deploy-oracle.sh`를 root 소유, 모드 0755로 `/usr/local/sbin/ai-forum-deploy`에 설치한다. 스크립트 변경 시 관리자가 직접 갱신한다.
-- 계정 `ai-forum-deploy`의 키는 `restrict,command="sudo -n /usr/local/sbin/ai-forum-deploy \"$SSH_ORIGINAL_COMMAND\""`로 제한한다. sudoers는 이 프로그램만 허용한다. 키 교체 시 새 키로 인증을 확인한 뒤 이전 배포 키를 제거한다.
+1. `/var/lib/ai-forum/aiforum.db`를 따로 보관하고, 남길 방문자 기록이 없는지 확인한다.
+2. 서버에서 `ai-forum.service`를 끄고 `disable`한다. 공개 주소의 nginx 설정과 DNS 기록을 지운다.
+3. 배포 계정 `ai-forum-deploy`, `/usr/local/sbin/ai-forum-deploy`, 그 sudoers 항목을 지운다.
+4. GitHub 환경 `oci-dev`와 그 안의 변수·시크릿을 지운다.
+5. Supabase 프로젝트, 카카오·Google 로그인 앱, 서버에 넣은 AI 열쇠를 지운다.
+6. 확인: `https://aiforum.p-oneul.com`이 열리지 않는다. 이 문서를 지운다.
 
 ## 서버 설정
 
@@ -45,4 +46,4 @@
 
 ## 복구
 
-서비스는 `ai-forum.service`, 데이터는 `/var/lib/ai-forum/aiforum.db`다. 기동 실패 시 이전 바이너리로 자동 복귀한다. 스키마가 바뀌는 배포 전에는 SQLite 백업을 별도 보관한다. 백업으로 되돌리면 그 뒤에 삭제한 계정이 되살아나므로 다시 지운다. 배포 후 문제가 발견되면 원인 커밋을 되돌려 `dev`에 푸시한다.
+서비스는 `ai-forum.service`, 데이터는 `/var/lib/ai-forum/aiforum.db`다. 백업으로 되돌리면 그 뒤에 삭제한 계정이 되살아나므로 다시 지운다.
