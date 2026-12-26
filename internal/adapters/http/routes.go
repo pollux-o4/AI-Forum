@@ -43,6 +43,8 @@ type HandlerOptions struct {
 	// HostedReady says a model provider is configured, so "engine": "hosted" is honoured.
 	HostedReady  bool
 	RoomStarters []string
+	// Personal turns the server into the owner's own (ADR-0028). Nil keeps accounts per browser.
+	Personal *Personal
 }
 
 // NewHandler wires inbound HTTP/API boundaries and SPA static fallback (ADR-0007, ADR-0008).
@@ -88,6 +90,9 @@ func NewHandlerWithOptions(svc *app.Service, staticFS fs.FS, opts HandlerOptions
 	if opts.Rooms != nil {
 		h.registerRoomRoutes(mux)
 	}
+	if opts.Personal != nil {
+		h.registerPersonalRoutes(mux)
+	}
 	if opts.Lobby != nil {
 		h.registerHomeRoutes(mux)
 	}
@@ -110,7 +115,7 @@ func NewHandlerWithOptions(svc *app.Service, staticFS fs.FS, opts HandlerOptions
 	mux.Handle("/api/", http.NotFoundHandler())
 	mux.Handle("/ws/", http.NotFoundHandler())
 	mux.Handle("/", spaHandler(staticFS))
-	return h.gate(mux)
+	return h.onlyKnownHosts(h.gate(mux))
 }
 
 type apiHandler struct {

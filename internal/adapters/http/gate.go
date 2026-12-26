@@ -118,6 +118,10 @@ func (h *apiHandler) accountGate(next http.Handler) http.Handler {
 		}
 
 		ctx := r.Context()
+		if h.opts.Personal != nil {
+			next.ServeHTTP(w, r.WithContext(withAccount(ctx, h.opts.Personal.Owner)))
+			return
+		}
 		account, err := h.opts.Accounts.Find(ctx, accountKey(r))
 		switch {
 		case err == nil:

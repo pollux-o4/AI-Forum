@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strings"
 
+	"ai-forum/internal/app"
 	"ai-forum/internal/domain"
 )
 
@@ -27,6 +28,8 @@ type accountView struct {
 	Kept      bool             `json:"kept"`
 	Email     string           `json:"email"`
 	SignIn    []string         `json:"sign_in"`
+	// PC lists the AIs of this PC; null when the server is not a personal one.
+	PC []app.LocalApp `json:"pc"`
 }
 
 func (h *apiHandler) registerAccountRoutes(mux *http.ServeMux) {
@@ -59,6 +62,7 @@ func (h *apiHandler) accountView(ctx context.Context, account domain.Account) (a
 		Kept:      account.Kept,
 		Email:     account.Email,
 		SignIn:    signIn,
+		PC:        h.opts.Personal.apps(),
 	}, nil
 }
 

@@ -2,6 +2,8 @@ package httpadapter
 
 import (
 	"context"
+	"io"
+	"mime"
 	"net/http"
 	"strconv"
 
@@ -77,6 +79,7 @@ func (h *apiHandler) registerRoomRoutes(mux *http.ServeMux) {
 		}
 		return rooms.Post(r.Context(), owner, r.PathValue("id"), seq)
 	}))
+	mux.HandleFunc("GET /api/rooms/{id}/posts/{seq}/files/{n}", h.handleRoomFile)
 	mux.HandleFunc("GET /api/rooms/{id}/live", h.handleRoomLive)
 	h.registerSeatRoutes(mux)
 }
@@ -113,6 +116,30 @@ func asOwner[Req any](fn func(r *http.Request, owner string, req Req) (any, erro
 		}
 		writeJSON(w, http.StatusOK, out)
 	}
+}
+
+// handleRoomFile saves one finished text. A browser must never run what an AI wrote.
+func (h *apiHandler) handleRoomFile(w http.ResponseWriter, r *http.Request) {
+	account, ok := signedInAccount(w, r)
+	if !ok {
+		return
+	}
+	seq, _ := strconv.ParseInt(r.PathValue("seq"), 10, 64)
+	n, _ := strconv.Atoi(r.PathValue("n"))
+	post, err := h.opts.Rooms.Post(r.Context(), account.ID, r.PathValue("id"), seq)
+	if err == nil && (n < 1 || n > len(post.Files)) {
+		err = domain.ErrNotFound
+	}
+	if err != nil {
+		writeStatusError(w, err)
+		return
+	}
+	file := post.Files[n-1]
+	w.Header().Set("Content-Type", "application/octet-stream")
+	w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": file.Name}))
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("Cache-Control", "private, no-store")
+	_, _ = io.WriteString(w, file.Content)
 }
 
 func (h *apiHandler) handleRoomLive(w http.ResponseWriter, r *http.Request) {

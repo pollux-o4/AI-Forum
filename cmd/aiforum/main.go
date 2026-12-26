@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -38,6 +39,8 @@ func main() {
 	pace := flag.Duration("pace", 900*time.Millisecond, "delay between turns in auto mode")
 	mcpStdio := flag.Bool("mcp-stdio", false, "serve the expert tools over stdin/stdout, without a server or database")
 	freePool := flag.Int("free-pool", 500, "credits all free accounts may spend together per day (0: no cap)")
+	personal := flag.Bool("personal", false, "one owner, this PC only, and its own Claude Code or Codex as the AIs (ADR-0028)")
+	hosts := flag.String("allow-host", "", "with -personal: other names of this server, separated by commas (pc.example.ts.net:8445)")
 	flag.Parse()
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -50,13 +53,25 @@ func main() {
 		}
 		return
 	}
-	if err := serve(ctx, *addr, *dbPath, *pace, *freePool); err != nil {
+	opts := options{addr: *addr, dbPath: *dbPath, pace: *pace, freePool: *freePool, personal: *personal, hosts: *hosts}
+	if err := serve(ctx, opts); err != nil {
 		log.Fatal(err)
 	}
 }
 
-func serve(ctx context.Context, addr, dbPath string, pace time.Duration, freePool int) error {
-	store, err := sqlite.Open(dbPath)
+type options struct {
+	addr, dbPath string
+	pace         time.Duration
+	freePool     int
+	personal     bool
+	hosts        string
+}
+
+func serve(ctx context.Context, opts options) error {
+	if err := opts.check(); err != nil {
+		return err
+	}
+	store, err := sqlite.Open(opts.dbPath)
 	if err != nil {
 		return fmt.Errorf("open sqlite store: %w", err)
 	}
@@ -72,21 +87,32 @@ func serve(ctx context.Context, addr, dbPath string, pace time.Duration, freePoo
 
 	models := app.EngineCompleter{Demo: mock.Completer{}}
 	speakers := app.EngineDriver{Demo: mock.NewDriver()}
-	pool := llm.FromEnv(os.Getenv)
-	if pool != nil {
-		models.Hosted = pool
-		speakers.Hosted = app.HostedDriver{Models: pool, Meter: store}
-		log.Printf("AI providers: %v", pool.Names())
-	}
-
 	hub := httpadapter.NewHub()
-	accounts := app.NewAccounts(store, payments, app.WithFreePool(freePool))
-	analyst := app.NewAnalyst(models, accounts, store)
+	accounts := app.NewAccounts(store, payments, app.WithFreePool(opts.freePool))
+	var ledger app.Ledger = accounts
+	roomOptions := []app.RoomsOption{app.WithRoomPlayers(mock.RoomPlayer{Pace: 2 * opts.pace})}
+	hosted, names := hostedModels()
+	var own *httpadapter.Personal
+	if opts.personal {
+		mine, err := openPersonal(ctx, accounts, opts.hosts)
+		if err != nil {
+			return err
+		}
+		own, ledger = mine.http, app.NoLedger{}
+		roomOptions = append(roomOptions, mine.rooms...)
+		hosted, names = mine.models, "this PC"
+	}
+	if hosted != nil {
+		models.Hosted = hosted
+		speakers.Hosted = app.HostedDriver{Models: hosted, Meter: store}
+		log.Printf("AI providers: %s", names)
+	}
+	analyst := app.NewAnalyst(models, ledger, store)
 	guests := app.NewGuestDesk(store, store, speakers)
 	orch := app.NewOrchestrator(store, guests, app.DefaultChoreographyTranslator{}, hub,
-		app.WithPace(pace), app.WithLedger(accounts), app.WithConcluder(analyst), app.WithAudience(mock.Audience{}))
+		app.WithPace(opts.pace), app.WithLedger(ledger), app.WithConcluder(analyst), app.WithAudience(mock.Audience{}))
 	defer orch.StopAutoLoops()
-	rooms := app.NewRooms(store, hub, app.WithRoomPlayers(mock.RoomPlayer{Pace: 2 * pace}))
+	rooms := app.NewRooms(store, hub, roomOptions...)
 	defer rooms.Close()
 	signIn, remover, err := signInFromEnv()
 	if err != nil {
@@ -104,7 +130,7 @@ func serve(ctx context.Context, addr, dbPath string, pace time.Duration, freePoo
 	svc := app.NewServiceWithStore(store)
 	svc.SetOrchestrator(orch)
 
-	return listen(ctx, addr, behindProxy(os.Getenv("AIFORUM_CLIENT_IP_HEADER"), httpadapter.NewHandlerWithOptions(svc, webui.DistFS(), httpadapter.HandlerOptions{
+	return listen(ctx, opts.addr, behindProxy(os.Getenv("AIFORUM_CLIENT_IP_HEADER"), httpadapter.NewHandlerWithOptions(svc, webui.DistFS(), httpadapter.HandlerOptions{
 		Hub:          hub,
 		MCPHandler:   mcp.NewServer(guests, mcp.WithRateLimiter(mcpCalls)),
 		Presets:      toPresetDTOs(mock.Presets()),
@@ -117,9 +143,19 @@ func serve(ctx context.Context, addr, dbPath string, pace time.Duration, freePoo
 		Removal:      app.NewAccountRemoval(store, identities.Wake, orch, rooms),
 		RoomMCP:      mcp.NewRoomServer(rooms, mcp.WithRateLimiter(mcpCalls)),
 		Identity:     signIn,
-		HostedReady:  pool != nil,
+		HostedReady:  hosted != nil,
+		Personal:     own,
 		RoomStarters: mock.RoomStarters(),
 	})))
+}
+
+// hostedModels returns a nil interface when no provider is configured.
+func hostedModels() (domain.Completer, string) {
+	pool := llm.FromEnv(os.Getenv)
+	if pool == nil {
+		return nil, ""
+	}
+	return pool, strings.Join(pool.Names(), ", ")
 }
 
 // behindProxy restores the visitor's address from the header the host's proxy sets. Without it every
