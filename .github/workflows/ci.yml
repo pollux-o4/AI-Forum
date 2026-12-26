@@ -1,9 +1,7 @@
 name: CI
 # 병합 관문(ADR-0005, ADR-0006, OPS-001): 로컬 mise run verify를 그대로 실행해 로컬·CI 검증 정의를 하나로 유지한다.
-# 같은 커밋은 한 번만 검사한다: dev→main PR은 dev 푸시 실행이 이미 검사하므로 건너뛰고 출시 버전만 확인한다.
+# dev 푸시는 검사하지 않는다(ADR-0031): 로컬 pre-push가 같은 검사를 하고, 깨끗한 환경의 검사는 병합 전에 한 번이면 된다.
 on:
-  push:
-    branches: [dev]
   pull_request:
   workflow_dispatch:
   workflow_call:
@@ -17,7 +15,6 @@ concurrency:
 
 jobs:
   check:
-    if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'dev') }}
     name: 정적 점검·단위 테스트
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -31,16 +28,6 @@ jobs:
       - run: pnpm --dir web install --frozen-lockfile
       - run: mise run setup:browser
       - run: mise run verify
-      - name: 배포용 Linux 바이너리 빌드
-        if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
-        run: CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o bin/aiforum ./cmd/aiforum
-      - uses: actions/upload-artifact@v4
-        if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
-        with:
-          name: aiforum-linux-amd64
-          path: bin/aiforum
-          if-no-files-found: error
-          retention-days: 1
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
@@ -63,7 +50,6 @@ jobs:
       - run: node scripts/release-plan.mjs
 
   secrets:
-    if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'dev') }}
     name: 비밀정보 검사
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -84,39 +70,3 @@ jobs:
     timeout-minutes: 2
     steps:
       - run: echo "전체 검사를 통과했다."
-
-  # 내 PC가 스스로 가져갈 배포판(ADR-0030, OPS-007). PC의 주소와 열쇠는 여기에 두지 않는다.
-  publish-own-pc:
-    name: 내 PC 배포판 게시
-    needs: full
-    if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    permissions:
-      contents: write
-    env:
-      GH_TOKEN: ${{ github.token }}
-      GH_REPO: ${{ github.repository }}
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: aiforum-linux-amd64
-      - name: 최신 dev만 게시
-        run: |
-          set -euo pipefail
-          if [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/dev" --jq .sha)" != "$GITHUB_SHA" ]]; then
-            echo "더 최신 dev 커밋이 있어 게시를 건너뜁니다."
-            exit 0
-          fi
-          gh release view own-pc >/dev/null 2>&1 ||
-            gh release create own-pc --prerelease --target "$GITHUB_SHA" --title "내 PC 배포판" \
-              --notes "dev의 전체 검사를 통과한 최신 빌드. 정식 출시가 아니며 계속 바뀐다."
-          build="aiforum-$GITHUB_SHA"
-          mv aiforum "$build"
-          gh release upload own-pc "$build" --clobber
-          # PC는 latest만 본다. 파일이 다 올라간 뒤에 바꿔야 반쯤 올라간 것을 가져가지 않는다.
-          echo "$(sha256sum "$build" | cut -d' ' -f1) $GITHUB_SHA" > latest
-          gh release upload own-pc latest --clobber
-          gh release view own-pc --json assets \
-            --jq '[.assets[] | select(.name | startswith("aiforum-"))] | sort_by(.createdAt) | reverse | .[2:][].name' |
-            while read -r old; do gh release delete-asset own-pc "$old" --yes; done

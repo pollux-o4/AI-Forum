@@ -1,21 +1,24 @@
 # OPS-001 · 커밋·출시·브랜치 동기화 운영 절차
 
-관련 결정: `ADR-0005`, `ADR-0006`, `ADR-0013`
+관련 결정: `ADR-0005`, `ADR-0006`, `ADR-0013`, `ADR-0031`
 
 ## 선행 조건
 - 로컬에서 `mise run setup`을 실행해 `lefthook`(`commit-msg`, `pre-commit`, `pre-push`)이 활성화되어 있다.
 - 작업은 `dev` 또는 단기 브랜치에서 진행하며 `main`에 직접 푸시하지 않는다.
 
 ## 실행 절차
-1. **일상 개발 및 커밋 (`dev`)**
+1. **만들고 써 보기 (`dev`)**
+   - `mise run deploy:dev`로 지금 폴더의 코드를 개발용 서버에 올려(약 13초) 휴대폰과 외부 AI로 써 본다. 커밋하지 않아도 되고, 고칠 때마다 되풀이한다(`OPS-007`).
+   - 데이터 형식을 바꿨으면 `mise run deploy:dev:data`로 안정판 데이터의 사본에서 먼저 돌려 본다.
+2. **저장하기 (`dev`)**
    - 제목: `type(scope): 명사형 한국어 설명` (서술어 종결 금지)
    - `feat`·`fix`·`perf` 커밋은 본문 끝에 `Closes: #N`, `Refs: #N`, `Issue: none` 중 하나를 기재한다.
-   - 푸시 전 `mise run verify`로 커밋 규칙·정적 분석·단위 테스트·웹 용량·브라우저 테스트를 검증한다.
-2. **출시 준비 (`dev → main` PR)**
+   - 푸시하면 `pre-push`가 `mise run verify`(약 30초)로 전부 검사한다. GitHub에서는 아무것도 돌지 않는다.
+3. **출시 준비 (`dev → main` PR)**
    - `dev`에서 루트 `VERSION`을 새 버전으로 올리고 커밋·푸시한다.
-   - `dev → main` PR을 생성한다 (`release-pr.yml`이 `dev` 전체 검사를 실행, CI가 `출시 버전 확인`을 수행).
+   - `dev → main` PR을 만들면 GitHub이 전체 검사와 `출시 버전 확인`을 돌린다. PR이 열린 동안의 `dev` 푸시도 다시 검사하므로, 고칠 것이 남았으면 PR을 만들기 전에 끝낸다.
    - PR 제목·본문과 squash 병합 제목(`release: AI-Forum <버전>`)·본문(명사형 변경 요약)을 사용자 승인 후 확정한다.
-3. **출시 실행 및 동기화**
+4. **출시 실행 및 동기화**
    - 관리자가 `dev → main` PR을 **Squash and merge**한다.
    - `release.yml`이 초안 Release 생성 → `ci-gate` 검증 → 바이너리 빌드·첨부 → 공개(태그 생성) → `Closes: #N` 이슈 자동 해소를 수행한다.
    - 출시 완료 후 `main`을 `dev`에 병합해 계보를 동기화한다:
@@ -27,7 +30,7 @@
      ```
 
 ## 성공 확인
-- GitHub Releases에 `v<버전>` 공개 릴리스와 빌드 산출물이 게시된다.
+- GitHub Releases에 `v<버전>` 공개 릴리스와 빌드 산출물이 게시되고, 2분 안에 내 PC의 안정판이 바뀐다(`OPS-007`).
 - 이번 출시 커밋의 `Closes: #N` 이슈가 출시 버전 안내 코멘트와 함께 닫힌다.
 
 ## 실패 대응

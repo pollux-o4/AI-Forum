@@ -24,9 +24,8 @@
   - 사용자에게 보이는 변경(`feat`·`fix`·`perf`)은 본문 끝에 `Closes: #N` · `Refs: #N` · `Issue: none` 중 하나를 반드시 기재한다.
   - 출시가 공개된 뒤 이번 출시분 커밋(이전 출시 PR 머리..이번 출시 PR 머리)의 `Closes: #N`으로 이슈를 자동 해소한다 (`scripts/close-released-issues.mjs`).
 - **검사 위치 및 출시 자동화**:
-  - 로컬 `pre-push`와 CI는 동일한 `mise run verify`를 실행한다.
-  - CI는 `dev` 푸시와 `dev` 외 브랜치의 PR에서 돌리고, `dev→main` PR은 `출시 버전 확인`만 실행한다. `dev→main` PR이 열리면 `release-pr.yml`이 `dev` 전체 검사를 트리거한다.
-  - `main` 푸시(`release.yml`)는 초안 Release 생성 → `ci-gate`(`scripts/release-ci-gate.mjs`)로 `dev`의 `전체 검사` 통과 확인(미확인 시 CI 재실행) → 릴리스 바이너리 빌드 및 첨부 → 모두 성공해야 공개(태그 생성) → 이슈 자동 해소 순서로 진행한다.
+  - 로컬 `pre-push`와 CI는 동일한 `mise run verify`를 실행한다. 어디서 언제 도는지는 `ADR-0031`이 정한다.
+  - `main` 푸시(`release.yml`)는 초안 Release 생성 → `ci-gate`(`scripts/release-ci-gate.mjs`)로 출시 PR의 `전체 검사` 통과 확인(미확인 시 CI 재실행) → 릴리스 바이너리 빌드 및 첨부 → 모두 성공해야 공개(태그 생성) → 이슈 자동 해소 순서로 진행한다.
 - **동기화 및 실패 복구**:
   - 출시 실패가 일시 장애라면 새 병합 없이 `gh run rerun --failed`로 재실행하고, 코드 수정이 필요하면 패치 버전을 올려 다음 출시로 낸다.
   - 출시 후 `main`을 `dev`에 병합해 계보를 동기화한다. 저장소의 병합 후 자동 브랜치 삭제는 꺼 둔다(`dev` 삭제 방지).

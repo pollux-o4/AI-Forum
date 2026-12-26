@@ -59,7 +59,7 @@ jobs:
     if: needs.ci-gate.outputs.passed != 'true'
     uses: ./.github/workflows/ci.yml
     permissions:
-      contents: write # dev 푸시에서만 도는 게시 작업이 요구한다. 나머지 작업은 ci.yml의 읽기 권한을 쓴다.
+      contents: read
       actions: read
       pull-requests: read
 
@@ -70,19 +70,6 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: write
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - goos: linux
-            goarch: amd64
-            ext: ""
-          - goos: darwin
-            goarch: arm64
-            ext: ""
-          - goos: windows
-            goarch: amd64
-            ext: ".exe"
     steps:
       - uses: actions/checkout@v5
       - uses: jdx/mise-action@v4
@@ -91,15 +78,18 @@ jobs:
       - run: pnpm --dir web install --frozen-lockfile && mise run build:web
       - env:
           CGO_ENABLED: "0"
-          GOOS: ${{ matrix.goos }}
-          GOARCH: ${{ matrix.goarch }}
-          EXT: ${{ matrix.ext }}
           TAG: ${{ needs.draft.outputs.tag }}
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
-          out="aiforum-${TAG}-${GOOS}-${GOARCH}${EXT}"
-          go build -trimpath -o "$out" ./cmd/aiforum
-          gh release upload "$TAG" "$out" --clobber --repo "$GITHUB_REPOSITORY"
+          # 화면 묶음은 한 번만 만들고 세 운영체제가 함께 쓴다.
+          for target in linux-amd64 darwin-arm64 windows-amd64.exe; do
+            platform=${target%.exe}
+            GOOS=${platform%-*} GOARCH=${platform#*-} go build -trimpath -ldflags="-s -w" -o "aiforum-$TAG-$target" ./cmd/aiforum
+          done
+          # 내 PC의 안정판이 최신 출시를 찾아 대조하는 안내(ADR-0031, OPS-007).
+          sha256sum "aiforum-$TAG-linux-amd64" > own-pc.sha256
+          gh release upload "$TAG" aiforum-"$TAG"-* own-pc.sha256 --clobber
 
   publish:
     needs: [draft, artifacts]

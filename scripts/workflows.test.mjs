@@ -21,3 +21,11 @@ test(`ops_001 모든 CI 작업은 ${MAX_MINUTES}분 안에 끊긴다`, () => {
   );
   assert.deepEqual(unbounded, []);
 });
+
+test("ops_001 dev 푸시는 GitHub의 시간을 쓰지 않는다", () => {
+  const onDevPush = readdirSync(DIR).filter((file) => {
+    const push = /^ {2}push:\n((?: {4}.*\n)*)/m.exec(readFileSync(new URL(file, DIR), "utf8"));
+    return push && !/^ {4}branches: \[main\]$/m.test(push[1]);
+  });
+  assert.deepEqual(onDevPush, []);
+});
