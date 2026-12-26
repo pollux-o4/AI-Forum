@@ -23,7 +23,7 @@ INSERT INTO companions (id, owner_id, name, app, key_hash, seen_at, created_at) 
 }
 
 const selectCompanion = `
-SELECT id, owner_id, name, app, key_hash, seen_at, created_at,
+SELECT id, owner_id, name, app, key_hash, seen_at, every_s, created_at,
 	(SELECT COUNT(*) FROM room_seats WHERE companion_id = companions.id)
 FROM companions `
 
@@ -41,11 +41,11 @@ func (s *Store) CompanionByKey(ctx context.Context, keyHash string) (domain.Comp
 }
 
 func (s *Store) SetCompanionKey(ctx context.Context, id, keyHash string) error {
-	return s.updateCompanion(ctx, `UPDATE companions SET key_hash = ?, seen_at = '' WHERE id = ?`, keyHash, id)
+	return s.updateCompanion(ctx, `UPDATE companions SET key_hash = ?, seen_at = '', every_s = 0 WHERE id = ?`, keyHash, id)
 }
 
-func (s *Store) TouchCompanion(ctx context.Context, id string, seenAt time.Time) error {
-	return s.updateCompanion(ctx, `UPDATE companions SET seen_at = ? WHERE id = ?`, formatTime(seenAt), id)
+func (s *Store) TouchCompanion(ctx context.Context, id string, seenAt time.Time, every int) error {
+	return s.updateCompanion(ctx, `UPDATE companions SET seen_at = ?, every_s = ? WHERE id = ?`, formatTime(seenAt), every, id)
 }
 
 func (s *Store) DeleteCompanion(ctx context.Context, id string) error {
@@ -68,7 +68,7 @@ func scanCompanion(scan func(...any) error) (domain.Companion, error) {
 		c             domain.Companion
 		seen, created string
 	)
-	err := scan(&c.ID, &c.OwnerID, &c.Name, &c.App, &c.KeyHash, &seen, &created, &c.Rooms)
+	err := scan(&c.ID, &c.OwnerID, &c.Name, &c.App, &c.KeyHash, &seen, &c.Every, &created, &c.Rooms)
 	if err != nil {
 		return c, err
 	}

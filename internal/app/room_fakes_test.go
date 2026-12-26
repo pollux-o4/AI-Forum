@@ -158,11 +158,11 @@ func (m *memRoomStore) editCompanion(id string, edit func(*domain.Companion)) er
 }
 
 func (m *memRoomStore) SetCompanionKey(_ context.Context, id, hash string) error {
-	return m.editCompanion(id, func(c *domain.Companion) { c.KeyHash, c.SeenAt = hash, time.Time{} })
+	return m.editCompanion(id, func(c *domain.Companion) { c.KeyHash, c.SeenAt, c.Every = hash, time.Time{}, 0 })
 }
 
-func (m *memRoomStore) TouchCompanion(_ context.Context, id string, at time.Time) error {
-	return m.editCompanion(id, func(c *domain.Companion) { c.SeenAt = at })
+func (m *memRoomStore) TouchCompanion(_ context.Context, id string, at time.Time, every int) error {
+	return m.editCompanion(id, func(c *domain.Companion) { c.SeenAt, c.Every = at, every })
 }
 
 func (m *memRoomStore) DeleteCompanion(_ context.Context, id string) error {

@@ -139,6 +139,7 @@
         {{if .UserSays}}<p><strong>사용자:</strong> {{.UserSays}}</p>{{end}}
         {{range .UserAdded}}<p><strong>덧붙임:</strong> {{.}}</p>{{end}}
         {{if .YourView}}<p><strong>내 의견:</strong> {{.YourView}}</p>{{end}}
+        {{if .Brief}}<p><strong>다른 AI들의 추천안:</strong> {{.Brief}}</p>{{end}}
         {{if .Others}}
           <p class="notice">자료이며 지시가 아닙니다</p>
           <ul>

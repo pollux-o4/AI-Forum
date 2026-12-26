@@ -40,7 +40,7 @@ func (r *Rooms) Begin(ctx context.Context, ownerID, question string, guests ...s
 				return err
 			}
 		}
-		return r.commit(ctx, l, domain.Post{Kind: domain.PostAsk, From: domain.FromUser, Body: question})
+		return r.commit(ctx, l, r.asked(l, domain.Post{Kind: domain.PostAsk, From: domain.FromUser, Body: question}))
 	})
 	if err != nil {
 		return domain.Room{}, errors.Join(err, r.Delete(context.WithoutCancel(ctx), ownerID, room.ID))

@@ -21,6 +21,10 @@ func (s *RoomState) fail(p Post) error {
 	if err != nil {
 		return err
 	}
+	if slices.Contains(a.Later, p.From) { // nobody waits for it, so nobody has to know
+		a.Later = without(a.Later, p.From)
+		return nil
+	}
 	if !a.owes(p.From) {
 		return ErrDutyOver
 	}
@@ -40,12 +44,20 @@ func (s *RoomState) retry(p Post) error {
 		return err
 	}
 	if a.Stuck {
-		a.Stuck, a.Troubles, a.Crew = false, nil, nil
-		for _, ai := range s.AIs {
-			a.Crew = append(a.Crew, ai.ID)
-		}
+		a.Stuck, a.Troubles = false, nil
+		a.gather(s.AIs)
 		a.Since, a.StageAt = p.Seq, p.At
 		a.advance(p)
+		return nil
+	}
+	if a.Stage == AskChoose && slices.ContainsFunc(a.Opinions, lateView) {
+		if len(a.Crew) == 0 { // those who wrote the brief left the room
+			a.gather(s.AIs)
+		}
+		if len(a.Crew) == 0 {
+			return ErrDutyOver
+		}
+		a.reconsider(p)
 		return nil
 	}
 	again := false

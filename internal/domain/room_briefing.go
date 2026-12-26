@@ -18,6 +18,7 @@ const (
 	DutyReply    DutyKind = "reply"
 	DutyOrganize DutyKind = "organize"
 	DutyJob      DutyKind = "job"
+	DutyReview   DutyKind = "review" // a look at the finished brief, by an AI that came later
 )
 
 // Duty is the only reason to wake an AI (FORUM-007). Duties are derived from the state, never stored.
@@ -52,7 +53,7 @@ func ParseDutyID(id string) (Duty, bool) {
 	}
 	d := Duty{Kind: DutyKind(parts[1]), Ask: ask}
 	if len(parts) == 2 {
-		return d, d.Kind == DutyOpinion || d.Kind == DutyRebut || d.Kind == DutyOrganize
+		return d, d.Kind == DutyOpinion || d.Kind == DutyRebut || d.Kind == DutyOrganize || d.Kind == DutyReview
 	}
 	if len(parts) != 4 {
 		return Duty{}, false
@@ -87,6 +88,12 @@ func (s *RoomState) Duties(ai string) []Duty {
 			}
 		} else if a.owes(ai) {
 			out = append(out, Duty{Kind: stageDuty[a.Stage], Ask: a.Seq, Since: a.Since})
+		} else if slices.Contains(a.Later, ai) {
+			d := Duty{Kind: DutyOpinion, Ask: a.Seq, Since: max(a.Seq, a.noted)}
+			if a.Decision != nil {
+				d.Kind, d.Since = DutyReview, max(a.briefed, a.noted)
+			}
+			out = append(out, d)
 		}
 		for i, j := range a.Jobs {
 			if j.To == ai && j.Status == JobAssigned {
@@ -138,7 +145,8 @@ type Task struct {
 	About     *Dispute  `json:"about,omitempty"`    // what to answer; replying only
 	Disputes  []Dispute `json:"disputes,omitempty"` // the other ones
 	Job       *JobTask  `json:"job,omitempty"`
-	AIs       []RoomAI  `json:"ais,omitempty"` // who can be given work; organizing only
+	Brief     string    `json:"recommended,omitempty"` // what the others came to; reviewing only
+	AIs       []RoomAI  `json:"ais,omitempty"`         // who can be given work; organizing only
 }
 
 // JobTask is the work of a DutyJob. Title is left out when the user's own words are the job.
@@ -192,6 +200,7 @@ const briefingDecisions = 3
 // BriefingMaxRunes bounds a briefing's text whatever the length of the room (COST-001).
 const BriefingMaxRunes = MaxOpenAsks*(AskMaxRunes*(1+MaxNotes)+
 	(2+maxVoiceEvidence)*MaxRoomAIs*GistMaxRunes+ // what the others said
+	GistMaxRunes+ // what they recommend
 	2*4*MaxRoomAIs*GistMaxRunes+ // disputes: names, both sides, and once more as the one to answer
 	MaxOptionJobs*(AskMaxRunes+4*GistMaxRunes)) + briefingDecisions*2*GistMaxRunes
 
@@ -213,6 +222,9 @@ func (s *RoomState) Briefing(ai string, seen Seen, now time.Time) Briefing {
 	for _, d := range s.Duties(ai) {
 		b.Todo = append(b.Todo, s.task(d, ai, b.Seen[d.Ask]))
 		b.Seen[d.Ask] = s.Seq // a second duty of the same ask does not repeat the first one
+		if d.Kind == DutyOpinion {
+			b.Seen[d.Ask] = d.Since // what the others said is still kept from it, so it has not seen that
+		}
 	}
 	if b.Next = s.NextFor(ai, now); b.Next == NextWork {
 		b.Decided = s.decisionsSince(latest)
@@ -262,6 +274,9 @@ func (s *RoomState) task(d Duty, ai string, since int64) Task {
 	}
 	if since == 0 {
 		t.YourView = viewOf(a.Opinions, ai)
+	}
+	if d.Kind == DutyReview && a.briefed > since {
+		t.Brief = clip(a.titleOf(a.Decision.RecommendedID), GistMaxRunes)
 	}
 	t.Others = append(s.lines(a.Opinions, ai, a.heard, since), s.lines(a.Rebuts, ai, a.argued, since)...)
 	for _, p := range a.Points {
@@ -331,10 +346,12 @@ func (s *RoomState) decisionsSince(seq int64) []string {
 }
 
 // ChosenTitle is the title of the option the user chose, or empty.
-func (a *Ask) ChosenTitle() string {
+func (a *Ask) ChosenTitle() string { return a.titleOf(a.Chosen) }
+
+func (a *Ask) titleOf(option string) string {
 	if a.Decision != nil {
 		for _, o := range a.Decision.Options {
-			if o.ID == a.Chosen {
+			if o.ID == option {
 				return o.Title
 			}
 		}

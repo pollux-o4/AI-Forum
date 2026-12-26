@@ -156,10 +156,13 @@ func Test_forum_015_seats_connected_before_keep_their_key(t *testing.T) {
 	if err != nil || len(seats) != 1 || seats[0].AIID != "a1" || seats[0].ReadSeq != 5 {
 		t.Fatalf("옮긴 자리: %+v, %v", seats, err)
 	}
-	if known, _ := store.CompanionsOf(ctx, "acct-1"); len(known) != 1 {
-		t.Fatalf("이 PC의 AI까지 옮겼다: %+v", known)
+	if err := store.TouchCompanion(ctx, pickle.ID, pickle.SeenAt, 1800); err != nil {
+		t.Fatal(err)
 	}
-	if all, _ := store.ListRoomSeats(ctx, "room-1"); len(all) != 2 {
+	if known, _ := store.CompanionsOf(ctx, "acct-1"); len(known) != 1 || known[0].Every != 1800 {
+		t.Fatalf("이 PC의 AI까지 옮겼거나 오는 간격을 잃었다: %+v", known)
+	}
+	if all, _ := store.ListRoomSeats(ctx, "room-1"); len(all) != 2 || all[0].Every != 1800 {
 		t.Fatalf("자리가 사라졌다: %+v", all)
 	}
 	if err := store.DeleteCompanion(ctx, pickle.ID); err != nil {

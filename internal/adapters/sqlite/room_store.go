@@ -173,7 +173,9 @@ func (s *Store) SeatsOfCompanion(ctx context.Context, id string) ([]domain.RoomS
 
 func (s *Store) seatsWhere(ctx context.Context, where string, arg string) ([]domain.RoomSeat, error) {
 	return queryAll(ctx, s.db, "room seats", `
-SELECT room_id, ai_id, COALESCE(companion_id, ''), read_seq, read_at, seen_at FROM room_seats WHERE `+where, []any{arg},
+SELECT room_id, ai_id, COALESCE(companion_id, ''), read_seq, read_at, seen_at,
+	COALESCE((SELECT every_s FROM companions WHERE id = companion_id), 0)
+FROM room_seats WHERE `+where, []any{arg},
 		func(rows *sql.Rows) (domain.RoomSeat, error) { return scanRoomSeat(rows.Scan) })
 }
 
@@ -214,7 +216,7 @@ func scanRoomSeat(scan func(...any) error) (domain.RoomSeat, error) {
 		seat           domain.RoomSeat
 		readAt, seenAt string
 	)
-	if err := scan(&seat.RoomID, &seat.AIID, &seat.CompanionID, &seat.ReadSeq, &readAt, &seenAt); err != nil {
+	if err := scan(&seat.RoomID, &seat.AIID, &seat.CompanionID, &seat.ReadSeq, &readAt, &seenAt, &seat.Every); err != nil {
 		return domain.RoomSeat{}, err
 	}
 	var err error

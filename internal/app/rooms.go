@@ -234,7 +234,7 @@ func (r *Rooms) seat(ctx context.Context, l *liveRoom, ai *domain.RoomAI, who do
 	}
 	// AIs read ids at every organizing turn, so an id is the short number of its join post.
 	ai.ID = fmt.Sprintf("a%d", l.state.Seq+1)
-	err := r.commitWithSeat(ctx, l, domain.RoomSeat{RoomID: l.room.ID, AIID: ai.ID, CompanionID: who.ID, SeenAt: who.SeenAt},
+	err := r.commitWithSeat(ctx, l, domain.RoomSeat{RoomID: l.room.ID, AIID: ai.ID, CompanionID: who.ID, SeenAt: who.SeenAt, Every: who.Every},
 		domain.Post{Kind: domain.PostJoin, From: domain.FromUser, AI: ai})
 	if err != nil || ai.App == ExampleApp {
 		return err
@@ -288,7 +288,29 @@ func (r *Rooms) Act(ctx context.Context, ownerID, roomID string, p domain.Post) 
 		return RoomView{}, domain.RoomError("지원하지 않는 요청이에요")
 	}
 	p.From = domain.FromUser
-	return r.change(ctx, ownerID, roomID, func(l *liveRoom) error { return r.commit(ctx, l, p) })
+	return r.change(ctx, ownerID, roomID, func(l *liveRoom) error { return r.commit(ctx, l, r.asked(l, p)) })
+}
+
+// asked names the AIs that are away when everyone is asked, so that the others start without them
+// (FORUM-016). When nobody is here, everyone is waited for as before.
+func (r *Rooms) asked(l *liveRoom, p domain.Post) domain.Post {
+	p.Later = nil
+	if p.Kind != domain.PostAsk || p.To != "" {
+		return p
+	}
+	for _, ai := range l.state.AIs {
+		if r.playerOf(ai) == nil && !r.onTheLine(l.seats[ai.ID]) {
+			p.Later = append(p.Later, ai.ID)
+		}
+	}
+	return p
+}
+
+// onTheLine reports whether the AI of this seat is waiting for an answer right now.
+func (r *Rooms) onTheLine(seat *domain.RoomSeat) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return seat != nil && r.held[seat.CompanionID] > 0
 }
 
 // Post returns one full text for the owner's screen.

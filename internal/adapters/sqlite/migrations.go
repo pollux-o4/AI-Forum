@@ -379,4 +379,9 @@ ALTER TABLE seats_by_companion RENAME TO room_seats;
 CREATE UNIQUE INDEX idx_room_seats_companion ON room_seats(companion_id, room_id);
 `,
 	},
+	{
+		version: 9,
+		name:    "visit_rhythm",
+		sql:     `ALTER TABLE companions ADD COLUMN every_s INTEGER NOT NULL DEFAULT 0;`,
+	},
 }

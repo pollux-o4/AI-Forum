@@ -39,6 +39,32 @@ func (w *roomWalk) length(limit int) int {
 	}
 }
 
+// The AIs that wrote the brief may be gone when the user wants it written again.
+func Test_forum_016_rewrites_with_the_late_ai_when_the_others_left(t *testing.T) {
+	s := &RoomState{}
+	do := func(p Post) error {
+		p.Seq, p.At = s.Seq+1, roomStart
+		return s.Apply(p)
+	}
+	for _, p := range []Post{
+		{Kind: PostJoin, AI: &RoomAI{ID: "here", Name: "코덱스"}},
+		{Kind: PostJoin, AI: &RoomAI{ID: "away", Name: "피클"}},
+		{Kind: PostAsk, Body: "어디로 갈까?", Later: []string{"away"}},
+		{Kind: PostOpinion, Ask: 3, From: "here", Gist: "제주도"},
+		{Kind: PostBrief, Ask: 3, From: "here", Gist: "정리", Brief: testBrief("here", "here")},
+		{Kind: PostOpinion, Ask: 3, From: "away", Gist: "태풍이 와요"},
+		{Kind: PostLeave, To: "here"},
+		{Kind: PostRetry, Ask: 3},
+	} {
+		if err := do(p); err != nil {
+			t.Fatalf("%s: %v", p.Kind, err)
+		}
+	}
+	if a := s.Asks[0]; a.Stage != AskBrief || a.Organizer != "away" {
+		t.Fatalf("stage %s, organizer %q", a.Stage, a.Organizer)
+	}
+}
+
 // gist is different every time, so that saying something new never looks like a repetition.
 func (w *roomWalk) gist() string {
 	text := strconv.FormatInt(w.state.Seq+1, 10) + strings.Repeat("요", GistMaxRunes+1)
@@ -86,6 +112,10 @@ func (w *roomWalk) next() Post {
 			p.Job = w.IntN(len(a.Jobs)) + 1
 			p.From, p.Kind = a.Jobs[p.Job-1].To, PostReport
 		}
+		if len(a.Later) > 0 && w.IntN(3) == 0 { // one that nobody waited for comes at any stage
+			p.From, p.Kind = a.Later[w.IntN(len(a.Later))], PostOpinion
+			return p
+		}
 		if p.From != FromUser && a.Stage != AskChoose && !a.Stuck && w.IntN(6) == 0 {
 			p.Kind = PostFail
 		}
@@ -97,6 +127,11 @@ func (w *roomWalk) next() Post {
 	case PostAsk:
 		if w.IntN(2) == 0 {
 			p.To = ""
+		}
+		for _, ai := range w.state.AIs {
+			if w.IntN(3) == 0 {
+				p.Later = append(p.Later, ai.ID)
+			}
 		}
 	case PostBrief:
 		p.Brief = testBrief(w.someone(), w.someone())
@@ -170,7 +205,7 @@ func briefingRunes(b Briefing) int {
 
 func TestRoomInvariantsUnderAnyOrder(t *testing.T) {
 	t.Parallel()
-	reached := map[AskStage]int{}
+	reached, reviewed := map[AskStage]int{}, 0
 	for seed := range uint64(100) {
 		w := &roomWalk{Rand: rand.New(rand.NewPCG(seed, 7))}
 		for range 60 {
@@ -187,7 +222,7 @@ func TestRoomInvariantsUnderAnyOrder(t *testing.T) {
 				continue
 			}
 			w.log = append(w.log, p)
-			checkRoom(t, seed, &w.state, reached)
+			reviewed += checkRoom(t, seed, &w.state, reached)
 			if a := w.state.FindAsk(p.Ask); a != nil && a.Stage == stageBefore && p.From != FromUser {
 				quiet := p.Kind == PostOpinion || p.Kind == PostRebut || p.Kind == PostReport
 				for ai, owed := range dutyIDs(&w.state) {
@@ -207,6 +242,9 @@ func TestRoomInvariantsUnderAnyOrder(t *testing.T) {
 			t.Fatalf("seed %d: 다시 적용한 상태가 다르다\n%s\n%s", seed, got, want)
 		}
 	}
+	if reviewed == 0 {
+		t.Error("임의 순서가 추천안 검토에 닿지 못해 검사가 비어 있다")
+	}
 	for _, stage := range []AskStage{AskOpinion, AskRebut, AskReply, AskBrief, AskChoose, AskWork, AskClosed} {
 		if reached[stage] == 0 {
 			t.Errorf("임의 순서가 %s 단계에 닿지 못해 검사가 비어 있다", stage)
@@ -214,7 +252,7 @@ func TestRoomInvariantsUnderAnyOrder(t *testing.T) {
 	}
 }
 
-func checkRoom(t *testing.T, seed uint64, s *RoomState, reached map[AskStage]int) {
+func checkRoom(t *testing.T, seed uint64, s *RoomState, reached map[AskStage]int) (reviewed int) {
 	t.Helper()
 	if len(s.Open()) > MaxOpenAsks || len(s.AIs) > MaxRoomAIs {
 		t.Fatalf("seed %d: 상한을 넘었다", seed)
@@ -224,6 +262,11 @@ func checkRoom(t *testing.T, seed uint64, s *RoomState, reached map[AskStage]int
 		reached[a.Stage]++
 		if len(a.Notes) > MaxNotes || twice(a.Opinions) || twice(a.Rebuts) {
 			t.Fatalf("seed %d: 덧붙인 말이 상한을 넘었거나 한 AI가 두 번 말했다: %+v", seed, a)
+		}
+		for _, ai := range a.Later {
+			if _, here := s.AI(ai); slices.Contains(a.Crew, ai) || spoke(a.Opinions, ai) || a.Stage != AskClosed && !here {
+				t.Fatalf("seed %d: %s을 기다리면서 나중에 올 AI로도 셌다: %+v", seed, ai, a)
+			}
 		}
 		if a.Stage != AskClosed {
 			open++
@@ -249,11 +292,15 @@ func checkRoom(t *testing.T, seed uint64, s *RoomState, reached map[AskStage]int
 			if task.Do == DutyOpinion && len(task.Others) > 0 {
 				t.Fatalf("seed %d: 의견을 모으는 중에 남의 의견이 보인다", seed)
 			}
+			if task.Do == DutyReview {
+				reviewed++
+			}
 			if d, ok := ParseDutyID(task.ID); !ok || d.ID() != task.ID {
 				t.Fatalf("seed %d: 할 일 id를 되읽지 못한다: %s", seed, task.ID)
 			}
 		}
 	}
+	return reviewed
 }
 
 // An AI that keeps its reading position ends up with exactly what one that starts over is told, and is

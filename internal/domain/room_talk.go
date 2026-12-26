@@ -14,7 +14,7 @@ func (s *RoomState) voice(p Post) error {
 	if err != nil {
 		return err
 	}
-	late := p.Kind == PostOpinion && a.tooLate(p.From)
+	late := p.Kind == PostOpinion && slices.Contains(a.Later, p.From)
 	if !late && (string(a.Stage) != string(p.Kind) || !a.owes(p.From)) {
 		return ErrDutyOver
 	}
@@ -35,7 +35,7 @@ func (s *RoomState) voice(p Post) error {
 		voice.Evidence = append(voice.Evidence, clip(e, GistMaxRunes))
 	}
 	if late {
-		a.Opinions = append(a.Opinions, voice)
+		a.joinLate(voice, p)
 		return nil
 	}
 	voices := a.voices()
@@ -100,7 +100,7 @@ func (s *RoomState) brief(p Post) error {
 		}
 		plans[o.ID] = jobs
 	}
-	a.Decision, a.Plans = &decision, plans
+	a.Decision, a.Plans, a.briefed = &decision, plans, p.Seq
 	a.enter(AskChoose, p)
 	return nil
 }
@@ -126,6 +126,6 @@ func (s *RoomState) skip(p Post) error {
 		a.advance(p)
 		return nil
 	}
-	a.dismiss(p, leaving...)
+	a.goOnWithout(p, leaving...)
 	return nil
 }

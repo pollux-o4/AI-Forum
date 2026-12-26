@@ -34,8 +34,9 @@ type Voice struct {
 	Seq      int64    `json:"seq"`
 	Gist     string   `json:"gist"`
 	Pass     bool     `json:"pass,omitempty"`
-	More     bool     `json:"more,omitempty"` // there is a longer text behind the summary
-	On       int64    `json:"on,omitempty"`   // the opinion it disputes
+	After    bool     `json:"after,omitempty"` // said after the brief, by an AI that came later
+	More     bool     `json:"more,omitempty"`  // there is a longer text behind the summary
+	On       int64    `json:"on,omitempty"`    // the opinion it disputes
 	Evidence []string `json:"evidence,omitempty"`
 }
 
@@ -57,15 +58,17 @@ type Job struct {
 
 // Ask is one request of the user and everything that came of it.
 type Ask struct {
-	Seq       int64     `json:"seq"`
-	At        time.Time `json:"at"`
-	Text      string    `json:"text"`
-	Notes     []string  `json:"notes,omitempty"`
-	Stage     AskStage  `json:"stage"`
-	StageAt   time.Time `json:"stage_at"`
-	Since     int64     `json:"-"` // the post that opened the stage, or the user's latest note
-	Moved     int64     `json:"-"` // the last post that changed anything here
-	Crew      []string  `json:"crew,omitempty"`
+	Seq     int64     `json:"seq"`
+	At      time.Time `json:"at"`
+	Text    string    `json:"text"`
+	Notes   []string  `json:"notes,omitempty"`
+	Stage   AskStage  `json:"stage"`
+	StageAt time.Time `json:"stage_at"`
+	Since   int64     `json:"-"` // the post that opened the stage, or the user's latest note
+	Moved   int64     `json:"-"` // the last post that changed anything here
+	Crew    []string  `json:"crew,omitempty"`
+	// Later lists the AIs nobody waits for, whose view is still welcome (FORUM-016).
+	Later     []string  `json:"later,omitempty"`
 	Opinions  []Voice   `json:"opinions,omitempty"`
 	Rebuts    []Voice   `json:"rebuts,omitempty"`
 	Points    Board     `json:"points,omitempty"` // what is in dispute, raised by the rebuttals
@@ -84,12 +87,11 @@ type Ask struct {
 	Yours bool `json:"yours,omitempty"`
 
 	// When something became known to the crew, which can be later than when it was written.
-	heard  int64 // opinions
-	argued int64 // rebuttals
-	noted  int64 // the user's latest note
-	picked int64 // the user's choice
-
-	late []string // went on without them; their opinion is still welcome
+	heard   int64 // opinions
+	argued  int64 // rebuttals
+	noted   int64 // the user's latest note
+	picked  int64 // the user's choice
+	briefed int64 // the brief
 }
 
 // NeedsOwner reports whether this ask is waiting for the owner to choose, confirm or unblock.

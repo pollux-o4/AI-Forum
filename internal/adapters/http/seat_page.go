@@ -280,6 +280,8 @@ func dutyLabel(k domain.DutyKind) string {
 	switch k {
 	case domain.DutyOpinion:
 		return "의견 제출"
+	case domain.DutyReview:
+		return "추천안 검토"
 	case domain.DutyRebut:
 		return "반박·보완"
 	case domain.DutyReply:

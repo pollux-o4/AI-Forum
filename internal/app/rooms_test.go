@@ -138,10 +138,11 @@ func roomSteps(t *testing.T) steps {
 			_, err := w.Submit(w.ctx, w.keys[a[0]], Submission{Duty: duty, Gist: a[1]})
 			w.must(err)
 		},
-		"{}의 할 일은 정리다":  func(a []string) { expect(t, "duty", w.todo(a[0])[0].Do, domain.DutyOrganize) },
-		"다음은 정리다":       func([]string) { expect(t, "stage", w.ask().Stage, domain.AskBrief) },
-		"{}이 할 일을 가져간다": func(a []string) { w.todo(a[0]) },
-		"{}이 의견 {}를 낸다": func(a []string) { opinion(a[0], a[1]) },
+		"{}의 할 일은 정리다":      func(a []string) { expect(t, "duty", w.todo(a[0])[0].Do, domain.DutyOrganize) },
+		"{}는 아직 의견을 낼 수 있다": func(a []string) { expect(t, "duty", w.todo(a[0])[0].Do, domain.DutyOpinion) },
+		"다음은 정리다":           func([]string) { expect(t, "stage", w.ask().Stage, domain.AskBrief) },
+		"{}이 할 일을 가져간다":     func(a []string) { w.todo(a[0]) },
+		"{}이 의견 {}를 낸다":     func(a []string) { opinion(a[0], a[1]) },
 		"{}이 의견 {}를 두 번 낸다": func(a []string) {
 			s := Submission{Duty: w.todo(a[0])[0].ID, Gist: a[1]}
 			for range 2 {

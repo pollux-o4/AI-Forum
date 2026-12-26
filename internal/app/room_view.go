@@ -28,6 +28,8 @@ type AIView struct {
 	// Companion names the owner's own AI behind it, the same in every room.
 	Companion string     `json:"companion,omitempty"`
 	SeenAt    *time.Time `json:"seen_at,omitempty"`
+	// Every is how many seconds usually pass between its visits.
+	Every int `json:"every,omitempty"`
 	// Since is when the server started the answer it is waiting for.
 	Since *time.Time `json:"since,omitempty"`
 	// Problem is why an AI of this PC could not answer now, and what to do about it.
@@ -107,7 +109,7 @@ func (r *Rooms) aiView(l *liveRoom, ai domain.RoomAI) AIView {
 		return view
 	}
 	seen := seat.SeenAt
-	view.SeenAt, view.State = &seen, AIResting
+	view.SeenAt, view.Every, view.State = &seen, seat.Every, AIResting
 	for _, d := range l.state.Duties(ai.ID) {
 		if d.Since > seat.ReadSeq {
 			view.State = AICalled

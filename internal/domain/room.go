@@ -120,6 +120,8 @@ type Post struct {
 	AI       *RoomAI   `json:"ai,omitempty"`
 	Brief    *Brief    `json:"brief,omitempty"`
 	Files    []File    `json:"files,omitempty"`
+	// Later names the AIs that were away when everyone was asked. Nobody waits for them (FORUM-016).
+	Later []string `json:"later,omitempty"`
 }
 
 // Room belongs to one account. Auto goes ahead with the recommended option without asking.
@@ -140,19 +142,42 @@ type RoomSeat struct {
 	ReadSeq     int64
 	ReadAt      time.Time
 	SeenAt      time.Time
+	Every       int // the companion's, filled when read
 }
 
 // Companion is an AI outside this server that the owner connected once (FORUM-015). It keeps its own
 // memory, so it is the same one in every room.
 type Companion struct {
-	ID        string    `json:"id"`
-	OwnerID   string    `json:"-"`
-	Name      string    `json:"name"`
-	App       string    `json:"app"`
-	KeyHash   string    `json:"-"`
-	SeenAt    time.Time `json:"seen_at,omitzero"` // zero until its app called for the first time
+	ID      string    `json:"id"`
+	OwnerID string    `json:"-"`
+	Name    string    `json:"name"`
+	App     string    `json:"app"`
+	KeyHash string    `json:"-"`
+	SeenAt  time.Time `json:"seen_at,omitzero"` // zero until its app called for the first time
+	// Every is how many seconds usually pass between its visits, as far as known (FORUM-016).
+	Every     int       `json:"every,omitempty"`
 	CreatedAt time.Time `json:"-"`
 	Rooms     int       `json:"rooms"` // how many rooms it is in; filled when listed
+}
+
+// A gap between two visits counts as the AI's own rhythm only within these bounds: shorter ones belong
+// to one run, longer ones mean that it was switched off.
+const (
+	minVisitGap = 4 * time.Minute
+	maxVisitGap = 24 * time.Hour
+)
+
+// Visited notes a visit and learns how often the AI comes. One odd visit moves the rhythm only halfway.
+func (c *Companion) Visited(now time.Time) {
+	gap := now.Sub(c.SeenAt)
+	if !c.SeenAt.IsZero() && gap >= minVisitGap && gap <= maxVisitGap {
+		every := int(gap / time.Second)
+		if c.Every > 0 {
+			every = (c.Every + every) / 2
+		}
+		c.Every = every
+	}
+	c.SeenAt = now
 }
 
 // CompanionStore persists the owner's own AIs.
@@ -163,7 +188,8 @@ type CompanionStore interface {
 	CompanionByKey(ctx context.Context, keyHash string) (Companion, error)
 	// SetCompanionKey replaces the key, so the old one stops working and the AI counts as not seen yet.
 	SetCompanionKey(ctx context.Context, id, keyHash string) error
-	TouchCompanion(ctx context.Context, id string, seenAt time.Time) error
+	// TouchCompanion records a visit and how often the AI comes.
+	TouchCompanion(ctx context.Context, id string, seenAt time.Time, every int) error
 	// DeleteCompanion removes it together with its seats.
 	DeleteCompanion(ctx context.Context, id string) error
 	SeatsOfCompanion(ctx context.Context, id string) ([]RoomSeat, error)

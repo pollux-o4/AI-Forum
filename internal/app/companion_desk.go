@@ -147,6 +147,7 @@ func (r *Rooms) workOf(ctx context.Context, who domain.Companion, seats []domain
 	for _, at := range seats {
 		err := r.atSeat(ctx, at, func(l *liveRoom, seat *domain.RoomSeat) error {
 			name := shortRoom(l.room.ID)
+			seat.Every = who.Every
 			next := l.state.NextFor(seat.AIID, r.now())
 			if next != domain.NextDone && len(seen[name]) > 0 {
 				work.Seen[name] = seen[name]
@@ -289,8 +290,8 @@ func (r *Rooms) whoHas(ctx context.Context, key string) (domain.Companion, error
 		return who, err
 	}
 	if now := r.now().UTC(); now.Sub(who.SeenAt) >= seatTouchEvery {
-		who.SeenAt = now
-		err = r.store.TouchCompanion(ctx, who.ID, now)
+		who.Visited(now)
+		err = r.store.TouchCompanion(ctx, who.ID, who.SeenAt, who.Every)
 	}
 	return who, err
 }

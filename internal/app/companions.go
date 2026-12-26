@@ -71,7 +71,7 @@ func (r *Rooms) RenewKey(ctx context.Context, ownerID, companionID string) (Conn
 		return Connection{}, err
 	}
 	r.ring(who.ID) // whoever waits with the old key is let go
-	who.SeenAt = time.Time{}
+	who.SeenAt, who.Every = time.Time{}, 0
 	return Connection{AI: who, Key: key}, r.showAway(ctx, who.ID)
 }
 
@@ -84,7 +84,7 @@ func (r *Rooms) showAway(ctx context.Context, companionID string) error {
 	for _, at := range seats {
 		if err := r.atSeat(ctx, at, func(l *liveRoom, seat *domain.RoomSeat) error {
 			next := *seat
-			next.SeenAt = time.Time{}
+			next.SeenAt, next.Every = time.Time{}, 0
 			if err := r.store.TouchRoomSeat(ctx, next); err != nil {
 				return err
 			}

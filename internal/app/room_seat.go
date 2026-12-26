@@ -50,6 +50,7 @@ func (r *Rooms) visit(ctx context.Context, l *liveRoom, seat *domain.RoomSeat, p
 
 var submissionKinds = map[domain.DutyKind]domain.PostKind{
 	domain.DutyOpinion:  domain.PostOpinion,
+	domain.DutyReview:   domain.PostOpinion,
 	domain.DutyRebut:    domain.PostRebut,
 	domain.DutyReply:    domain.PostReply,
 	domain.DutyOrganize: domain.PostBrief,
@@ -125,7 +126,7 @@ func (l *liveRoom) answered(d domain.Duty, aiID string) bool {
 		return false
 	}
 	switch d.Kind {
-	case domain.DutyOpinion:
+	case domain.DutyOpinion, domain.DutyReview:
 		return sameVoice(a.Opinions, aiID)
 	case domain.DutyRebut:
 		return sameVoice(a.Rebuts, aiID)

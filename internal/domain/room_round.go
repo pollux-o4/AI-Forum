@@ -64,18 +64,37 @@ func (a *Ask) CanSkip() bool {
 	}
 }
 
-// tooLate reports whether this AI's opinion comes after its round, but before the brief is written.
-// It joins the others' as one more view: no stage is reopened and nobody is woken for it.
-func (a *Ask) tooLate(ai string) bool {
-	return (a.Stage == AskRebut || a.Stage == AskReply || a.Stage == AskBrief) &&
-		slices.Contains(a.late, ai) && !spoke(a.Opinions, ai)
+// gather makes everyone in the room who is not coming later the crew.
+func (a *Ask) gather(ais []RoomAI) {
+	var here, later []string
+	for _, ai := range ais {
+		if slices.Contains(a.Later, ai.ID) {
+			later = append(later, ai.ID)
+		} else {
+			here = append(here, ai.ID)
+		}
+	}
+	if len(here) == 0 { // so there is nobody to go first
+		here, later = later, nil
+	}
+	a.Crew, a.Later = here, later
 }
 
-// dismiss takes AIs out of this ask and goes on without them.
+// goOnWithout stops waiting for AIs, but still welcomes the view of those that gave none yet.
+func (a *Ask) goOnWithout(p Post, ais ...string) {
+	a.Later = slices.Clone(a.Later)
+	for _, ai := range ais {
+		if !spoke(a.Opinions, ai) {
+			a.Later = append(a.Later, ai)
+		}
+	}
+	a.dismiss(p, ais...)
+}
+
+// dismiss takes AIs out of the discussion and goes on.
 func (a *Ask) dismiss(p Post, ais ...string) {
 	gone := func(id string) bool { return slices.Contains(ais, id) }
 	a.Crew = slices.DeleteFunc(slices.Clone(a.Crew), gone)
-	a.late = append(slices.Clone(a.late), ais...)
 	if a.Stage == AskBrief && gone(a.Organizer) {
 		a.Organizer = ""
 	}
@@ -123,6 +142,36 @@ func (a *Ask) nextOrganizer(closer string) string {
 		}
 	}
 	return a.Crew[0]
+}
+
+// joinLate adds the view of an AI nobody waited for. No stage is reopened and nobody is woken for it,
+// unless the discussion was stuck: then this AI carries it on.
+func (a *Ask) joinLate(voice Voice, p Post) {
+	a.Later = without(a.Later, p.From)
+	voice.After = a.Decision != nil
+	a.Opinions = append(a.Opinions, voice)
+	if a.Stuck && !voice.Pass {
+		a.Stuck, a.Crew, a.Organizer = false, []string{p.From}, ""
+		a.Since, a.StageAt = p.Seq, p.At
+		a.advance(p)
+	}
+}
+
+func lateView(v Voice) bool { return v.After && !v.Pass }
+
+// reconsider has the brief written again, with the views that came after it (FORUM-016).
+func (a *Ask) reconsider(p Post) {
+	a.Opinions = slices.Clone(a.Opinions)
+	for i := range a.Opinions {
+		a.Opinions[i].After = false
+	}
+	a.Decision, a.Plans, a.Organizer = nil, nil, ""
+	a.enter(AskBrief, p)
+	a.advance(p)
+}
+
+func without(ais []string, ai string) []string {
+	return slices.DeleteFunc(slices.Clone(ais), func(id string) bool { return id == ai })
 }
 
 func (a *Ask) closeIfDone(p Post) {

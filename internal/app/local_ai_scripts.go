@@ -40,6 +40,10 @@ var roommateScripts = map[domain.DutyKind]roommateScript{
 		task:   "지금은 반론이다. others 가운데 결정을 바꿀 만큼 약한 의견이 있으면 그 post 번호를 on에 적고 무엇이 문제인지 말한다. 사소한 차이뿐이면 pass를 true, on을 0으로 하고 나머지는 비운다. 억지로 반대하지 않는다.",
 		schema: answerSchema(`"pass","on","gist","body","evidence"`, `"on":{"type":"integer"},`+talkFields),
 	},
+	domain.DutyReview: {
+		task:   "다른 AI들이 이미 recommended로 결론을 냈다. 그 결론을 바꿀 만한 사실이나 빠뜨린 조건이 있을 때만 말한다. 없으면 pass를 true로 하고 나머지는 비운다.",
+		schema: answerSchema(`"pass","gist","body","evidence"`, talkFields),
+	},
 	domain.DutyReply: {
 		task:   "지금은 답변이다. about의 지적이 맞으면 pass를 true로 하고 무엇을 받아들이는지 gist에 적는다. 틀렸거나 일부만 맞으면 pass를 false로 하고 새 근거를 들어 답한다.",
 		schema: answerSchema(`"pass","gist","body","evidence"`, talkFields),

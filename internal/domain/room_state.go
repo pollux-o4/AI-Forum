@@ -116,6 +116,7 @@ func (s *RoomState) leave(p Post) error {
 				j.Status, j.Gist = JobBlocked, "담당 AI가 방에서 제외됐어요"
 			}
 		}
+		a.Later = without(a.Later, p.To)
 		if slices.Contains(a.Crew, p.To) {
 			a.dismiss(p, p.To)
 		}
@@ -149,9 +150,8 @@ func (s *RoomState) ask(p Post) error {
 		a.Jobs = []Job{{JobPlan: JobPlan{To: to, Title: text}, Status: JobAssigned, Since: p.Seq}}
 		a.enter(AskWork, p)
 	} else {
-		for _, ai := range s.AIs {
-			a.Crew = append(a.Crew, ai.ID)
-		}
+		a.Later = p.Later
+		a.gather(s.AIs)
 		a.enter(AskOpinion, p)
 	}
 	s.Asks, s.open = append(s.Asks, a), append(s.open, a)
