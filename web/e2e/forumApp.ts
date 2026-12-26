@@ -9,8 +9,13 @@ import { test as base, expect, type Page } from "@playwright/test";
 
 const BINARY = path.resolve(import.meta.dirname, "../../bin/aiforum");
 
-export async function launch(db: string, env?: NodeJS.ProcessEnv, pace = "1ms") {
-  const app = spawn(BINARY, ["--addr", "127.0.0.1:0", "--pace", pace, "--db", db], {
+export async function launch(
+  db: string,
+  env?: NodeJS.ProcessEnv,
+  pace = "1ms",
+  flags: readonly string[] = [],
+) {
+  const app = spawn(BINARY, ["--addr", "127.0.0.1:0", "--pace", pace, "--db", db, ...flags], {
     stdio: ["ignore", "ignore", "pipe"],
     env: env ? { ...process.env, ...env } : process.env,
   });

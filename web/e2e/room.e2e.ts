@@ -55,7 +55,7 @@ test("forum_008 예시 방에서 묻고 진행하고 확인해 끝낸다", async
   await page.getByLabel("요청 내용").fill("주말 나들이 장소를 정해 줘");
   await page.getByRole("button", { name: "논의 시작" }).click();
   await page.getByRole("button", { name: "추천안으로 진행" }).click();
-  await page.getByRole("button", { name: "모두 확인" }).click();
+  await page.getByRole("button", { name: "모두 완료" }).click();
   await expect(page.getByRole("status")).toContainText("완료");
 });
 
