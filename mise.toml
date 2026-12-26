@@ -50,6 +50,16 @@ description = "Build frontend and single Go binary"
 depends = ["build:web"]
 run = "go build -o bin/aiforum ./cmd/aiforum"
 
+[tasks."deploy:dev"]
+description = "Put the code of this folder on the trial server of the owner's PC, without GitHub (OPS-007)"
+depends = ["build:web"]
+run = "scripts/own-pc/deploy-trial.sh"
+
+[tasks."deploy:dev:data"]
+description = "Same, on a copy of the stable server's data"
+depends = ["build:web"]
+run = "scripts/own-pc/deploy-trial.sh --with-data"
+
 [tasks.start]
 description = "Start AI-Forum server (auto-builds if missing, http://localhost:8080)"
 run = "test -x ./bin/aiforum || mise run build; exec ./bin/aiforum"

@@ -17,6 +17,7 @@ web/node_modules/
 *.db-shm
 
 # Environment & secrets
+mise.local.toml
 .env
 .env.*
 !.env.example
