@@ -157,10 +157,8 @@ func Test_forum_001_gherkin(t *testing.T) {
 				w.duringTurn(func() { w.intervene(domain.Intervention{Kind: domain.InterventionAdvancePhase}) })
 			},
 			"자동으로 진행하는 포럼이 있다": func([]string) {
+				w.before.ControlMode = domain.ModeAuto // no loop runs behind the scenario; its steps drive the forum
 				w.put(domain.StatusRunning, domain.StagePanel)
-				_, err := w.SetControlMode(w.ctx, "s", domain.ModeAuto)
-				w.must(err)
-				w.StopAutoLoops()
 				w.pace = time.Second
 				w.waitFunc = func(_ context.Context, d time.Duration) error { waits = append(waits, d); return nil }
 			},
