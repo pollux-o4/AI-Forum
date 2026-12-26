@@ -50,6 +50,9 @@ type Job struct {
 	Report   int64     `json:"report,omitempty"`
 	More     bool      `json:"more,omitempty"`
 	Evidence []string  `json:"evidence,omitempty"`
+	Files    []string  `json:"files,omitempty"` // names; the report has the texts
+	// Failed is a job that is blocked only because no answer came: trying again is enough.
+	Failed bool `json:"failed,omitempty"`
 }
 
 // Ask is one request of the user and everything that came of it.
@@ -71,6 +74,10 @@ type Ask struct {
 	Chosen    string    `json:"chosen,omitempty"`
 	Jobs      []Job     `json:"jobs,omitempty"`
 	Stopped   bool      `json:"stopped,omitempty"`
+	// Troubles says which AIs could not answer, and why.
+	Troubles []Voice `json:"troubles,omitempty"`
+	// Stuck means that nobody is left to answer this stage. What was said so far waits for a retry.
+	Stuck bool `json:"stuck,omitempty"`
 	// Plans says who would do what for each option. It is there only while the user is choosing.
 	Plans map[string][]JobPlan `json:"plans,omitempty"`
 	// Yours is derived for display: true when the ask waits for the owner's answer.
@@ -87,7 +94,7 @@ type Ask struct {
 
 // NeedsOwner reports whether this ask is waiting for the owner to choose, confirm or unblock.
 func (a *Ask) NeedsOwner() bool {
-	if a.Stage == AskChoose {
+	if a.Stuck || a.Stage == AskChoose {
 		return true
 	}
 	if a.Stage != AskWork {

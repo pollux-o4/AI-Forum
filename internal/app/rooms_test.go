@@ -422,32 +422,47 @@ func TestForum008SimultaneousAnswersAllCount(t *testing.T) {
 // echoPlayer answers every duty of an example AI at once.
 type echoPlayer struct{}
 
-func (echoPlayer) Play(_ context.Context, b domain.Briefing) (Submission, error) {
-	return Submission{Gist: b.You}, nil
+func (echoPlayer) Plays(appName string) bool { return appName == ExampleApp }
+
+func (echoPlayer) Play(_ context.Context, turn RoomTurn) (Submission, error) {
+	answer := Submission{Gist: turn.Briefing.You}
+	if turn.Briefing.Todo[0].Do == domain.DutyOrganize {
+		answer.Brief = tripBrief(&roomWorld{ids: map[string]string{"뮤즈": "a1"}}, "제주도")
+		answer.Brief.Jobs["lose"] = answer.Brief.Jobs["win"]
+	}
+	return answer, nil
 }
 
 func TestForum008ExamplesAnswerAndLeaveWhenARealAIComes(t *testing.T) {
 	w := newRoomWorld(t)
-	w.player = echoPlayer{}
+	w.players = []RoomPlayer{echoPlayer{}}
 	for _, name := range []string{"차분이", "번쩍이"} {
 		_, err := w.AddAI(w.ctx, roomOwner, w.roomID, name, ExampleApp)
 		w.must(err)
 	}
 	w.act(domain.Post{Kind: domain.PostAsk, Body: "어디로 갈까?"})
-	w.Close()
-	if a := w.ask(); a.Stage != domain.AskBrief || len(a.Opinions) != 2 {
+	w.Settle()
+	if a := w.ask(); a.Stage != domain.AskChoose || len(a.Opinions) != 2 {
 		t.Fatalf("예시 AI가 %s 단계에서 멈췄다", a.Stage)
 	}
 	w.invite("피클")
-	if v := w.view(); len(v.AIs) != 1 || v.AIs[0].Name != "피클" || v.Asks[0].Stage != domain.AskClosed {
+	if v := w.view(); len(v.AIs) != 1 || v.AIs[0].Name != "피클" {
 		t.Fatalf("예시 AI가 진짜 AI와 섞였다: %+v", v.AIs)
 	}
+}
+
+// stuckPlayer never answers.
+type stuckPlayer struct{ echoPlayer }
+
+func (stuckPlayer) Play(ctx context.Context, _ RoomTurn) (Submission, error) {
+	<-ctx.Done()
+	return Submission{}, ctx.Err()
 }
 
 func TestForum008RepeatedAsksDoNotPileUpExampleWork(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		w := newRoomWorld(t)
-		w.player, w.pace = echoPlayer{}, time.Minute
+		w.players = []RoomPlayer{stuckPlayer{}}
 		_, err := w.AddAI(w.ctx, roomOwner, w.roomID, "차분이", ExampleApp)
 		w.must(err)
 		before := runtime.NumGoroutine()
@@ -455,6 +470,7 @@ func TestForum008RepeatedAsksDoNotPileUpExampleWork(t *testing.T) {
 			w.act(domain.Post{Kind: domain.PostAsk, Body: "일"})
 			w.act(domain.Post{Kind: domain.PostStop, Ask: w.ask().Seq})
 		}
+		synctest.Wait() // stopped work must leave at once
 		if more := runtime.NumGoroutine() - before; more > 1 {
 			t.Fatalf("예시 AI 하나를 부르는 고루틴이 %d개 쌓였다", more)
 		}

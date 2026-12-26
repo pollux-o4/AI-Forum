@@ -24,6 +24,9 @@ func (a *Ask) voices() *[]Voice {
 
 // Missing lists the AIs the current stage still waits for.
 func (a *Ask) Missing() []string {
+	if a.Stuck {
+		return nil
+	}
 	switch a.Stage {
 	case AskBrief:
 		return []string{a.Organizer}
@@ -46,6 +49,9 @@ func (a *Ask) owes(ai string) bool { return slices.Contains(a.Missing(), ai) }
 
 // CanSkip reports whether the discussion can go on without the missing AIs.
 func (a *Ask) CanSkip() bool {
+	if a.Stuck {
+		return false
+	}
 	switch a.Stage {
 	case AskOpinion:
 		return len(a.Opinions) > 0

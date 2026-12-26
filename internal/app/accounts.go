@@ -59,6 +59,15 @@ func WithFreePool(dailyCredits int) AccountsOption {
 
 var _ Ledger = (*Accounts)(nil)
 
+// NoLedger charges nothing: the owner's own programs answer (ADR-0028).
+type NoLedger struct{}
+
+// Spend implements Ledger.
+func (NoLedger) Spend(context.Context, string, string, int) error { return nil }
+
+// Refund implements Ledger.
+func (NoLedger) Refund(context.Context, string, string) error { return nil }
+
 // NewAccounts constructs Accounts. A nil billing gateway keeps payments closed.
 func NewAccounts(store domain.AccountStore, billing domain.BillingGateway, opts ...AccountsOption) *Accounts {
 	a := &Accounts{store: store, billing: billing, now: time.Now}
@@ -68,11 +77,27 @@ func NewAccounts(store domain.AccountStore, billing domain.BillingGateway, opts 
 	return a
 }
 
+// ownerAccountID is the one account of a personal server.
+const ownerAccountID = "owner"
+
+// Owner returns the account of a personal server, opening it on the first start (ADR-0028).
+func (a *Accounts) Owner(ctx context.Context) (domain.Account, error) {
+	account, err := a.store.AccountByID(ctx, ownerAccountID)
+	if errors.Is(err, domain.ErrNotFound) {
+		account, _, err = a.open(ctx, ownerAccountID)
+	}
+	return account, err
+}
+
 // Open creates a free account. The returned key is shown once; only its hash is stored.
 func (a *Accounts) Open(ctx context.Context) (domain.Account, string, error) {
+	return a.open(ctx, randomID("acct"))
+}
+
+func (a *Accounts) open(ctx context.Context, id string) (domain.Account, string, error) {
 	now := a.now().UTC()
 	account := domain.Account{
-		ID:        randomID("acct"),
+		ID:        id,
 		Plan:      domain.PlanFree,
 		Anchor:    now,
 		CreatedAt: now,

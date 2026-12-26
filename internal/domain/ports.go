@@ -81,6 +81,8 @@ type Prompt struct {
 	User      string
 	Schema    json.RawMessage
 	MaxTokens int
+	// Offline says that everything needed is in the prompt, so searching the web would only cost time.
+	Offline bool
 }
 
 // Completion is a model's JSON answer and what it cost.

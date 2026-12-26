@@ -39,17 +39,23 @@ func (w *roomWalk) length(limit int) int {
 	}
 }
 
+// gist is different every time, so that saying something new never looks like a repetition.
+func (w *roomWalk) gist() string {
+	text := strconv.FormatInt(w.state.Seq+1, 10) + strings.Repeat("요", GistMaxRunes+1)
+	return string([]rune(text)[:w.length(GistMaxRunes)])
+}
+
 func (w *roomWalk) someone() string { return fmt.Sprintf("ai%d", w.IntN(4)) }
 
 func (w *roomWalk) next() Post {
 	kinds := []PostKind{
 		PostJoin, PostLeave, PostAsk, PostAsk, PostAdd, PostAdd, PostAdd, PostAdd, PostOpinion, PostRebut, PostReply, PostBrief, PostChoose,
-		PostReport, PostConfirm, PostRedo, PostHandOff, PostSkip, PostStop,
+		PostReport, PostConfirm, PostRedo, PostHandOff, PostSkip, PostStop, PostFail, PostRetry,
 	}
 	p := Post{
 		Seq: w.state.Seq + 1, At: roomStart.Add(time.Duration(w.state.Seq) * time.Minute),
 		Kind: kinds[w.IntN(len(kinds))], From: w.someone(), To: w.someone(), Job: w.IntN(3),
-		Gist: strings.Repeat("요", w.length(GistMaxRunes)), Body: strings.Repeat("말", w.length(AskMaxRunes)),
+		Gist: w.gist(), Body: strings.Repeat("말", w.length(AskMaxRunes)),
 		Pass: w.IntN(4) == 0, Blocked: w.IntN(4) == 0, Option: []string{"a", "b", "x"}[w.IntN(3)],
 	}
 	if w.IntN(2) == 0 {
@@ -72,11 +78,16 @@ func (w *roomWalk) next() Post {
 			if owed := a.Points.OwedBy(p.From); a.Stage == AskReply {
 				p.On, _ = strconv.ParseInt(owed[w.IntN(len(owed))].ID, 10, 64)
 			}
+		case a.Stuck:
+			p.Kind = PostRetry
 		case a.Stage == AskChoose:
 			p.Kind = PostChoose
 		default:
 			p.Job = w.IntN(len(a.Jobs)) + 1
 			p.From, p.Kind = a.Jobs[p.Job-1].To, PostReport
+		}
+		if p.From != FromUser && a.Stage != AskChoose && !a.Stuck && w.IntN(6) == 0 {
+			p.Kind = PostFail
 		}
 	}
 	switch p.Kind {
@@ -333,8 +344,8 @@ func twice(voices []Voice) bool {
 
 // movable: some AI in the room owes something, or the user has something to press.
 func movable(s *RoomState, a *Ask) bool {
-	if a.Stage == AskChoose {
-		return true
+	if a.Stuck || a.Stage == AskChoose {
+		return a.NeedsOwner()
 	}
 	if a.Stage == AskWork {
 		return slices.ContainsFunc(a.Jobs, func(j Job) bool {

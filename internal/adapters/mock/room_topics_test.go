@@ -5,6 +5,7 @@ import (
 	"slices"
 	"testing"
 
+	"ai-forum/internal/app"
 	"ai-forum/internal/domain"
 )
 
@@ -46,7 +47,7 @@ func Test_forum_008_examples_fit_the_topic(t *testing.T) {
 					if len(b.Todo) == 0 {
 						continue
 					}
-					sub, err := player.Play(context.Background(), b)
+					sub, err := player.Play(context.Background(), app.RoomTurn{Briefing: b})
 					if err != nil {
 						t.Fatal(err)
 					}

@@ -2,6 +2,7 @@ package mock
 
 import (
 	"context"
+	"time"
 
 	"ai-forum/internal/app"
 	"ai-forum/internal/domain"
@@ -9,18 +10,26 @@ import (
 
 // RoomPlayer plays the example AIs of a room with fixed lines, so a visitor can watch a whole round
 // before connecting an AI. Nothing it says pretends to be real work (ADR-0017).
-type RoomPlayer struct{}
+type RoomPlayer struct {
+	Pace time.Duration // a pause before each answer, so that a visitor can follow
+}
 
 var _ app.RoomPlayer = RoomPlayer{}
 
 // exampleRebutter disagrees once, so that a visitor sees a point being settled.
 const exampleRebutter = "번쩍이"
 
+// Plays implements app.RoomPlayer.
+func (RoomPlayer) Plays(appName string) bool { return appName == app.ExampleApp }
+
 // Play implements app.RoomPlayer.
-func (RoomPlayer) Play(ctx context.Context, b domain.Briefing) (app.Submission, error) {
-	if err := ctx.Err(); err != nil {
-		return app.Submission{}, err
+func (p RoomPlayer) Play(ctx context.Context, turn app.RoomTurn) (app.Submission, error) {
+	select {
+	case <-ctx.Done():
+		return app.Submission{}, ctx.Err()
+	case <-time.After(p.Pace):
 	}
+	b := turn.Briefing
 	task := b.Todo[0]
 	topic := findRoomTopic(task.UserSays)
 	switch task.Do {

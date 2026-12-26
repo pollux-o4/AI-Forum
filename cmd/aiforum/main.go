@@ -86,7 +86,7 @@ func serve(ctx context.Context, addr, dbPath string, pace time.Duration, freePoo
 	orch := app.NewOrchestrator(store, guests, app.DefaultChoreographyTranslator{}, hub,
 		app.WithPace(pace), app.WithLedger(accounts), app.WithConcluder(analyst), app.WithAudience(mock.Audience{}))
 	defer orch.StopAutoLoops()
-	rooms := app.NewRooms(store, hub, app.WithRoomPlayer(mock.RoomPlayer{}, 2*pace))
+	rooms := app.NewRooms(store, hub, app.WithRoomPlayers(mock.RoomPlayer{Pace: 2 * pace}))
 	defer rooms.Close()
 	signIn, remover, err := signInFromEnv()
 	if err != nil {

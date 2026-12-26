@@ -27,6 +27,7 @@ type Submission struct {
 	Blocked  bool          `json:"blocked"`
 	Evidence []string      `json:"evidence"`
 	Brief    *domain.Brief `json:"brief"`
+	Files    []domain.File `json:"files"`
 }
 
 // LookMaxWait is the longest one answer is held. Apps give up on a call that takes much longer.
@@ -212,7 +213,7 @@ func (r *Rooms) commitSubmission(ctx context.Context, l *liveRoom, aiID string, 
 	if l.current(duty) {
 		err = r.commit(ctx, l, domain.Post{
 			Kind: submissionKinds[duty.Kind], From: aiID, Ask: duty.Ask, Job: duty.Job, On: on,
-			Gist: s.Gist, Body: s.Body, Pass: s.Pass, Blocked: s.Blocked, Evidence: s.Evidence, Brief: s.Brief,
+			Gist: s.Gist, Body: s.Body, Pass: s.Pass, Blocked: s.Blocked, Evidence: s.Evidence, Brief: s.Brief, Files: s.Files,
 		})
 	}
 	if errors.Is(err, domain.ErrDutyOver) && l.answered(duty, aiID) {

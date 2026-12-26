@@ -13,6 +13,9 @@ const (
 	MaxOptionJobs    = 4
 	MaxEvidence      = 5
 	MaxNotes         = 3
+	MaxFiles         = 5
+	FileNameMaxRunes = 80
+	FilesMaxBytes    = 200 << 10
 	GistMaxRunes     = 120
 	AskMaxRunes      = 1000
 	PostBodyMaxRunes = 4000
@@ -66,6 +69,8 @@ const (
 	PostHandOff PostKind = "hand_off"
 	PostSkip    PostKind = "skip"
 	PostStop    PostKind = "stop"
+	PostFail    PostKind = "fail"  // an AI the server woke could not answer (FORUM-014)
+	PostRetry   PostKind = "retry" // the user lets it try again
 )
 
 // RoomAI is a personal AI with a place in the room.
@@ -73,6 +78,14 @@ type RoomAI struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
 	App  string `json:"app"`
+	// Lens is the point of view an AI of this PC keeps, so that two of them do not agree by habit.
+	Lens string `json:"lens,omitempty"`
+}
+
+// File is a finished text an AI hands in with its report.
+type File struct {
+	Name    string `json:"name"`
+	Content string `json:"content"`
 }
 
 // JobPlan is work an option brings along if it is chosen.
@@ -106,6 +119,7 @@ type Post struct {
 	Option   string    `json:"option,omitempty"`
 	AI       *RoomAI   `json:"ai,omitempty"`
 	Brief    *Brief    `json:"brief,omitempty"`
+	Files    []File    `json:"files,omitempty"`
 }
 
 // Room belongs to one account. Auto goes ahead with the recommended option without asking.

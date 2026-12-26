@@ -19,26 +19,24 @@ const (
 	seatTouchEvery     = time.Minute // a visit with nothing to do is written at most this often
 )
 
-// RoomPlayer plays the example AIs, so a visitor without an AI can see how a room works.
-type RoomPlayer interface {
-	Play(ctx context.Context, b domain.Briefing) (Submission, error)
-}
-
 // ExampleApp marks an AI played by the RoomPlayer.
 const ExampleApp = "example"
 
 // Rooms is the use case behind every way into a room: screen, MCP, seat page and bell (ADR-0017).
 type Rooms struct {
-	store  domain.RoomStore
-	events domain.EventBroadcaster
-	player RoomPlayer
-	pace   time.Duration
-	now    func() time.Time
-	after  func(time.Duration) <-chan time.Time
+	store   domain.RoomStore
+	events  domain.EventBroadcaster
+	players []RoomPlayer
+	mates   *LocalRoommates // the AIs of this PC; nil on a shared server
+	limit   int
+	now     func() time.Time
+	after   func(time.Duration) <-chan time.Time
 
-	mu   sync.Mutex
-	live map[string]*liveRoom
-	work sync.WaitGroup
+	mu    sync.Mutex
+	live  map[string]*liveRoom
+	work  sync.WaitGroup
+	alive context.Context // ends every run when the server stops
+	quit  context.CancelFunc
 }
 
 // RoomsOption configures Rooms.
@@ -52,14 +50,23 @@ func WithRoomTimer(after func(time.Duration) <-chan time.Time) RoomsOption {
 	return func(r *Rooms) { r.after = after }
 }
 
-// WithRoomPlayer lets example AIs answer, pausing for pace before each answer.
-func WithRoomPlayer(player RoomPlayer, pace time.Duration) RoomsOption {
-	return func(r *Rooms) { r.player, r.pace = player, pace }
+// WithRoomPlayers lets the server answer for the AIs these players know.
+func WithRoomPlayers(players ...RoomPlayer) RoomsOption {
+	return func(r *Rooms) { r.players = append(r.players, players...) }
 }
+
+// WithLocalRoommates lets the AIs of this PC join rooms, and Begin start with them.
+func WithLocalRoommates(p LocalRoommates) RoomsOption {
+	return func(r *Rooms) { r.players, r.mates = append(r.players, p), &p }
+}
+
+// WithRoomLimit changes how many rooms one account may have.
+func WithRoomLimit(limit int) RoomsOption { return func(r *Rooms) { r.limit = limit } }
 
 // NewRooms constructs Rooms. A nil events sends nothing to open screens.
 func NewRooms(store domain.RoomStore, events domain.EventBroadcaster, opts ...RoomsOption) *Rooms {
-	r := &Rooms{store: store, events: events, now: time.Now, after: time.After, live: make(map[string]*liveRoom)}
+	r := &Rooms{store: store, events: events, now: time.Now, after: time.After, live: make(map[string]*liveRoom), limit: maxRoomsPerAccount}
+	r.alive, r.quit = context.WithCancel(context.Background())
 	for _, opt := range opts {
 		opt(r)
 	}
@@ -84,8 +91,8 @@ func (r *Rooms) Create(ctx context.Context, ownerID, rawTitle string) (domain.Ro
 	if err != nil {
 		return domain.Room{}, err
 	}
-	if len(owned) >= maxRoomsPerAccount {
-		return domain.Room{}, domain.RoomError("방은 20개까지 만들 수 있어요")
+	if len(owned) >= r.limit {
+		return domain.Room{}, domain.RoomError(fmt.Sprintf("방은 %d개까지 만들 수 있어요", r.limit))
 	}
 	room := domain.Room{ID: randomID("room"), OwnerID: ownerID, Title: title, CreatedAt: r.now().UTC()}
 	return room, r.store.CreateRoom(ctx, room)
@@ -139,6 +146,7 @@ func (r *Rooms) Delete(ctx context.Context, ownerID, roomID string) error {
 			return err
 		}
 		l.loaded = false
+		l.cancelRuns(nil)
 		close(l.changed)
 		l.changed = make(chan struct{})
 		r.forget(roomID, l)
@@ -186,16 +194,14 @@ func (r *Rooms) Configure(ctx context.Context, ownerID, roomID, rawTitle string,
 // AddAI makes a place for an AI. The returned key is its address; only the hash is stored.
 // Example AIs leave when the first real one comes, so invented opinions never mix with real work.
 func (r *Rooms) AddAI(ctx context.Context, ownerID, roomID, name, appName string) (AISeat, error) {
-	name = strings.TrimSpace(name)
-	if n := utf8.RuneCountInString(name); n < 1 || n > aiNameMaxRunes {
-		return AISeat{}, domain.RoomError("AI 이름은 1자 이상 20자 이하로 입력해 주세요")
-	}
-	seat := AISeat{AI: domain.RoomAI{Name: name, App: truncateChars(appName, aiNameMaxRunes)}, Key: newAccessKey()}
+	seat := AISeat{AI: domain.RoomAI{Name: strings.TrimSpace(name), App: truncateChars(appName, aiNameMaxRunes)}, Key: newAccessKey()}
 	view, err := r.change(ctx, ownerID, roomID, func(l *liveRoom) error {
-		// AIs read ids at every organizing turn, so an id is the short number of its join post.
-		seat.AI.ID = fmt.Sprintf("a%d", l.state.Seq+1)
-		if err := r.commitWithSeat(ctx, l, domain.RoomSeat{RoomID: roomID, AIID: seat.AI.ID, KeyHash: hashKey(seat.Key)},
-			domain.Post{Kind: domain.PostJoin, From: domain.FromUser, AI: &seat.AI}); err != nil {
+		if r.mates != nil {
+			if mate, ok := r.mates.Join(appName, l.state.AIs); ok {
+				seat.AI = mate
+			}
+		}
+		if err := r.seat(ctx, l, &seat.AI, seat.Key); err != nil {
 			return err
 		}
 		if appName == ExampleApp {
@@ -205,6 +211,17 @@ func (r *Rooms) AddAI(ctx context.Context, ownerID, roomID, name, appName string
 	})
 	seat.Room = view
 	return seat, err
+}
+
+// seat gives the AI its id and its place.
+func (r *Rooms) seat(ctx context.Context, l *liveRoom, ai *domain.RoomAI, key string) error {
+	if n := utf8.RuneCountInString(ai.Name); n < 1 || n > aiNameMaxRunes {
+		return domain.RoomError("AI 이름은 1자 이상 20자 이하로 입력해 주세요")
+	}
+	// AIs read ids at every organizing turn, so an id is the short number of its join post.
+	ai.ID = fmt.Sprintf("a%d", l.state.Seq+1)
+	return r.commitWithSeat(ctx, l, domain.RoomSeat{RoomID: l.room.ID, AIID: ai.ID, KeyHash: hashKey(key)},
+		domain.Post{Kind: domain.PostJoin, From: domain.FromUser, AI: ai})
 }
 
 // RenewKey replaces a lost or leaked key. The old address stops working at once.
@@ -257,6 +274,7 @@ func (r *Rooms) dropAIs(ctx context.Context, l *liveRoom, leaving func(domain.Ro
 var ownerKinds = map[domain.PostKind]bool{
 	domain.PostAsk: true, domain.PostAdd: true, domain.PostChoose: true, domain.PostConfirm: true,
 	domain.PostRedo: true, domain.PostHandOff: true, domain.PostSkip: true, domain.PostStop: true,
+	domain.PostRetry: true,
 }
 
 // Act carries out one instruction of the owner.
@@ -304,5 +322,13 @@ func (r *Rooms) withRoom(ctx context.Context, ownerID, roomID string, fn func(*l
 	return fn(l)
 }
 
-// Close waits for example AIs that are still answering.
-func (r *Rooms) Close() { r.work.Wait() }
+// Settle waits until no AI the server answers for is working.
+func (r *Rooms) Settle() { r.work.Wait() }
+
+// Close stops the AIs that are still answering. Their work is done again after a restart.
+func (r *Rooms) Close() {
+	r.mu.Lock()
+	r.quit()
+	r.mu.Unlock()
+	r.work.Wait()
+}

@@ -31,11 +31,13 @@ const speechRules = `당신은 공개 토론의 연사다. 한국어 구어체�
 var opinionSchema = json.RawMessage(`{"type":"object","additionalProperties":false,"required":["opinion"],"properties":{"opinion":{"type":"string"}}}`)
 
 // 배열 항목은 짧은 값으로 끝낸다. 긴 글로 끝나면 일부 모델이 첫 항목에서 배열을 멈춘다.
-var comparisonSchema = json.RawMessage(`{"type":"object","additionalProperties":false,"required":["criteria","options","caveats"],"properties":{
+const tableFields = `
 "criteria":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["id","name","weight"],"properties":{"id":{"type":"string"},"name":{"type":"string"},"weight":{"type":"number"}}}},
 "options":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["id","title","summary","scores"],"properties":{"id":{"type":"string"},"title":{"type":"string"},"summary":{"type":"string"},
 "scores":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["criterion_id","reason","score"],"properties":{"criterion_id":{"type":"string"},"reason":{"type":"string"},"score":{"type":"integer"}}}}}}},
-"caveats":{"type":"array","items":{"type":"string"}}}}`)
+"caveats":{"type":"array","items":{"type":"string"}}`
+
+var comparisonSchema = json.RawMessage(`{"type":"object","additionalProperties":false,"required":["criteria","options","caveats"],"properties":{` + tableFields + `}}`)
 
 var speechSchema = json.RawMessage(`{"type":"object","additionalProperties":false,"required":["act","summary","body","inner_thought","evidence","issues"],"properties":{
 "act":{"type":"string","enum":["frame","present","claim","rebuttal","evidence","question","synthesis","concession","answer"]},

@@ -176,6 +176,14 @@ func (d *flakyPresenter) GenerateTurn(_ context.Context, req domain.TurnContext)
 	return domain.SpeechTurn{SpeakerID: req.Speaker.ID, Summary: "요약", Body: "발언"}, nil
 }
 
+// setDown starts the count over. Speeches prepared ahead may still be running.
+func (d *flakyPresenter) setDown(id string) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	clear(d.spoken)
+	d.down = id
+}
+
 func Test_forum_003_presenters_who_spoke_are_not_asked_again(t *testing.T) {
 	var presenters []string
 	for _, p := range testParticipants() {
@@ -192,12 +200,13 @@ func Test_forum_003_presenters_who_spoke_are_not_asked_again(t *testing.T) {
 	if _, err := orch.StepNext(t.Context(), "s"); err != nil { // 개회
 		t.Fatal(err)
 	}
-	clear(driver.spoken)
-	driver.down = presenters[0]
+	driver.setDown(presenters[0])
 	if _, err := orch.StepNext(t.Context(), "s"); err == nil {
 		t.Fatal("a missing presentation must be reported")
 	}
+	driver.mu.Lock()
 	driver.down = ""
+	driver.mu.Unlock()
 	if _, err := orch.StepNext(t.Context(), "s"); err != nil {
 		t.Fatal(err)
 	}

@@ -26,6 +26,10 @@ type AIView struct {
 	domain.RoomAI
 	State  AIState    `json:"state"`
 	SeenAt *time.Time `json:"seen_at,omitempty"`
+	// Since is when the server started the answer it is waiting for.
+	Since *time.Time `json:"since,omitempty"`
+	// Problem is why an AI of this PC could not answer now, and what to do about it.
+	Problem string `json:"problem,omitempty"`
 }
 
 // RoomView is the owner's screen. It is derived from the log. An update carries only the asks that
@@ -59,7 +63,7 @@ func (r *Rooms) viewOf(l *liveRoom, since int64) RoomView {
 		Names: maps.Clone(l.state.Names), Waits: map[int64][]string{}, Due: map[int64]time.Time{},
 	}
 	for _, ai := range l.state.AIs {
-		v.AIs = append(v.AIs, l.aiView(ai))
+		v.AIs = append(v.AIs, r.aiView(l, ai))
 	}
 	for _, a := range l.state.Asks[max(0, len(l.state.Asks)-roomViewAsks):] {
 		if a.Moved <= since {
@@ -80,13 +84,20 @@ func (r *Rooms) viewOf(l *liveRoom, since int64) RoomView {
 	return v
 }
 
-func (l *liveRoom) aiView(ai domain.RoomAI) AIView {
+func (r *Rooms) aiView(l *liveRoom, ai domain.RoomAI) AIView {
 	view := AIView{RoomAI: ai, State: AINew}
+	if r.playerOf(ai) != nil {
+		view.State = AIResting
+		if run := l.runs[ai.ID]; run != nil {
+			view.State, view.Since = AIWorking, &run.since
+		}
+		if r.mates != nil {
+			view.Problem = r.mates.Problem(ai.App)
+		}
+		return view
+	}
 	seat := l.seats[ai.ID]
 	if seat == nil || seat.SeenAt.IsZero() {
-		if ai.App == ExampleApp {
-			view.State = AIResting
-		}
 		return view
 	}
 	seen := seat.SeenAt

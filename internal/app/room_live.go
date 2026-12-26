@@ -20,7 +20,7 @@ type liveRoom struct {
 	changed chan struct{}               // closed at every change, to release waiting bells
 	told    int64                       // open screens know the room up to this post
 	held    map[string]int              // answers held open, by AI id
-	waking  map[string]bool             // examples already on their way, by AI id
+	runs    map[string]*roomRun         // answers the server is waiting for, by AI id
 }
 
 // enter returns the room locked, loaded and with overdue waiting settled.
@@ -31,7 +31,7 @@ func (r *Rooms) enter(ctx context.Context, roomID string) (*liveRoom, error) {
 		if len(r.live) >= liveRoomLimit {
 			r.dropQuietRooms()
 		}
-		l = &liveRoom{changed: make(chan struct{}), held: make(map[string]int), waking: make(map[string]bool)}
+		l = &liveRoom{changed: make(chan struct{}), held: make(map[string]int), runs: make(map[string]*roomRun)}
 		r.live[roomID] = l
 	}
 	r.mu.Unlock()
@@ -75,7 +75,7 @@ func (r *Rooms) load(ctx context.Context, l *liveRoom, roomID string) error {
 	for _, seat := range seats {
 		l.seats[seat.AIID] = &seat
 	}
-	r.wakeExamples(ctx, l) // a restart must not leave an example unfinished
+	r.wake(l) // a restart must not leave work unfinished
 	return nil
 }
 
@@ -106,7 +106,7 @@ func (l *liveRoom) overdue(now time.Time) *domain.Post {
 			continue
 		}
 		missing := a.Missing()
-		late := slices.DeleteFunc(slices.Clone(missing), func(ai string) bool { return now.Before(l.waitsUntil(a, ai)) })
+		late := slices.DeleteFunc(slices.Clone(missing), func(ai string) bool { return l.runs[ai] != nil || now.Before(l.waitsUntil(a, ai)) })
 		skip := domain.Post{Kind: domain.PostSkip, From: domain.FromServer, Ask: a.Seq}
 		switch len(late) {
 		case 0:
@@ -150,6 +150,9 @@ func (l *liveRoom) due(a *domain.Ask) (time.Time, bool) {
 		return first, false
 	}
 	for _, ai := range a.Missing() {
+		if l.runs[ai] != nil {
+			continue
+		}
 		if until := l.waitsUntil(a, ai); first.IsZero() || until.Before(first) {
 			first = until
 		}
@@ -178,7 +181,7 @@ func (r *Rooms) commit(ctx context.Context, l *liveRoom, posts ...domain.Post) e
 	if len(added) > 0 {
 		close(l.changed)
 		l.changed = make(chan struct{})
-		r.wakeExamples(ctx, l)
+		r.wake(l)
 	}
 	return nil
 }
@@ -242,55 +245,12 @@ func (r *Rooms) forget(roomID string, l *liveRoom) {
 func (r *Rooms) dropQuietRooms() {
 	for id, l := range r.live {
 		if l.mu.TryLock() {
-			l.loaded = false // anyone who already holds the pointer loads it again
+			if len(l.runs) == 0 {
+				l.loaded = false // anyone who already holds the pointer loads it again
+				delete(r.live, id)
+			}
 			l.mu.Unlock()
-			delete(r.live, id)
 		}
-	}
-}
-
-// wakeExamples lets example AIs do their work in the background, like a real app would.
-func (r *Rooms) wakeExamples(ctx context.Context, l *liveRoom) {
-	if r.player == nil {
-		return
-	}
-	for _, ai := range l.state.AIs {
-		if ai.App != ExampleApp || l.waking[ai.ID] || len(l.state.Duties(ai.ID)) == 0 {
-			continue
-		}
-		l.waking[ai.ID] = true
-		roomID, aiID := l.room.ID, ai.ID
-		r.work.Go(func() {
-			time.Sleep(r.pace)
-			l.mu.Lock()
-			delete(l.waking, aiID)
-			l.mu.Unlock()
-			r.playExample(context.WithoutCancel(ctx), roomID, aiID)
-		})
-	}
-}
-
-func (r *Rooms) playExample(ctx context.Context, roomID, aiID string) {
-	l, err := r.enter(ctx, roomID)
-	if err != nil {
-		return
-	}
-	defer l.mu.Unlock()
-	b := l.state.Briefing(aiID, nil, r.now())
-	if len(b.Todo) == 0 {
-		return // another round already did it
-	}
-	b.Todo = b.Todo[:1]
-	answer, err := r.player.Play(ctx, b)
-	if err != nil {
-		return
-	}
-	if seat := l.seats[aiID]; seat != nil {
-		seat.ReadSeq, seat.ReadAt, seat.SeenAt = l.state.Seq, r.now(), r.now()
-	}
-	answer.Duty = b.Todo[0].ID
-	if err := r.commitSubmission(ctx, l, aiID, answer); err == nil {
-		r.announce(l)
 	}
 }
 
