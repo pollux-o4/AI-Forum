@@ -6,6 +6,7 @@ import {
   canSkip,
   isSlow,
   type OwnerAct,
+  type Post,
   type RoomAi,
   type Voice,
 } from "../protocol/room";
@@ -15,6 +16,7 @@ import { Fold } from "../ui/Fold";
 import { Steps } from "../ui/Steps";
 import { ChoiceCard } from "./ChoiceCard";
 import { JobRow } from "./JobRow";
+import { PendingLine } from "./PendingLine";
 import { ReadMore } from "./ReadMore";
 import { VoiceLine } from "./VoiceLine";
 
@@ -30,7 +32,8 @@ interface AskCardProps {
   busy: boolean;
   now: number;
   onAct: (act: OwnerAct) => Promise<boolean>;
-  onRead: (seq: number) => Promise<string | null>;
+  onRead: (seq: number) => Promise<Post | null>;
+  fileHref: (seq: number, index: number) => string;
 }
 
 /** AI끼리 이야기하는 단계. */
@@ -49,8 +52,10 @@ const STAGES: Record<Ask["stage"], { step: number; label: string }> = {
 
 function headline(ask: Ask, ais: readonly RoomAi[]): string {
   if (ask.stopped) return "중단됨";
+  if (ask.stuck) return "답을 받지 못했어요";
   if (ask.stage === "work") {
-    if (ask.yours) return "확인 필요";
+    if (ask.jobs?.some((job) => job.status === "blocked")) return "도움이 필요해요";
+    if (ask.yours) return "결과가 나왔어요";
     const working = ask.jobs?.some(
       (job) => ais.find((ai) => ai.id === job.to)?.state === "working",
     );
@@ -95,13 +100,21 @@ export function AskCard(props: AskCardProps) {
   const talk = [...voices.map(line), ...points.map(dispute)];
   const talking = TALKING.has(ask.stage);
   const closed = ask.stage === "closed";
+  /** 같은 앱의 둘이 같은 이유로 막히면 한 번만 말한다. */
+  const reasons = [...new Set(ask.troubles?.map(({ gist }) => gist))];
+  const writing = ais.filter((ai) => ai.state === "working" && waits.includes(ai.id));
+  const away = waits.filter((id) => !writing.some((ai) => ai.id === id));
   const chosen = ask.decision?.options.find((option) => option.id === ask.chosen);
   /** 한 AI에게 바로 요청한 업무는 의견과 추천 없이 진행한다. */
   const direct = !ask.decision && !talking;
+  /** 결과가 다 나왔으면 덧붙이거나 멈출 일이 없다. 고칠 것은 업무마다 요청한다. */
+  const finished =
+    ask.stage === "work" &&
+    Boolean(ask.jobs?.every(({ status }) => status === "reported" || status === "done"));
   const reported = (ask.jobs ?? []).filter((job) => job.status === "reported").length;
 
   return (
-    <li className="flex flex-col gap-2">
+    <li data-ask className="flex flex-col gap-2">
       <div className="ml-auto max-w-[88%] rounded-3xl rounded-br-lg bg-fill-strong px-4 py-2.5 text-[0.9375rem] leading-relaxed whitespace-pre-line">
         {ask.text}
         {ask.notes?.map((note) => (
@@ -130,26 +143,45 @@ export function AskCard(props: AskCardProps) {
           </p>
         ) : null}
         {talking ? talk : null}
-        {talking && waits.length > 0 ? (
+        {reasons.map((reason) => (
+          <p key={reason} className="text-[0.9375rem] leading-relaxed">
+            {reason}
+            {ask.stuck ? null : <span className="text-muted"> 나머지 AI로 계속해요.</span>}
+          </p>
+        ))}
+        {talking
+          ? writing.map((ai) => <PendingLine key={ai.id} ai={ai} stage={ask.stage} />)
+          : null}
+        {talking && away.length > 0 ? (
           <div className="flex flex-col gap-2">
             <p className="text-sm leading-relaxed text-muted">
-              <b className="font-semibold text-label">{waits.map(name).join(", ")}</b> 응답 대기 중
+              <b className="font-semibold text-label">{away.map(name).join(", ")}</b> 응답 대기 중
               {due ? <br /> : null}
               {due ? `${clockTime(due)}까지 답이 없으면 모인 의견으로 진행해요.` : null}
               {isSlow(ask, now) ? <br /> : null}
               {isSlow(ask, now) ? "해당 앱에서 “방 확인해 줘”라고 요청하면 바로 응답해요." : null}
             </p>
-            {canSkip(ask) ? (
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => act("skip")}
-                className="btn self-start"
-              >
-                바로 진행
-              </button>
-            ) : null}
           </div>
+        ) : null}
+        {talking && waits.length > 0 && canSkip(ask) ? (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => act("skip")}
+            className="btn self-start"
+          >
+            기다리지 않고 진행
+          </button>
+        ) : null}
+        {ask.stuck ? (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => act("retry")}
+            className="btn btn-primary max-sm:w-full sm:self-start"
+          >
+            다시 시도
+          </button>
         ) : null}
 
         {ask.stage === "choose" && ask.decision ? (
@@ -170,18 +202,22 @@ export function AskCard(props: AskCardProps) {
             ais={ais}
             busy={busy}
             onRead={props.onRead}
+            fileHref={props.fileHref}
+            alone={reported === 1}
+            onConfirm={() => act("confirm", { job: index + 1 })}
+            onRetry={() => act("retry", { job: index + 1 })}
             onRedo={(body) => act("redo", { job: index + 1, body })}
             onHandOff={(to) => act("hand_off", { job: index + 1, to })}
           />
         ))}
-        {reported > 0 ? (
+        {reported > 1 ? (
           <button
             type="button"
             disabled={busy}
             onClick={() => act("confirm")}
             className="btn btn-primary max-sm:w-full sm:self-start"
           >
-            {reported > 1 ? "모두 확인" : "확인"}
+            모두 완료
           </button>
         ) : null}
         {!talking && talk.length > 0 ? (
@@ -192,7 +228,7 @@ export function AskCard(props: AskCardProps) {
           </Fold>
         ) : null}
 
-        {closed ? null : open === "add" ? (
+        {closed || finished ? null : open === "add" ? (
           <Composer
             label="추가 내용"
             placeholder="추가 조건이나 변경 사항"

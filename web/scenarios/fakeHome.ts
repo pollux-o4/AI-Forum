@@ -1,7 +1,7 @@
 // 로비·로그인 화면이 쓰는 HomeClient의 메모리 대역.
 
 import type { LoginConnection } from "../src/LoginApp";
-import type { Account, Analysis, SignInMethod } from "../src/protocol/account";
+import type { Account, Analysis, PcAi, SignInMethod } from "../src/protocol/account";
 import type { Home, Space } from "../src/protocol/home";
 import type { HomeClient } from "../src/sync/homeClient";
 import { RequestError } from "../src/sync/request";
@@ -84,6 +84,8 @@ export interface HomeSituation {
   failHomeOnce?: boolean;
   /** 지우기 요청을 실패시킨다. */
   failRemove?: string;
+  /** 내 PC에 있는 AI. */
+  pc?: PcAi[];
 }
 
 export function fakeHome(situation: HomeSituation = {}): {
@@ -110,12 +112,14 @@ export function fakeHome(situation: HomeSituation = {}): {
       ]),
   );
 
+  let pc = situation.pc ?? null;
   const account = (): Account => ({
     ...fakeAccount({
       credits: situation.credits,
       used,
       canBuy: situation.canBuy,
       signIn: situation.signIn ?? defaultSignIn,
+      pc,
     }),
     kept: situation.kept ?? false,
     email: situation.email ?? (situation.kept ? "user@example.com" : ""),
@@ -165,6 +169,11 @@ export function fakeHome(situation: HomeSituation = {}): {
       snap.session.id = id;
       snap.session.status = "running";
       return snap;
+    },
+    begin: async (question) => ({ id: `room-new-${++serial}`, title: question, auto: false }),
+    checkPc: async () => {
+      pc = (pc ?? []).map(({ id, name }) => ({ id, name, ready: true }));
+      return { pc };
     },
     listAnalyses: async () => structuredClone([...analyses.values()]),
     createAnalysis: async (topic) => {

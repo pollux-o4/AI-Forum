@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn, waitFor } from "storybook/test";
+import { signedOutPc } from "../../scenarios/pcRoom";
 import { roomAis, sampleRoomView } from "../../scenarios/roomViews";
 import { CallAiDialog } from "./CallAiDialog";
 
@@ -8,6 +9,7 @@ const meta = {
   component: CallAiDialog,
   tags: ["!autodocs"],
   args: {
+    pc: [],
     ais: roomAis,
     busy: false,
     origin: "https://forum.example",
@@ -36,4 +38,15 @@ export const Default: Story = {
 export const Busy: Story = {
   name: "호출 중",
   args: { busy: true },
+};
+
+export const FromThisPc: Story = {
+  name: "이 PC의 AI는 고르면 바로 들어온다",
+  args: { pc: signedOutPc },
+  play: async ({ args, canvas, userEvent }) => {
+    await expect(canvas.getByRole("button", { name: /클로드 로그인이 만료/ })).toBeDisabled();
+    await userEvent.click(canvas.getByRole("button", { name: "코덱스" }));
+    await expect(args.onCall).toHaveBeenCalledWith("코덱스", "pc-codex");
+    await waitFor(() => expect(args.onClose).toHaveBeenCalled());
+  },
 };

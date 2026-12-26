@@ -1,3 +1,4 @@
+import type { Post } from "../protocol/room";
 import { Avatar } from "../ui/Avatar";
 import { EvidenceList } from "../ui/EvidenceList";
 import { ReadMore } from "./ReadMore";
@@ -7,7 +8,7 @@ interface VoiceLineProps {
   gist: string;
   evidence?: readonly string[];
   /** 요약 뒤에 긴 글이 있을 때만 넘긴다. */
-  onRead?: () => Promise<string | null>;
+  onRead?: () => Promise<Post | null>;
 }
 
 /** 한 AI의 말. 한 줄만 보이고, 긴 글은 궁금할 때 가져온다. */

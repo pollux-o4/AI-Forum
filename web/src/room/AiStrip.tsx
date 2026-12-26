@@ -9,6 +9,9 @@ const STATES: Record<AiState, { label: string; tone: string; dot: string }> = {
   working: { label: "작업 중", tone: "text-accent", dot: "bg-accent" },
 };
 
+/** PC에서 로그인이 풀렸거나 한도에 닿았다. */
+const AWAY = { label: "답할 수 없음", tone: "text-alert", dot: "bg-alert" };
+
 interface AiStripProps {
   ais: readonly RoomAi[];
   /** 자리가 다 찼으면 넘기지 않는다. */
@@ -21,7 +24,7 @@ export function AiStrip({ ais, onCall, onOpen }: AiStripProps) {
   return (
     <ul aria-label="방에 있는 AI" className="grid grid-cols-4 gap-y-2 sm:grid-cols-7">
       {ais.map((ai) => {
-        const state = STATES[ai.state];
+        const state = ai.problem && ai.state === "resting" ? AWAY : STATES[ai.state];
         return (
           <li key={ai.id} className="min-w-0">
             <button

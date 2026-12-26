@@ -131,7 +131,7 @@ export function useRooms({ client, openSocket, boot, address }: RoomConnection) 
       }
     },
     act: (act: OwnerAct) => change((id) => client.act(id, act)),
-    readPost: (seq: number) =>
-      attempt(() => client.readPost(current.current ?? "", seq)).then((post) => post?.body ?? null),
+    readPost: (seq: number) => attempt(() => client.readPost(current.current ?? "", seq)),
+    fileHref: (seq: number, index: number) => client.fileHref(roomId ?? "", seq, index),
   };
 }

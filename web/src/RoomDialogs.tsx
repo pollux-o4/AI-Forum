@@ -19,9 +19,17 @@ export function RoomDialogs({ open, desk, view, now, onClose }: RoomDialogsProps
   const { busy } = desk;
   const { origin } = window.location;
   const ais = view?.ais ?? [];
+  const pc = desk.account?.pc ?? [];
   if (open.kind === "call") {
     return (
-      <CallAiDialog ais={ais} busy={busy} origin={origin} onCall={desk.callAi} onClose={onClose} />
+      <CallAiDialog
+        pc={pc}
+        ais={ais}
+        busy={busy}
+        origin={origin}
+        onCall={desk.callAi}
+        onClose={onClose}
+      />
     );
   }
   if (open.kind !== "ai") {
@@ -39,6 +47,7 @@ export function RoomDialogs({ open, desk, view, now, onClose }: RoomDialogsProps
   return ai ? (
     <AiDialog
       ai={ai}
+      local={pc.some(({ id }) => id === ai.app)}
       busy={busy}
       now={now}
       origin={origin}

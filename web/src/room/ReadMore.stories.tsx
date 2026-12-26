@@ -4,7 +4,9 @@ import { ReadMore } from "./ReadMore";
 const meta = {
   title: "방/자세히",
   component: ReadMore,
-  args: { onRead: async () => "KTX 서울 출발 08:01 열차가 가장 무난합니다." },
+  args: {
+    onRead: async () => ({ from: "a1", body: "KTX 서울 출발 08:01 열차가 가장 무난합니다." }),
+  },
 } satisfies Meta<typeof ReadMore>;
 export default meta;
 type Story = StoryObj<typeof meta>;

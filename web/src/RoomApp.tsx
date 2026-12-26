@@ -13,15 +13,20 @@ import { RoomBar } from "./room/RoomBar";
 import { RoomComposer } from "./room/RoomComposer";
 import { RoomStart } from "./room/RoomStart";
 import { connectToRooms, type RoomConnection } from "./roomConnection";
-import { loginHref, NEW } from "./screens";
+import { LOBBY, loginHref, NEW } from "./screens";
 import { useRooms } from "./useRooms";
 import { useTitle } from "./useTitle";
+
+/** 내 PC의 AI에게는 방을 만들지 않고 묻기만 하면 된다. */
+const ASK = `${LOBBY}${NEW}`;
 
 const RoomDialogs = later(() => import("./RoomDialogs").then((m) => m.RoomDialogs));
 
 const MAX_AIS = 6;
 const MINUTE = 60_000;
 const NEAR_END_PX = 120;
+/** 머리글(--bar-height)의 높이. */
+const BAR_PX = 72;
 
 function useNow(): number {
   const [now, setNow] = useState(() => Date.now());
@@ -32,7 +37,10 @@ function useNow(): number {
   return now;
 }
 
-/** 채팅처럼 맨 아래를 보고 있을 때만 새 내용을 따라간다. 위를 읽는 중에는 화면을 옮기지 않는다. */
+/**
+ * 채팅처럼 맨 아래를 보고 있을 때만 새 내용을 따라간다. 위를 읽는 중에는 화면을 옮기지 않는다.
+ * 마지막 요청이 화면보다 길면 그 처음에 맞춘다. 끝을 보여 주면 지금 상태가 위로 가려진다.
+ */
 function useFollowEnd(view: RoomView | null) {
   const atEnd = useRef(true);
   useEffect(() => {
@@ -45,7 +53,11 @@ function useFollowEnd(view: RoomView | null) {
   }, []);
   // biome-ignore lint/correctness/useExhaustiveDependencies: 내용이 바뀔 때마다 다시 맞춘다.
   useLayoutEffect(() => {
-    if (atEnd.current) window.scrollTo({ top: document.documentElement.scrollHeight });
+    if (!atEnd.current) return;
+    const last = document.querySelector("[data-ask]:last-child");
+    const { scrollHeight, clientHeight } = document.documentElement;
+    const top = last ? last.getBoundingClientRect().top + window.scrollY - BAR_PX : scrollHeight;
+    window.scrollTo({ top: Math.min(top, scrollHeight - clientHeight) });
   }, [view]);
   return () => {
     atEnd.current = true;
@@ -82,6 +94,7 @@ export function RoomApp({ connect = connectToRooms }: { connect?: () => RoomConn
   }, [overdue, now]);
   /** 아직 이 기기에만 있으면 로그인으로 가는 길. */
   const keepHref = account && !account.kept && account.sign_in.length > 0 ? loginHref() : undefined;
+  const own = Boolean(account?.pc);
   const real = ais.some((ai) => ai.app !== EXAMPLE_APP);
 
   return (
@@ -91,7 +104,8 @@ export function RoomApp({ connect = connectToRooms }: { connect?: () => RoomConn
         activeId={view?.room.id ?? ""}
         syncNotice={desk.sync === "reconnecting" ? "재연결 중" : undefined}
         onSelect={desk.openRoom}
-        onNewRoom={() => setOpen({ kind: "new" })}
+        newLabel={own ? "새 질문" : "새 방 만들기"}
+        onNewRoom={() => (own ? window.location.assign(ASK) : setOpen({ kind: "new" }))}
         onOpenSettings={() => setOpen({ kind: "settings" })}
         account={<AccountLink account={account} />}
       />
@@ -126,6 +140,7 @@ export function RoomApp({ connect = connectToRooms }: { connect?: () => RoomConn
                     now={now}
                     onAct={desk.act}
                     onRead={desk.readPost}
+                    fileHref={desk.fileHref}
                   />
                 ))}
               </ol>
@@ -149,6 +164,7 @@ export function RoomApp({ connect = connectToRooms }: { connect?: () => RoomConn
         ) : rooms && (view || rooms.length === 0) ? (
           <RoomStart
             busy={busy}
+            askHref={own ? ASK : undefined}
             onCall={() => setOpen({ kind: "call" })}
             onExample={() => void desk.showExample()}
             signInHref={keepHref}

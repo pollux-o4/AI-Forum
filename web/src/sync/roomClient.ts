@@ -24,6 +24,9 @@ export function createRoomClient(options: ClientOptions = {}) {
       send<AiSeat>("POST", at(roomId, `/ais/${encodeId(aiId)}/key`)),
     removeAi: (roomId: string, aiId: string) =>
       send<RoomView>("DELETE", at(roomId, `/ais/${encodeId(aiId)}`)),
+    /** 저장할 파일의 주소. */
+    fileHref: (roomId: string, seq: number, index: number) =>
+      at(roomId, `/posts/${seq}/files/${index + 1}`),
     act: (roomId: string, act: OwnerAct) => send<RoomView>("POST", at(roomId, "/act"), act),
     readPost: (roomId: string, seq: number) => requestJson<Post>(at(roomId, `/posts/${seq}`)),
   };

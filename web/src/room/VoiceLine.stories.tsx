@@ -9,7 +9,10 @@ const meta = {
   args: {
     name: muse.name,
     gist: opinionVoice.gist,
-    onRead: fn(async () => "KTX 서울 출발 08:01 열차가 가장 무난합니다."),
+    onRead: fn(async () => ({
+      from: muse.id,
+      body: "KTX 서울 출발 08:01 열차가 가장 무난합니다.",
+    })),
   },
 } satisfies Meta<typeof VoiceLine>;
 export default meta;

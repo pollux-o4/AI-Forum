@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
-import { expect } from "storybook/test";
+import { expect, screen, waitFor } from "storybook/test";
 import { RoomApp } from "../src/RoomApp";
 import { type FakeRoomOptions, fakeRooms } from "./fakeRooms";
+import { pcMaking, pcReport, pcReported, pcThinking, readyPc } from "./pcRoom";
 import { chooseAsk, sampleRoomView, workAsk } from "./roomViews";
 
 function RoomScenario(options: FakeRoomOptions) {
@@ -48,5 +49,29 @@ export const Offline: Story = {
   args: { view: sampleRoomView, offline: true },
   play: async ({ canvas }) => {
     await expect(await canvas.findByText("재연결 중")).toBeInTheDocument();
+  },
+};
+
+export const PcThinking: Story = {
+  name: "PC의 AI가 의논 중이다",
+  args: { view: pcThinking, pc: readyPc },
+};
+
+export const PcMaking: Story = {
+  name: "PC의 AI가 결과물을 만드는 중이다",
+  args: { view: pcMaking, pc: readyPc },
+};
+
+export const PcReported: Story = {
+  name: "결과물을 그 자리에서 읽는다",
+  args: { view: pcReported, pc: readyPc, post: pcReport },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole("button", { name: /일정표 열기/ }));
+    const day = await screen.findByRole("heading", { name: "토요일" });
+    await waitFor(() => expect(day).toBeVisible());
+    await expect(screen.getByRole("link", { name: "파일로 저장" })).toHaveAttribute(
+      "href",
+      "#file",
+    );
   },
 };

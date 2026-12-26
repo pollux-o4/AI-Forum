@@ -12,6 +12,19 @@ export interface Plan {
   price_krw: number;
 }
 
+/** 서버와 같은 PC에 있는 AI(FORUM-014). */
+export interface PcAi {
+  id: string;
+  name: string;
+  ready: boolean;
+  /** 답할 수 없는 이유. */
+  problem?: string;
+  /** 로그인이 문제일 때 PC에서 실행할 명령. */
+  login?: string;
+  /** 답할 수 있는지 알아보는 중이다. */
+  checking?: boolean;
+}
+
 export interface Account {
   allowance: { plan: Plan; used: number; left: number; resets_at: string };
   plans: Plan[];
@@ -25,6 +38,8 @@ export interface Account {
   email: string;
   /** 쓸 수 있는 로그인 방법. 설정되지 않은 서버에서는 비어 있다. */
   sign_in: SignInMethod[];
+  /** 내 PC의 AI. 개인용 서버가 아니면 null이다. 내 AI가 답하므로 이용량을 쓰지 않는다. */
+  pc: PcAi[] | null;
 }
 
 export type SignInMethod = "kakao" | "google";

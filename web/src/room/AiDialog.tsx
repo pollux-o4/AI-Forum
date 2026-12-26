@@ -6,6 +6,8 @@ import { ConnectSteps } from "./ConnectSteps";
 
 interface AiDialogProps {
   ai: RoomAi;
+  /** 이 PC의 AI라 연결할 것이 없다. */
+  local: boolean;
   busy: boolean;
   now: number;
   origin: string;
@@ -15,7 +17,16 @@ interface AiDialogProps {
 }
 
 /** AI 하나의 상태와 자리. */
-export function AiDialog({ ai, busy, now, origin, onRenew, onRemove, onClose }: AiDialogProps) {
+export function AiDialog({
+  ai,
+  local,
+  busy,
+  now,
+  origin,
+  onRenew,
+  onRemove,
+  onClose,
+}: AiDialogProps) {
   const [key, setKey] = useState<string | null>(null);
   const [leaving, setLeaving] = useState(false);
   const example = ai.app === EXAMPLE_APP;
@@ -25,9 +36,11 @@ export function AiDialog({ ai, busy, now, origin, onRenew, onRemove, onClose }: 
         <p className="text-[0.9375rem] leading-relaxed text-muted">
           {example
             ? "방의 진행 과정을 안내하는 예시예요. 내 AI를 초대하면 자동으로 퇴장해요."
-            : ai.seen_at
-              ? `최근 접속: ${describeSince(ai.seen_at, now)}. 바로 호출하려면 해당 앱에서 “방 확인해 줘”라고 요청하세요.`
-              : "아직 연결되지 않았어요. 연결 문장을 해당 앱에 붙여 넣었는지 확인하세요."}
+            : local
+              ? `${ai.problem ?? "이 PC에서 바로 답해요."} ${ai.lens ?? ""}`
+              : ai.seen_at
+                ? `최근 접속: ${describeSince(ai.seen_at, now)}. 바로 호출하려면 해당 앱에서 “방 확인해 줘”라고 요청하세요.`
+                : "아직 연결되지 않았어요. 연결 문장을 해당 앱에 붙여 넣었는지 확인하세요."}
         </p>
         {key ? (
           <ConnectSteps
@@ -37,7 +50,7 @@ export function AiDialog({ ai, busy, now, origin, onRenew, onRemove, onClose }: 
             origin={origin}
             state={ai.state}
           />
-        ) : example ? null : (
+        ) : example || local ? null : (
           <div className="flex flex-col items-start gap-1">
             <button
               type="button"

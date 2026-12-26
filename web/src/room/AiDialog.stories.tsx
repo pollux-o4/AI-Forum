@@ -10,6 +10,7 @@ const meta = {
   tags: ["!autodocs"],
   args: {
     ai: pickle,
+    local: false,
     busy: false,
     now: NOW,
     origin: "https://forum.example",
@@ -42,4 +43,15 @@ export const NotJoined: Story = {
 export const Example: Story = {
   name: "예시 AI",
   args: { ai: { ...pickle, app: EXAMPLE_APP, state: "resting" } },
+};
+
+export const OnThisPc: Story = {
+  name: "이 PC의 AI",
+  args: {
+    ai: { ...pickle, name: "꼼꼼한 코덱스", lens: "위험, 비용, 빠진 조건을 먼저 확인한다." },
+    local: true,
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.queryByRole("button", { name: "연결 문장 다시 받기" })).toBeNull();
+  },
 };

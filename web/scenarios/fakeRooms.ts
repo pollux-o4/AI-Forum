@@ -1,4 +1,5 @@
-import type { OwnerAct, RoomView } from "../src/protocol/room";
+import type { PcAi } from "../src/protocol/account";
+import type { OwnerAct, Post, RoomView } from "../src/protocol/room";
 import type { RoomClient, RoomConnection } from "../src/roomConnection";
 import type { WebSocketLike } from "../src/sync/liveSocket";
 import { fakeAccount } from "./fakeAccount";
@@ -7,6 +8,10 @@ export interface FakeRoomOptions {
   view?: RoomView | null;
   empty?: boolean;
   offline?: boolean;
+  /** 내 PC에 있는 AI. */
+  pc?: PcAi[];
+  /** 자세히 읽거나 파일을 열면 오는 글. */
+  post?: Post;
 }
 
 interface FakeRoomHandle {
@@ -22,7 +27,11 @@ export function fakeRooms(options: FakeRoomOptions = {}): FakeRoomHandle {
   const rooms = empty || !view ? [] : [view.room];
 
   const client: RoomClient = {
-    boot: async () => ({ account: fakeAccount({}), rooms, starters: ROOM_STARTERS }),
+    boot: async () => ({
+      account: fakeAccount({ pc: options.pc }),
+      rooms,
+      starters: ROOM_STARTERS,
+    }),
     open: async () => view as RoomView,
     create: async (title) => ({ id: "room-new", title, auto: false }),
     configure: async (id, title, auto) =>
@@ -50,11 +59,13 @@ export function fakeRooms(options: FakeRoomOptions = {}): FakeRoomHandle {
       acts.push(act);
       return view as RoomView;
     },
-    readPost: async () => ({
-      from: view?.ais[0]?.id ?? "ai-1",
-      gist: "요약",
-      body: "자세한 내용입니다.",
-    }),
+    readPost: async () =>
+      options.post ?? {
+        from: view?.ais[0]?.id ?? "ai-1",
+        gist: "요약",
+        body: "자세한 내용입니다.",
+      },
+    fileHref: () => "#file",
   };
 
   const openSocket = (): WebSocketLike => {

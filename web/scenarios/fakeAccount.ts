@@ -22,12 +22,14 @@ export function fakeAccount({
   canBuy = false,
   on = "free",
   signIn = [],
+  pc = null,
 }: {
   credits?: number;
   used?: number;
   canBuy?: boolean;
   on?: PlanId;
   signIn?: Account["sign_in"];
+  pc?: Account["pc"];
 }): Account {
   const current = plans.find((item) => item.id === on) ?? plans[0];
   const left = (credits ?? current.credits) - used;
@@ -40,10 +42,11 @@ export function fakeAccount({
     },
     plans,
     can_buy: canBuy,
-    hosted: credits !== undefined,
+    hosted: credits !== undefined || pc !== null,
     costs: { quick: 1, forum: 5 },
     kept: false,
     email: "",
     sign_in: signIn,
+    pc,
   };
 }

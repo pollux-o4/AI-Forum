@@ -4,6 +4,8 @@ interface RoomStartProps {
   /** 다른 기기에서 쓰던 방을 여는 길. 이미 로그인했으면 넘기지 않는다. */
   signInHref?: string;
   busy: boolean;
+  /** 내 PC의 AI가 답하면 예시가 필요 없다. 질문하러 가는 주소를 넘긴다. */
+  askHref?: string;
   onExample: () => void;
   onCall: () => void;
 }
@@ -15,7 +17,7 @@ const STEPS = [
 ];
 
 /** 첫 화면. 준비할 것이 없는 예시가 먼저다. */
-export function RoomStart({ busy, onExample, onCall, signInHref }: RoomStartProps) {
+export function RoomStart({ busy, askHref, onExample, onCall, signInHref }: RoomStartProps) {
   return (
     <section className="mx-auto flex w-full max-w-md flex-col items-center gap-3 py-8 text-center sm:py-14">
       <h1 className="text-3xl leading-tight font-bold tracking-[-0.025em] text-balance">
@@ -28,14 +30,20 @@ export function RoomStart({ busy, onExample, onCall, signInHref }: RoomStartProp
         <Guide steps={STEPS} />
       </div>
       <div className="flex w-full flex-col gap-2 sm:flex-row-reverse">
-        <button
-          type="button"
-          disabled={busy}
-          onClick={onExample}
-          className="btn btn-primary min-h-12 text-base sm:flex-1"
-        >
-          예시 체험
-        </button>
+        {askHref ? (
+          <a href={askHref} className="btn btn-primary min-h-12 text-base sm:flex-1">
+            질문하기
+          </a>
+        ) : (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={onExample}
+            className="btn btn-primary min-h-12 text-base sm:flex-1"
+          >
+            예시 체험
+          </button>
+        )}
         <button type="button" onClick={onCall} className="btn min-h-12 text-base sm:flex-1">
           내 AI 초대
         </button>

@@ -50,3 +50,16 @@ export const Example: Story = {
     ],
   },
 };
+
+export const SignedOut: Story = {
+  name: "PC의 AI 로그인이 만료됨",
+  args: {
+    ais: [
+      { ...pickle, app: "pc-claude", state: "resting", problem: "클로드 로그인이 만료됐어요." },
+      { ...muse, app: "pc-codex", state: "resting" },
+    ],
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole("button", { name: /답할 수 없음/ })).toBeVisible();
+  },
+};

@@ -17,6 +17,12 @@ export interface RoomAi {
   app: string;
   state: AiState;
   seen_at?: string;
+  /** PC의 AI가 지키는 관점. */
+  lens?: string;
+  /** 서버가 지금 답을 기다리기 시작한 때. */
+  since?: string;
+  /** 이 PC의 AI가 지금 답할 수 없는 이유와 할 일. */
+  problem?: string;
 }
 
 export interface Voice {
@@ -43,6 +49,10 @@ export interface Job extends JobPlan {
   report?: number;
   more?: boolean;
   evidence?: string[];
+  /** 결과 파일의 이름. 내용은 보고(report)에 있다. */
+  files?: string[];
+  /** 답을 받지 못해 막혔다. 다시 시도하면 된다. */
+  failed?: boolean;
 }
 
 export interface Ask {
@@ -63,6 +73,10 @@ export interface Ask {
   chosen?: string;
   jobs?: Job[];
   stopped?: boolean;
+  /** 답하지 못한 AI와 이유. */
+  troubles?: Voice[];
+  /** 답할 AI가 남지 않아 이 단계에서 멈췄다. 모인 의견은 그대로 있다. */
+  stuck?: boolean;
   /** 사용자가 답해야 다음으로 간다. 화면 제목과 강조가 이 값만 본다. */
   yours?: boolean;
 }
@@ -97,15 +111,21 @@ export interface AiSeat {
   room: RoomView;
 }
 
+export interface ResultFile {
+  name: string;
+  content: string;
+}
+
 export interface Post {
   from: string;
   gist?: string;
   body?: string;
+  files?: ResultFile[];
 }
 
 /** 방 주인의 지시 하나. */
 export interface OwnerAct {
-  kind: "ask" | "add" | "choose" | "confirm" | "redo" | "hand_off" | "skip" | "stop";
+  kind: "ask" | "add" | "choose" | "confirm" | "redo" | "hand_off" | "skip" | "stop" | "retry";
   ask?: number;
   job?: number;
   to?: string;
@@ -135,3 +155,6 @@ export const isSlow = (ask: Ask, now: number): boolean =>
 /** 서버가 오지 않는 AI를 빼고 진행할 때가 지났는지. 누가 볼 때 진행되므로 화면이 다시 묻는다. */
 export const isOverdue = (view: RoomView | null, now: number): boolean =>
   Object.values(view?.due ?? {}).some((due) => now >= Date.parse(due));
+
+/** 사람이 읽는 문서 이름. 저장할 때만 쓰는 확장자는 감춘다. */
+export const titleOfFile = (name: string): string => name.replace(/\.(md|markdown|txt)$/i, "");

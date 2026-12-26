@@ -38,10 +38,12 @@ export function RoomComposer(props: RoomComposerProps) {
         event.preventDefault();
         void send();
       }}
+      data-used={Boolean(text || picked) || undefined}
       className="material mx-auto flex w-full max-w-3xl flex-col gap-2 rounded-[1.75rem] p-2"
     >
       {ais.length > 1 ? (
-        <fieldset className="flex flex-wrap gap-1">
+        // 휴대폰에서는 적기 시작할 때 나온다. 늘 두면 읽는 자리를 가린다.
+        <fieldset className="recipients">
           <legend className="sr-only">요청 대상</legend>
           {[{ id: ALL, name: "전체 논의" }, ...ais].map((option) => (
             <label key={option.id} className="chip">

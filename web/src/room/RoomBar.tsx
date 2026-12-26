@@ -11,6 +11,8 @@ interface RoomBarProps {
   activeId: string;
   syncNotice?: string;
   onSelect: (id: string) => void;
+  /** 새로 만드는 길의 이름. */
+  newLabel: string;
   onNewRoom: () => void;
   onOpenSettings: () => void;
   /** 계정으로 가는 길. */
@@ -45,7 +47,7 @@ export function RoomBar(props: RoomBarProps) {
           label="방 선택"
           options={[
             ...rooms.map(({ id, title }) => ({ id, label: title })),
-            { id: NEW_ROOM, label: "+ 새 방 만들기" },
+            { id: NEW_ROOM, label: `+ ${props.newLabel}` },
           ]}
           value={props.activeId}
           onChange={(id) => (id === NEW_ROOM ? props.onNewRoom() : props.onSelect(id))}

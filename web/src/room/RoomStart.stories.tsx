@@ -35,3 +35,12 @@ export const Busy: Story = {
   name: "불러오는 중",
   args: { busy: true },
 };
+
+export const OwnPc: Story = {
+  name: "내 PC의 AI가 답할 때",
+  args: { askHref: "/#new" },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole("link", { name: "질문하기" })).toBeVisible();
+    await expect(canvas.queryByRole("button", { name: "예시 체험" })).toBeNull();
+  },
+};

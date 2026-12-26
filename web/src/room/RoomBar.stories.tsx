@@ -10,6 +10,7 @@ const meta = {
     rooms: [sampleRoomView.room, { id: "room-2", title: "집들이 준비", auto: false }],
     activeId: sampleRoomView.room.id,
     onSelect: fn(),
+    newLabel: "새 방 만들기",
     onNewRoom: fn(),
     onOpenSettings: fn(),
   },

@@ -4,6 +4,12 @@ const relative = new Intl.RelativeTimeFormat("ko-KR", { numeric: "auto" });
 export const clockTime = (at: string): string =>
   new Date(at).toLocaleTimeString("ko-KR", { timeStyle: "short" });
 
+/** 지난 시간을 시계처럼. "0:32", "12:05" */
+export function describeElapsed(since: string, now: number): string {
+  const seconds = Math.max(0, Math.floor((now - Date.parse(since)) / 1000));
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+}
+
 export function describeSince(at: string, now: number): string {
   const minutes = Math.round((Date.parse(at) - now) / 60_000);
   if (minutes > -1) return "방금";

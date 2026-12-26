@@ -72,7 +72,7 @@ const FORUM_STATES: Record<SessionStatus, (stage: ForumStage) => string> = {
 
 /** 열어 보지 않고도 지금 어떤지 아는 한 마디. */
 export function describeState(space: Space): string {
-  if (space.yours) return `답변 필요 · ${space.yours}개`;
+  if (space.yours) return `확인 필요 · ${space.yours}개`;
   switch (space.kind) {
     case "forum":
       return FORUM_STATES[space.status](space.stage);

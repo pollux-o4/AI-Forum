@@ -18,18 +18,25 @@ const meta = {
     name: muse.name,
     ais: roomAis,
     busy: false,
-    onRead: fn(async () => "안목해변 기준 도보 15분 안쪽 카페 두 곳입니다."),
+    onRead: fn(async () => ({
+      from: muse.id,
+      body: "안목해변 기준 도보 15분 안쪽 카페 두 곳입니다.",
+    })),
+    fileHref: () => "#file",
+    onRetry: fn(),
     onRedo: fn(async () => true),
     onHandOff: fn(),
+    onConfirm: fn(),
+    alone: true,
   },
 } satisfies Meta<typeof JobRow>;
 export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const ReportedRedo: Story = {
-  name: "보고 후 재요청",
+  name: "보고 후 수정 요청",
   play: async ({ args, canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole("button", { name: "재요청" }));
+    await userEvent.click(canvas.getByRole("button", { name: "수정 요청" }));
     await userEvent.type(canvas.getByRole("textbox"), "주차되는 곳으로 바꿔 줘{Enter}");
     await expect(args.onRedo).toHaveBeenCalledWith("주차되는 곳으로 바꿔 줘");
   },
@@ -42,6 +49,15 @@ export const BlockedHandOff: Story = {
     await userEvent.click(canvas.getByRole("button", { name: "담당 변경" }));
     await userEvent.click(canvas.getByRole("button", { name: muse.name }));
     await expect(args.onHandOff).toHaveBeenCalledWith(muse.id);
+  },
+};
+
+export const FailedRetry: Story = {
+  name: "답을 받지 못한 일은 한 번에 다시 시도한다",
+  args: { job: { ...blockedJob, failed: true }, name: pickle.name },
+  play: async ({ args, canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "다시 시도" }));
+    await expect(args.onRetry).toHaveBeenCalledOnce();
   },
 };
 
