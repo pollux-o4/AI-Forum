@@ -1,4 +1,4 @@
-// 검증: FORUM-014. PC에 설치된 AI 자리에 정해진 답을 하는 프로그램을 놓고, 배포물로 질문부터 결과물까지 간다.
+// 검증: FORUM-014, FORUM-015. PC에 설치된 AI 자리에 정해진 답을 하는 프로그램을 놓고, 배포물로 질문부터 결과물까지 간다.
 import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -74,6 +74,72 @@ test("forum_014 내 PC의 AI에게 묻고, 멈춘 곳에서 이어, 결과물을
     await page.getByRole("button", { name: "닫기" }).click();
     await page.getByRole("button", { name: "완료" }).click();
     await expect(page.getByRole("status")).toContainText("완료");
+  } finally {
+    await app.stop();
+    await rm(dir, { recursive: true });
+  }
+});
+
+test("forum_015 한 번 연결한 AI를 두 방에 부르고, 열쇠 하나로 두 방의 일을 받는다", async ({
+  page,
+  request,
+}) => {
+  const dir = await mkdtemp(path.join(tmpdir(), "aiforum-ais-"));
+  // 이 PC에는 AI가 없다. 밖에서 연결한 AI만으로도 방이 돌아간다.
+  const PATH = path.join(dir, "empty");
+  const app = await launch(path.join(dir, "forum.db"), { PATH }, "1ms", ["--personal"]);
+  try {
+    await page.goto(app.url);
+    await page.getByRole("button", { name: "내 AI", exact: true }).click();
+    await page.getByRole("button", { name: "피클" }).click();
+    const sentence = await page.getByText(/\/mcp\/ai\/\S+/).innerText();
+    const key = sentence.match(/\/mcp\/ai\/(\S+)/)?.[1];
+    const check = async () => {
+      const response = await request.post(`${app.url}/mcp/ai/${key}`, {
+        data: {
+          jsonrpc: "2.0",
+          id: 1,
+          method: "tools/call",
+          params: { name: "check_room", arguments: {} },
+        },
+      });
+      const { result } = await response.json();
+      return JSON.parse(result.content[0].text) as {
+        room?: { title: string };
+        todo: { id: string }[];
+      };
+    };
+    expect((await check()).todo).toEqual([]);
+    await expect(page.getByRole("status")).toContainText("피클 연결 완료");
+    await page.getByRole("button", { name: "완료", exact: true }).click();
+
+    // 방금 연결한 AI는 골라져 있어, 첫 방은 질문만 하면 된다.
+    await expect(
+      page.getByRole("button", { name: "피클", exact: true, pressed: true }),
+    ).toBeVisible();
+    await page.getByLabel("요청 내용").fill("겨울 여행지를 골라 줘");
+    await page.getByRole("button", { name: "시작", exact: true }).click();
+    await expect(page).toHaveTitle(/^겨울 여행지를 골라 줘/);
+    const first = await check();
+    expect(first.room?.title).toBe("겨울 여행지를 골라 줘");
+    expect(first.todo).toHaveLength(1);
+
+    // 고른 AI를 기억하므로 둘째 방도 질문만 하면 된다.
+    await page.getByRole("combobox", { name: "방 선택" }).click();
+    await page.getByRole("option", { name: "+ 새 질문" }).click();
+    await page.getByLabel("요청 내용").fill("이사 날짜를 정해 줘");
+    await page.getByRole("button", { name: "시작", exact: true }).click();
+    await expect(page).toHaveTitle(/^이사 날짜를 정해 줘/);
+    expect((await check()).room?.title).toBe("이사 날짜를 정해 줘");
+
+    // 방에서 내보내도 연결은 남아, 연결 문장 없이 한 번 눌러 다시 부른다.
+    await page.getByRole("button", { name: /^피클/ }).click();
+    await page.getByRole("button", { name: "방에서 제외" }).click();
+    await page.getByRole("button", { name: "제외", exact: true }).click();
+    await page.getByRole("button", { name: /AI 초대/ }).click();
+    await page.getByRole("button", { name: /^피클/ }).click();
+    await expect(page.getByRole("dialog")).toBeHidden();
+    await expect(page.getByRole("button", { name: /^피클/ })).toBeVisible();
   } finally {
     await app.stop();
     await rm(dir, { recursive: true });

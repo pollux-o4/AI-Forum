@@ -1,41 +1,40 @@
-import { type FormEvent, useState } from "react";
+import { useState } from "react";
+import { AiRow } from "../ais/AiRow";
+import { AppPicker } from "../ais/AppPicker";
+import { ConnectSteps } from "../ais/ConnectSteps";
+import { doorOf } from "../ais/connectGuide";
+import type { AiDoor } from "../ais/door";
 import { Dialog } from "../hud/Dialog";
 import type { PcAi } from "../protocol/account";
+import { type Companion, describeCompanion } from "../protocol/companion";
 import type { AiSeat, RoomAi } from "../protocol/room";
-import { Avatar } from "../ui/Avatar";
-import { ConnectSteps } from "./ConnectSteps";
-import { GUIDES } from "./connectGuide";
+import { Fold } from "../ui/Fold";
 
 interface CallAiDialogProps {
   /** 이 PC에서 바로 부를 수 있는 AI. */
   pc: readonly PcAi[];
+  /** 한 번 연결해 둔 내 AI. */
+  companions: readonly Companion[];
   ais: readonly RoomAi[];
   busy: boolean;
-  origin: string;
+  now: number;
+  door: AiDoor;
+  /** 연결해 둔 AI를 부른다. */
+  onBring: (companion: string) => Promise<AiSeat | null>;
+  /** 이 PC의 AI를 부르거나, 새 AI를 연결하며 부른다. */
   onCall: (name: string, app: string) => Promise<AiSeat | null>;
   onClose: () => void;
 }
 
-/** 쓰는 앱을 고르면 바로 연결 문장이 나온다. 이름은 앱 이름으로 미리 채운다. */
-export function CallAiDialog({ pc, ais, busy, origin, onCall, onClose }: CallAiDialogProps) {
-  const [made, setMade] = useState<{ seat: AiSeat; app: string } | null>(null);
-  const [naming, setNaming] = useState(false);
-  const [name, setName] = useState("");
-  const call = async (called: string, app: string) => {
-    const same = ais.filter((ai) => ai.name.startsWith(called)).length;
-    const seat = await onCall(same ? `${called} ${same + 1}` : called, app);
-    if (seat) setMade({ seat, app });
-  };
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    if (name.trim()) void call(name.trim(), "other");
-  };
+/** 이미 아는 AI는 한 번 눌러 부른다. 연결은 처음 만나는 AI에게만 필요하다. */
+export function CallAiDialog(props: CallAiDialogProps) {
+  const { pc, ais, busy, now, onClose } = props;
+  const [made, setMade] = useState<{ seat: AiSeat; key: string; app: string } | null>(null);
   if (made) {
-    const { ai, key } = made.seat;
+    const { ai } = made.seat;
     return (
       <Dialog
-        key="made"
-        title={`${ai.name} 초대`}
+        title={`${ai.name} 연결`}
         onClose={onClose}
         actions={
           <button type="button" onClick={onClose} className="btn btn-primary max-sm:w-full">
@@ -45,79 +44,70 @@ export function CallAiDialog({ pc, ais, busy, origin, onCall, onClose }: CallAiD
       >
         <ConnectSteps
           name={ai.name}
-          app={made.app}
-          accessKey={key}
-          origin={origin}
-          state={ais.find((item) => item.id === ai.id)?.state ?? "new"}
+          address={doorOf(made.app, made.key, props.door)}
+          joined={(ais.find((item) => item.id === ai.id)?.state ?? "new") !== "new"}
         />
       </Dialog>
     );
   }
+  const here = new Set(ais.map(({ companion }) => companion));
+  const known = props.companions.filter(({ id }) => !here.has(id));
+  const enter = (seat: Promise<AiSeat | null>) => void seat.then((done) => done && onClose());
+  const picker = (
+    <AppPicker
+      busy={busy}
+      connected={props.companions.map(({ app }) => app)}
+      onPick={(name, app) =>
+        void props
+          .onCall(name, app)
+          .then((seat) => seat?.key && setMade({ seat, key: seat.key, app }))
+      }
+    />
+  );
   return (
     <Dialog title="초대할 AI 선택" onClose={onClose}>
-      {pc.length > 0 ? (
-        <>
-          <h3 className="hint mb-2">이 PC의 AI · 고르면 바로 들어와요</h3>
-          <ul className="mb-6 flex flex-col gap-2">
-            {pc.map((ai) => (
-              <li key={ai.id}>
-                <button
-                  type="button"
+      <div className="flex flex-col gap-6">
+        {known.length > 0 ? (
+          <section>
+            <h3 className="hint mb-2">내 AI</h3>
+            <ul className="flex flex-col gap-2">
+              {known.map((ai) => (
+                <AiRow
+                  key={ai.id}
+                  name={ai.name}
+                  note={describeCompanion(ai, now)}
+                  disabled={busy}
+                  onPick={() => enter(props.onBring(ai.id))}
+                />
+              ))}
+            </ul>
+          </section>
+        ) : null}
+        {pc.length > 0 ? (
+          <section>
+            <h3 className="hint mb-2">이 PC의 AI</h3>
+            <ul className="flex flex-col gap-2">
+              {pc.map((ai) => (
+                <AiRow
+                  key={ai.id}
+                  name={ai.name}
+                  note={ai.problem}
                   disabled={busy || !ai.ready}
-                  onClick={() => void onCall(ai.name, ai.id).then((seat) => seat && onClose())}
-                  className="choice flex min-h-14 w-full items-center gap-3 px-4 py-2 text-left text-base font-semibold"
-                >
-                  <Avatar name={ai.name} />
-                  <span>
-                    {ai.name}
-                    {ai.problem ? (
-                      <span className="block text-sm font-normal text-muted">{ai.problem}</span>
-                    ) : null}
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-          <h3 className="hint mb-2">다른 곳에서 쓰는 AI · 연결 문장을 붙여 넣어요</h3>
-        </>
-      ) : null}
-      <ul className="flex flex-col gap-2">
-        {GUIDES.map((guide) => (
-          <li key={guide.id}>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() =>
-                guide.id === "other" ? setNaming(true) : void call(guide.name, guide.id)
-              }
-              aria-expanded={guide.id === "other" ? naming : undefined}
-              className="choice flex min-h-14 w-full items-center gap-3 px-4 py-2 text-base font-semibold"
-            >
-              <Avatar name={guide.name} />
-              {guide.name}
-            </button>
-          </li>
-        ))}
-      </ul>
-      {naming ? (
-        <form onSubmit={submit} className="animate-rise mt-3 flex gap-2">
-          <input
-            autoFocus
-            value={name}
-            maxLength={20}
-            onChange={(event) => setName(event.target.value)}
-            aria-label="AI 이름"
-            placeholder="AI 이름"
-            className="field flex-1"
-          />
-          <button type="submit" disabled={busy || !name.trim()} className="btn btn-primary">
-            초대
-          </button>
-        </form>
-      ) : null}
-      <p className="hint mt-4">
-        내 AI를 이용하므로 이용량은 차감되지 않아요. 비밀번호나 로그인 정보는 수집하지 않아요.
-      </p>
+                  onPick={() => enter(props.onCall(ai.name, ai.id))}
+                />
+              ))}
+            </ul>
+          </section>
+        ) : null}
+        {known.length > 0 ? (
+          <Fold title="새 AI 연결">{picker}</Fold>
+        ) : (
+          <section>
+            <h3 className="hint mb-2">새 AI 연결</h3>
+            {picker}
+          </section>
+        )}
+      </div>
     </Dialog>
   );
 }

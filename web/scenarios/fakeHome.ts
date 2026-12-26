@@ -2,11 +2,13 @@
 
 import type { LoginConnection } from "../src/LoginApp";
 import type { Account, Analysis, PcAi, SignInMethod } from "../src/protocol/account";
+import type { Companion } from "../src/protocol/companion";
 import type { Home, Space } from "../src/protocol/home";
 import type { HomeClient } from "../src/sync/homeClient";
 import { RequestError } from "../src/sync/request";
 import type { LobbyConnection } from "../src/useLobby";
 import { fakeAccount } from "./fakeAccount";
+import { fakeAis } from "./fakeAis";
 import { decision, frameAt, MOMENTS, starters } from "./moments";
 
 const BASE_TIME = Date.parse("2026-12-25T09:00:00Z");
@@ -86,6 +88,8 @@ export interface HomeSituation {
   failRemove?: string;
   /** 내 PC에 있는 AI. */
   pc?: PcAi[];
+  /** 한 번 연결해 둔 AI. */
+  ais?: Companion[];
 }
 
 export function fakeHome(situation: HomeSituation = {}): {
@@ -113,6 +117,7 @@ export function fakeHome(situation: HomeSituation = {}): {
   );
 
   let pc = situation.pc ?? null;
+  const companions = fakeAis(situation.ais);
   const account = (): Account => ({
     ...fakeAccount({
       credits: situation.credits,
@@ -120,6 +125,7 @@ export function fakeHome(situation: HomeSituation = {}): {
       canBuy: situation.canBuy,
       signIn: situation.signIn ?? defaultSignIn,
       pc,
+      ais: companions.list(),
     }),
     kept: situation.kept ?? false,
     email: situation.email ?? (situation.kept ? "user@example.com" : ""),
@@ -139,6 +145,7 @@ export function fakeHome(situation: HomeSituation = {}): {
   };
 
   const client: HomeClient = {
+    ...companions.calls,
     getAccount: async () => account(),
     signOut: async () => "",
     deleteAccount: async () => "",

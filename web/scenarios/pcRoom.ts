@@ -1,5 +1,6 @@
 // 내 PC의 AI가 답하는 방. 실제로 코덱스에게 물어 받은 말을 줄여 담았다(FORUM-014).
 import type { PcAi } from "../src/protocol/account";
+import type { Companion } from "../src/protocol/companion";
 import type { Ask, Post, RoomAi, RoomView } from "../src/protocol/room";
 
 export const readyPc: PcAi[] = [
@@ -16,6 +17,14 @@ export const signedOutPc: PcAi[] = [
     login: "claude auth login",
   },
   { id: "pc-codex", name: "코덱스", ready: true },
+];
+
+const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
+
+/** 한 번 연결해 둔 AI와, 아직 문장을 붙여 넣지 않은 AI. */
+export const myAis: Companion[] = [
+  { id: "ai-pickle", name: "피클", app: "pickle", seen_at: minutesAgo(12), rooms: 2 },
+  { id: "ai-muse", name: "뮤즈", app: "muse", rooms: 0 },
 ];
 
 const careful: RoomAi = {

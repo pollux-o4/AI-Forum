@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn } from "storybook/test";
-import { NOW, pickle, sampleRoomView } from "../../scenarios/roomViews";
+import { myAis } from "../../scenarios/pcRoom";
+import { NOW, pickle } from "../../scenarios/roomViews";
 import { EXAMPLE_APP } from "../protocol/room";
 import { AiDialog } from "./AiDialog";
 
@@ -13,12 +14,8 @@ const meta = {
     local: false,
     busy: false,
     now: NOW,
-    origin: "https://forum.example",
-    onRenew: fn(async () => ({
-      ai: { id: pickle.id, name: pickle.name },
-      key: "NEWKEY1234",
-      room: sampleRoomView,
-    })),
+    door: { origin: "https://forum.example", onlyMine: false },
+    onRenew: fn(async () => ({ ai: myAis[0], key: "NEWKEY1234" })),
     onRemove: fn(),
     onClose: fn(),
   },

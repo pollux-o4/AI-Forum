@@ -100,6 +100,12 @@ export function useRooms({ client, openSocket, boot, address }: RoomConnection) 
     setRoomId(room.id);
     return room.id;
   };
+  /** 다른 화면에서 연결했거나 그 사이 접속한 AI를 따라잡는다. 못 읽어도 하던 일은 이어진다. */
+  const refreshAis = () =>
+    client.listAis().then(
+      (ais) => setAccount((prev) => prev && { ...prev, ais }),
+      () => {},
+    );
   const seat = async (call: (id: string) => Promise<AiSeat>): Promise<AiSeat | null> => {
     const made = await attempt(async () => call(current.current ?? (await makeRoom(FIRST_ROOM))));
     if (made) accept(made.room);
@@ -122,8 +128,14 @@ export function useRooms({ client, openSocket, boot, address }: RoomConnection) 
     },
     createRoom: async (title: string) => (await attempt(() => makeRoom(title))) !== null,
     configure: (title: string, auto: boolean) => change((id) => client.configure(id, title, auto)),
-    callAi: (name: string, app: string) => seat((id) => client.addAi(id, name, app)),
-    renewKey: (aiId: string) => seat((id) => client.renewKey(id, aiId)),
+    callAi: async (name: string, app: string) => {
+      const added = await seat((id) => client.addAi(id, name, app));
+      if (added) void refreshAis();
+      return added;
+    },
+    bringAi: (companion: string) => seat((id) => client.bringAi(id, companion)),
+    renewAi: (companion: string) => attempt(() => client.renewAi(companion)),
+    refreshAis,
     removeAi: (aiId: string) => change((id) => client.removeAi(id, aiId)),
     showExample: async () => {
       for (const name of EXAMPLE_NAMES) {

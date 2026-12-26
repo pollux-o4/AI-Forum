@@ -7,6 +7,8 @@ const PcFix = later(() => import("./dialogs").then((m) => m.PcFix));
 interface PcStatusProps {
   pc: readonly PcAi[];
   busy: boolean;
+  /** 함께 부를 내 AI가 있어, 이 PC에 AI가 없어도 시작할 수 있다. */
+  covered?: boolean;
   /** 고친 뒤 다시 물어본다. */
   onCheck: () => void;
 }
@@ -18,10 +20,12 @@ function readyLine(names: readonly string[]): string {
 }
 
 /** 시작하기 전에 누가 답할지 알린다. 문제가 있으면 고치는 길까지 이 자리에 둔다. */
-export function PcStatus({ pc, busy, onCheck }: PcStatusProps) {
+export function PcStatus({ pc, busy, covered, onCheck }: PcStatusProps) {
   const [fixing, setFixing] = useState(false);
   if (pc.length === 0) {
-    return <span>이 PC에 Claude Code나 Codex를 설치하고 로그인해 주세요.</span>;
+    return covered ? null : (
+      <span>이 PC에 Claude Code나 Codex를 설치하거나, 위의 ‘내 AI’에서 연결하세요.</span>
+    );
   }
   const checking = pc.some((ai) => ai.checking);
   const ready = pc.filter((ai) => ai.ready);

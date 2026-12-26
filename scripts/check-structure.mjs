@@ -8,11 +8,11 @@ const ADR_FILE = /^(ADR-\d{4})--[a-z0-9-]+--(current|stale|review|proposed|rejec
 const SPEC_FILE = /^([A-Z]+-\d{3})--[a-z0-9-]+(?:--retired)?\.md$/;
 
 const ALLOWED_INTERNAL_DIRS = new Set(["domain", "app", "adapters", "webui"]);
-const ALLOWED_WEB_SRC_DIRS = new Set(["protocol", "sync", "stage", "hud", "qa", "room", "lobby", "ui"]);
+const ALLOWED_WEB_SRC_DIRS = new Set(["protocol", "sync", "stage", "hud", "qa", "ais", "room", "lobby", "ui"]);
 const ALLOWED_SPEC_DIRS = new Set(["behavior", "data", "quality"]);
 
 /** 화면 부품 폴더. 부품마다 상태를 보여 주는 스토리를 곁에 둔다 (ADR-0014). */
-const STORY_DIRS = ["ui", "hud", "qa", "room", "lobby"];
+const STORY_DIRS = ["ui", "hud", "qa", "ais", "room", "lobby"];
 
 /** 스크롤 영역은 한 파일에서만 만든다. 흩어지면 스크롤바 때문에 화면이 다시 흔들린다 (PERF-002). */
 const SCROLL_SOURCE = path.join("ui", "styles", "scroll.css");

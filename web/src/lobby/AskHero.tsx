@@ -16,6 +16,8 @@ interface AskHeroProps {
   starters: readonly { id: string; title: string; topic: string }[];
   /** 시작하면 어떻게 되는지. 누가 답하는지, 쓰는 이용량이나 예시임을 미리 알린다. */
   note?: ReactNode;
+  /** 누구에게 더 물을지. */
+  guests?: ReactNode;
   /** 다르게 시작하는 길의 이름. */
   otherWay: string;
   busy?: boolean;
@@ -62,6 +64,7 @@ export function AskHero(props: AskHeroProps) {
           </li>
         ))}
       </ul>
+      {props.guests}
       <div className="flex min-h-10 flex-wrap items-center justify-center gap-x-1 text-sm text-muted">
         {props.note}
         <button type="button" onClick={() => onChoose(draft.trimmed)} className="btn btn-plain">

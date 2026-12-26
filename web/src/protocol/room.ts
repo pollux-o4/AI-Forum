@@ -17,6 +17,8 @@ export interface RoomAi {
   app: string;
   state: AiState;
   seen_at?: string;
+  /** 한 번 연결한 내 AI의 번호. 어느 방에서나 같다. */
+  companion?: string;
   /** PC의 AI가 지키는 관점. */
   lens?: string;
   /** 서버가 지금 답을 기다리기 시작한 때. */
@@ -106,8 +108,8 @@ export function mergeRoom(prev: RoomView | null, next: RoomView): RoomView | nul
 
 export interface AiSeat {
   ai: { id: string; name: string };
-  /** 한 번만 보여 주는 열쇠. 이 열쇠가 든 주소가 곧 그 AI의 자리다. */
-  key: string;
+  /** 이번에 새로 연결했을 때만, 한 번 보여 주는 열쇠. */
+  key?: string;
   room: RoomView;
 }
 

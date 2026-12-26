@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn, screen, within } from "storybook/test";
 import { LobbyApp } from "../src/LobbyApp";
 import { fakeHome, type HomeSituation, manySpaces, sampleSpaces } from "./fakeHome";
-import { readyPc, signedOutPc } from "./pcRoom";
+import { myAis, readyPc, signedOutPc } from "./pcRoom";
 
 function LobbyScenario(situation: HomeSituation) {
   const { lobby } = fakeHome(situation);
@@ -147,5 +147,23 @@ export const OwnPcSignedOut: Story = {
     await expect(await canvas.findByText("claude auth login")).toBeVisible();
     await userEvent.click(canvas.getByRole("button", { name: "다시 확인" }));
     await expect(await canvas.findByText("클로드, 코덱스 준비됨")).toBeVisible();
+  },
+};
+
+export const OwnAis: Story = {
+  name: "내 AI를 연결하고 새 질문에 함께 부른다",
+  args: { pc: readyPc, ais: myAis.slice(0, 1), spaces: [] },
+  play: async ({ canvas, userEvent }) => {
+    localStorage.clear();
+    await userEvent.click(await canvas.findByRole("button", { name: "내 AI" }));
+    const dialog = await screen.findByRole("dialog", { name: "내 AI" });
+    await userEvent.click(within(dialog).getByRole("button", { name: "새 AI 연결" }));
+    await userEvent.click(await screen.findByRole("button", { name: "뮤즈" }));
+    await expect(await screen.findByText(/EXAMPLEKEY1234/)).toBeInTheDocument();
+    await userEvent.click(await screen.findByRole("button", { name: "완료" }, { timeout: 4000 }));
+    const guests = await canvas.findByRole("group", { name: "함께 부를 내 AI" });
+    await expect(within(guests).getByRole("button", { name: "뮤즈", pressed: true })).toBeVisible();
+    await expect(await canvas.findByText(/앱이 방을 확인할 때 답해요/)).toBeVisible();
+    localStorage.clear();
   },
 };

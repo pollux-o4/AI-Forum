@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
+import { findDoor } from "./ais/door";
 import { AccountLink } from "./hud/AccountLink";
 import { Notice } from "./hud/Notice";
 import { later } from "./later";
 import { AskHero } from "./lobby/AskHero";
+import { GuestPicker } from "./lobby/GuestPicker";
 import { FORUM_WORDS, PC_STARTERS, PC_WORDS } from "./lobby/heroWords";
 import { PcStatus } from "./lobby/PcStatus";
 import { SpaceList } from "./lobby/SpaceList";
@@ -14,12 +16,14 @@ import { type FirstDraft, newForum } from "./protocol/newForum";
 import { forumHref, NEW, roomHref } from "./screens";
 import { createHomeClient } from "./sync/homeClient";
 import { AppBar } from "./ui/AppBar";
+import { useGuests } from "./useGuests";
 import { type LobbyConnection, useLobby } from "./useLobby";
 import { useTitle } from "./useTitle";
 
 const loadDialogs = () => import("./lobby/dialogs");
 const SessionCreatorModal = later(() => loadDialogs().then((m) => m.SessionCreatorModal));
 const DecisionDialog = later(() => loadDialogs().then((m) => m.DecisionDialog));
+const MyAisDialog = later(() => loadDialogs().then((m) => m.MyAisDialog));
 const RemoveDialog = later(() => loadDialogs().then((m) => m.RemoveDialog));
 
 const connectToLobby = (): LobbyConnection => ({
@@ -32,6 +36,7 @@ type Open =
   | { kind: "creator"; first: FirstDraft }
   | { kind: "remove"; space: Space }
   | { kind: "analysis"; analysis: Analysis }
+  | { kind: "ais" }
   | null;
 
 const hrefOf = ({ kind, id }: Space) =>
@@ -52,6 +57,7 @@ export function LobbyApp({ connect = connectToLobby }: { connect?: () => LobbyCo
   const close = () => setOpen(null);
   const spaces = home?.spaces ?? [];
   const pc = account?.pc;
+  const guests = useGuests(account?.ais);
   const waiting = spaces.reduce((sum, { yours = 0 }) => sum + yours, 0);
   const now = useMemo(() => (home ? Date.now() : 0), [home]);
   useTitle("", waiting);
@@ -65,7 +71,7 @@ export function LobbyApp({ connect = connectToLobby }: { connect?: () => LobbyCo
   const start = async (topic: string) => {
     if (!account) return false;
     if (account.pc) {
-      const room = await lobby.begin(topic);
+      const room = await lobby.begin(topic, guests.picked);
       if (room) connection.go(roomHref(room));
       return room !== null;
     }
@@ -97,6 +103,11 @@ export function LobbyApp({ connect = connectToLobby }: { connect?: () => LobbyCo
                 {account.hosted ? `남은 이용량 ${account.allowance.left}` : "이용 방법"}
               </button>
             ) : null}
+            {pc ? (
+              <button type="button" onClick={() => setOpen({ kind: "ais" })} className="btn">
+                내 AI
+              </button>
+            ) : null}
             <AccountLink account={account} />
           </>
         }
@@ -109,11 +120,17 @@ export function LobbyApp({ connect = connectToLobby }: { connect?: () => LobbyCo
           autoFocus={window.location.hash === NEW}
           note={
             pc ? (
-              <PcStatus pc={pc} busy={billing.working} onCheck={() => void lobby.checkPc()} />
+              <PcStatus
+                pc={pc}
+                covered={guests.picked.length > 0}
+                busy={billing.working}
+                onCheck={() => void lobby.checkPc()}
+              />
             ) : account ? (
               <span className="tabular-nums">{startNote(account)}</span>
             ) : null
           }
+          guests={pc ? <GuestPicker {...guests} /> : null}
           otherWay={
             pc ? "토론 무대로 보기" : account?.hosted ? "다른 방식으로 시작" : "무대와 연사 고르기"
           }
@@ -164,6 +181,23 @@ export function LobbyApp({ connect = connectToLobby }: { connect?: () => LobbyCo
       ) : null}
       {open?.kind === "analysis" ? (
         <DecisionDialog decision={open.analysis.decision} onClose={close} />
+      ) : null}
+      {open?.kind === "ais" && account ? (
+        <MyAisDialog
+          ais={account.ais}
+          busy={billing.working}
+          now={now}
+          door={findDoor(account)}
+          onConnect={async (name, app) => {
+            const made = await lobby.connectAi(name, app);
+            if (made) guests.add(made.ai.id);
+            return made;
+          }}
+          onRenew={lobby.renewAi}
+          onDisconnect={lobby.disconnectAi}
+          onRefresh={() => void lobby.refreshAis()}
+          onClose={close}
+        />
       ) : null}
       {open?.kind === "remove" ? (
         <RemoveDialog

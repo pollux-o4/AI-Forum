@@ -1,3 +1,5 @@
+import { useEffect } from "react";
+import { findDoor } from "./ais/door";
 import type { RoomView } from "./protocol/room";
 import { AiDialog } from "./room/AiDialog";
 import { CallAiDialog } from "./room/CallAiDialog";
@@ -17,16 +19,24 @@ interface RoomDialogsProps {
 /** 방에서 눌러야 열리는 창들. 한 번에 하나만 뜬다. */
 export function RoomDialogs({ open, desk, view, now, onClose }: RoomDialogsProps) {
   const { busy } = desk;
-  const { origin } = window.location;
+  const door = findDoor(desk.account);
+  const calling = open.kind === "call";
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 창을 열 때 한 번만 읽는다.
+  useEffect(() => {
+    if (calling) void desk.refreshAis();
+  }, [calling]);
   const ais = view?.ais ?? [];
   const pc = desk.account?.pc ?? [];
-  if (open.kind === "call") {
+  if (calling) {
     return (
       <CallAiDialog
         pc={pc}
+        companions={desk.account?.ais ?? []}
         ais={ais}
         busy={busy}
-        origin={origin}
+        now={now}
+        door={door}
+        onBring={desk.bringAi}
         onCall={desk.callAi}
         onClose={onClose}
       />
@@ -50,8 +60,8 @@ export function RoomDialogs({ open, desk, view, now, onClose }: RoomDialogsProps
       local={pc.some(({ id }) => id === ai.app)}
       busy={busy}
       now={now}
-      origin={origin}
-      onRenew={() => desk.renewKey(ai.id)}
+      door={door}
+      onRenew={() => desk.renewAi(ai.companion ?? "")}
       onRemove={() => void desk.removeAi(ai.id).then((left) => left && onClose())}
       onClose={onClose}
     />

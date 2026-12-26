@@ -1,8 +1,10 @@
 import type { PcAi } from "../src/protocol/account";
+import type { Companion } from "../src/protocol/companion";
 import type { OwnerAct, Post, RoomView } from "../src/protocol/room";
 import type { RoomClient, RoomConnection } from "../src/roomConnection";
 import type { WebSocketLike } from "../src/sync/liveSocket";
 import { fakeAccount } from "./fakeAccount";
+import { fakeAis } from "./fakeAis";
 
 export interface FakeRoomOptions {
   view?: RoomView | null;
@@ -10,6 +12,8 @@ export interface FakeRoomOptions {
   offline?: boolean;
   /** 내 PC에 있는 AI. */
   pc?: PcAi[];
+  /** 한 번 연결해 둔 AI. */
+  ais?: Companion[];
   /** 자세히 읽거나 파일을 열면 오는 글. */
   post?: Post;
 }
@@ -26,9 +30,12 @@ export function fakeRooms(options: FakeRoomOptions = {}): FakeRoomHandle {
   const acts: OwnerAct[] = [];
   const rooms = empty || !view ? [] : [view.room];
 
+  const companions = fakeAis(options.ais);
+
   const client: RoomClient = {
+    ...companions.calls,
     boot: async () => ({
-      account: fakeAccount({ pc: options.pc }),
+      account: fakeAccount({ pc: options.pc, ais: companions.list() }),
       rooms,
       starters: ROOM_STARTERS,
     }),
@@ -49,9 +56,8 @@ export function fakeRooms(options: FakeRoomOptions = {}): FakeRoomHandle {
         due: {},
       },
     }),
-    renewKey: async (_roomId, aiId) => ({
-      ai: { id: aiId, name: view?.names[aiId] ?? "AI" },
-      key: "RENEWEDKEY5678",
+    bringAi: async (_roomId, companion) => ({
+      ai: { id: "ai-new", name: companions.list().find(({ id }) => id === companion)?.name ?? "" },
       room: view as RoomView,
     }),
     removeAi: async () => view as RoomView,

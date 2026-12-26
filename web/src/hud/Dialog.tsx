@@ -27,6 +27,12 @@ export function Dialog({ title, eyebrow, actions, children, onClose }: DialogPro
     };
   }, []);
 
+  // 한 창에서 단계가 넘어가면 누른 단추가 사라진다. 초점을 잃지 않고 새 제목부터 읽게 한다.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 제목이 곧 단계다.
+  useEffect(() => {
+    if (!ref.current?.contains(document.activeElement)) ref.current?.focus();
+  }, [title]);
+
   const dismiss = useCallback(() => {
     ref.current?.close();
     window.clearTimeout(exit.current);

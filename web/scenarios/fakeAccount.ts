@@ -23,6 +23,7 @@ export function fakeAccount({
   on = "free",
   signIn = [],
   pc = null,
+  ais = [],
 }: {
   credits?: number;
   used?: number;
@@ -30,6 +31,7 @@ export function fakeAccount({
   on?: PlanId;
   signIn?: Account["sign_in"];
   pc?: Account["pc"];
+  ais?: Account["ais"];
 }): Account {
   const current = plans.find((item) => item.id === on) ?? plans[0];
   const left = (credits ?? current.credits) - used;
@@ -48,5 +50,6 @@ export function fakeAccount({
     email: "",
     sign_in: signIn,
     pc,
+    ais,
   };
 }

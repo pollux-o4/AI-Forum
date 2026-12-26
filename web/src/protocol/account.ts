@@ -1,4 +1,5 @@
 // 계정·이용량 계약 (DATA-003). 이용권의 값은 서버의 domain.Plans만 정한다.
+import type { Companion } from "./companion";
 import type { Decision } from "./decision";
 
 export type PlanId = "free" | "lite" | "pro";
@@ -40,6 +41,10 @@ export interface Account {
   sign_in: SignInMethod[];
   /** 내 PC의 AI. 개인용 서버가 아니면 null이다. 내 AI가 답하므로 이용량을 쓰지 않는다. */
   pc: PcAi[] | null;
+  /** 한 번 연결해 둔 내 AI. */
+  ais: Companion[];
+  /** 클라우드에서 도는 AI에게 알려 줄 주소. 열어 두지 않았으면 없다. */
+  ai_origin?: string;
 }
 
 export type SignInMethod = "kakao" | "google";

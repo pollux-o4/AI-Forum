@@ -29,7 +29,7 @@ module.exports = {
       comment: "Protocol core must not depend on adapters or UI/rendering libraries (ADR-0008).",
       from: { path: "^src/protocol/" },
       to: {
-        path: ["^src/(stage|sync|hud|qa|room|lobby|ui)/", "^node_modules/(react|react-dom)/"],
+        path: ["^src/(stage|sync|hud|qa|ais|room|lobby|ui)/", "^node_modules/(react|react-dom)/"],
       },
     },
     {
@@ -39,7 +39,7 @@ module.exports = {
         "Canvas2D stage adapter must stay isolated from React, UI, and sync (ADR-0008, ADR-0010).",
       from: { path: "^src/stage/" },
       to: {
-        path: ["^node_modules/(react|react-dom)/", "^src/(hud|qa|room|lobby|sync|ui)/"],
+        path: ["^node_modules/(react|react-dom)/", "^src/(hud|qa|ais|room|lobby|sync|ui)/"],
       },
     },
     {
@@ -48,7 +48,7 @@ module.exports = {
       comment: "Sync adapter must not depend on React, stage, or UI layers (ADR-0008, ADR-0010).",
       from: { path: "^src/sync/" },
       to: {
-        path: ["^node_modules/(react|react-dom)/", "^src/(stage|hud|qa|room|lobby|ui)/"],
+        path: ["^node_modules/(react|react-dom)/", "^src/(stage|hud|qa|ais|room|lobby|ui)/"],
       },
     },
     {
@@ -82,11 +82,19 @@ module.exports = {
       to: { path: ["^src/(stage|qa|room|sync)/"] },
     },
     {
+      name: "ais-is-shared-ui-part",
+      severity: "error",
+      comment:
+        "Connecting an AI looks the same in the lobby and in a room, so it belongs to neither.",
+      from: { path: "^src/ais/", pathNot: "\\.stories\\.tsx$" },
+      to: { path: ["^src/(stage|qa|room|lobby|sync)/"] },
+    },
+    {
       name: "ui-is-shared-leaf",
       severity: "error",
       comment: "Shared UI parts know nothing about the forum: no protocol or adapter imports.",
       from: { path: "^src/ui/" },
-      to: { path: ["^src/(protocol|stage|hud|qa|room|lobby|sync)/"] },
+      to: { path: ["^src/(protocol|stage|hud|qa|ais|room|lobby|sync)/"] },
     },
     {
       name: "app-never-imports-stories",

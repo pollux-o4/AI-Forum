@@ -50,6 +50,17 @@ export function useLobby({ client, boot }: LobbyConnection) {
     const { pc } = await client.checkPc();
     applyAccount({ ...account, pc });
   }, [account, applyAccount, client]);
+  /** 기다리는 동안 되풀이하므로, 한 번 실패해도 알리지 않는다. */
+  const refreshAis = async () => {
+    const ais = await client.listAis().catch(() => null);
+    if (account && ais) applyAccount({ ...account, ais });
+  };
+  /** 내 AI를 바꾼 뒤에는 서버의 목록을 다시 읽는다. */
+  const withAis = async <T>(call: () => Promise<T>): Promise<T | null> => {
+    const done = await billing.attempt(call);
+    if (done !== null) await refreshAis();
+    return done;
+  };
   const unknown = account?.pc?.some((ai) => ai.checking) ?? false;
   // biome-ignore lint/correctness/useExhaustiveDependencies: 모르는 것이 생겼을 때 한 번만 묻는다.
   useEffect(() => {
@@ -94,8 +105,12 @@ export function useLobby({ client, boot }: LobbyConnection) {
       return made;
     },
     /** 연 방의 번호. */
-    begin: async (question: string): Promise<string | null> =>
-      (await billing.attempt(() => client.begin(question)))?.id ?? null,
+    begin: async (question: string, ais: readonly string[]): Promise<string | null> =>
+      (await billing.attempt(() => client.begin(question, ais)))?.id ?? null,
+    refreshAis,
+    connectAi: (name: string, app: string) => withAis(() => client.connectAi(name, app)),
+    renewAi: (id: string) => withAis(() => client.renewAi(id)),
+    disconnectAi: async (id: string) => (await withAis(() => client.disconnectAi(id))) !== null,
     /** 만든 포럼의 번호. */
     create: (input: NewForum): Promise<string | null> =>
       billing.attempt(() => createForum(client, input)),

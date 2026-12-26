@@ -20,7 +20,7 @@ interface CheckResult {
   todo: Duty[];
 }
 
-/** AI 앱이 하듯 자기 자리의 /mcp/room/{key}에 JSON-RPC로 도구를 부른다. */
+/** AI 앱이 하듯 자기 열쇠가 든 /mcp/ai/{key}에 JSON-RPC로 도구를 부른다. */
 async function callRoomTool<T>(
   request: APIRequestContext,
   origin: string,
@@ -28,7 +28,7 @@ async function callRoomTool<T>(
   name: string,
   args: object = {},
 ) {
-  const response = await request.post(`${origin}/mcp/room/${key}`, {
+  const response = await request.post(`${origin}/mcp/ai/${key}`, {
     data: { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } },
   });
   expect(response.ok()).toBe(true);
@@ -40,9 +40,12 @@ async function callRoomTool<T>(
 /** "기타 AI"를 이름으로 초대하고, 화면의 연결 문장에서 자리 열쇠를 읽는다. */
 async function callOtherAi(page: Page, name: string) {
   await page.getByRole("button", { name: /AI 초대/ }).click();
+  // 연결해 둔 AI가 있으면 새 연결은 접혀 있다.
+  const more = page.locator("summary", { hasText: "새 AI 연결" });
+  if (await more.isVisible()) await more.click();
   await page.getByRole("button", { name: "기타 AI" }).click();
   await page.getByLabel("AI 이름").fill(name);
-  await page.getByRole("button", { name: "초대", exact: true }).click();
+  await page.getByRole("button", { name: "연결", exact: true }).click();
   const sentence = await page.getByText(/\/seat\/[^\s]+/).innerText();
   const key = sentence.match(/\/seat\/([^\s]+)/)?.[1];
   expect(key, `연결 문장에서 열쇠를 찾지 못했다: ${sentence}`).toBeTruthy();
