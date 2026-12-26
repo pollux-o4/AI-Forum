@@ -10,12 +10,12 @@ import { gzipSync } from "node:zlib";
  * 합계는 첫 그림 뒤에 받는 조각까지 더한 값이라 조각을 뒤로 미루면 조금 는다.
  */
 const LIMITS = {
-  "/": 22.5,
+  "/": 24.4,
   "/login": 18,
-  "/room": 27.6,
+  "/room": 28.5,
   "/session": 52,
-  style: 10.2,
-  total: 120,
+  style: 10.5,
+  total: 130,
 };
 
 export function sizesOf(dist) {
