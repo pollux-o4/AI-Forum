@@ -4,7 +4,7 @@ import type { CSSProperties } from "react";
 export function hueOf(name: string): number {
   let hash = 0;
   for (const char of name) hash = (hash * 31 + (char.codePointAt(0) ?? 0)) % 360;
-  return hash;
+  return (hash * 11) % 360; // 이름이 비슷해도 색은 멀리 떨어진다.
 }
 
 export function Avatar({ name }: { name: string }) {

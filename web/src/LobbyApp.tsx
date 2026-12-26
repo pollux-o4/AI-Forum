@@ -11,6 +11,7 @@ import { SpaceList } from "./lobby/SpaceList";
 import { Plans } from "./Plans";
 import { takePreloaded } from "./preloaded";
 import { type Account, type Analysis, describeCost } from "./protocol/account";
+import { calledIn } from "./protocol/calls";
 import type { Home, Space } from "./protocol/home";
 import { type FirstDraft, newForum } from "./protocol/newForum";
 import { forumHref, NEW, roomHref } from "./screens";
@@ -71,7 +72,12 @@ export function LobbyApp({ connect = connectToLobby }: { connect?: () => LobbyCo
   const start = async (topic: string) => {
     if (!account) return false;
     if (account.pc) {
-      const room = await lobby.begin(topic, guests.picked);
+      const to = calledIn(topic, guests.ais)?.id;
+      const room = await lobby.begin(
+        topic,
+        [...new Set([...guests.picked, ...(to ? [to] : [])])],
+        to,
+      );
       if (room) connection.go(roomHref(room));
       return room !== null;
     }
@@ -130,9 +136,7 @@ export function LobbyApp({ connect = connectToLobby }: { connect?: () => LobbyCo
               <span className="tabular-nums">{startNote(account)}</span>
             ) : null
           }
-          guests={
-            pc ? <GuestPicker {...guests} now={now} led={pc.some(({ ready }) => ready)} /> : null
-          }
+          guests={pc ? <GuestPicker {...guests} now={now} /> : null}
           otherWay={
             pc ? "토론 무대로 보기" : account?.hosted ? "다른 방식으로 시작" : "무대와 연사 고르기"
           }

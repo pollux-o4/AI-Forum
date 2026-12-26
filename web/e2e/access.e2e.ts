@@ -52,7 +52,7 @@ test("twin_001 방의 고르기 단계 화면에 접근성 위반과 가로 넘�
   await page.goto(`${appUrl}/room`);
   await page.getByRole("button", { name: "예시 체험" }).click();
   await page.getByLabel("요청 내용").fill("점심 메뉴를 골라 줘");
-  await page.getByRole("button", { name: "논의 시작" }).click();
+  await page.getByRole("button", { name: "보내기" }).click();
   await expect(page.getByRole("button", { name: "추천안으로 진행" })).toBeVisible();
   const { violations } = await new AxeBuilder({ page }).analyze();
   expect(

@@ -39,7 +39,7 @@ export const ReportedRedo: Story = {
   name: "보고 후 수정 요청",
   play: async ({ args, canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole("button", { name: "수정 요청" }));
-    await userEvent.type(canvas.getByRole("textbox"), "주차되는 곳으로 바꿔 줘{Enter}");
+    await userEvent.type(await canvas.findByRole("textbox"), "주차되는 곳으로 바꿔 줘{Enter}");
     await expect(args.onRedo).toHaveBeenCalledWith("주차되는 곳으로 바꿔 줘");
   },
 };

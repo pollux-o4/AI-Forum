@@ -163,7 +163,7 @@ export const OwnAis: Story = {
     await userEvent.click(await screen.findByRole("button", { name: "완료" }, { timeout: 4000 }));
     const guests = await canvas.findByRole("group", { name: "함께 부를 내 AI" });
     await expect(within(guests).getByRole("button", { name: "뮤즈", pressed: true })).toBeVisible();
-    await expect(await canvas.findByText(/의견은 나중에 도착해요/)).toBeVisible();
+    await expect(await canvas.findByText(/도 함께해요/)).toBeVisible();
     localStorage.clear();
   },
 };

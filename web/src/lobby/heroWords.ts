@@ -12,9 +12,9 @@ export const FORUM_WORDS: HeroWords = {
 
 export const PC_WORDS: HeroWords = {
   title: "무엇을 도와드릴까요?",
-  lead: "AI들이 의논해 추천하고, 고르면 결과물까지 만들어요.",
+  lead: "말하면 AI가 바로 답하고, 큰일은 서로 나눠 끝내요.",
   label: "요청 내용",
-  placeholder: "예: 부모님과 갈 1박 2일 여행을 계획해 줘",
+  placeholder: "무엇이든 말하세요",
   limit: 1000,
 };
 

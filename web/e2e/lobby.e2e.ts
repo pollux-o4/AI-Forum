@@ -6,7 +6,7 @@ test("forum_010 로비에서 방을 만들고 로고로 돌아와 이어 가고 
   await page.getByRole("link", { name: "내 AI 방 만들기" }).click();
   await page.getByRole("button", { name: "예시 체험" }).click();
   await page.getByLabel("요청 내용").fill("점심 메뉴를 골라 줘");
-  await page.getByRole("button", { name: "논의 시작" }).click();
+  await page.getByRole("button", { name: "보내기" }).click();
   await expect(page.getByRole("button", { name: "추천안으로 진행" })).toBeVisible();
 
   await page.getByRole("link", { name: /AI-Forum/ }).click();

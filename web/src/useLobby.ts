@@ -105,8 +105,8 @@ export function useLobby({ client, boot }: LobbyConnection) {
       return made;
     },
     /** 연 방의 번호. */
-    begin: async (question: string, ais: readonly string[]): Promise<string | null> =>
-      (await billing.attempt(() => client.begin(question, ais)))?.id ?? null,
+    begin: async (question: string, ais: readonly string[], to?: string): Promise<string | null> =>
+      (await billing.attempt(() => client.begin(question, ais, to)))?.id ?? null,
     refreshAis,
     connectAi: (name: string, app: string) => withAis(() => client.connectAi(name, app)),
     renewAi: (id: string) => withAis(() => client.renewAi(id)),

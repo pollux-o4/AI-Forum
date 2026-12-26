@@ -13,11 +13,8 @@ interface PcStatusProps {
   onCheck: () => void;
 }
 
-function readyLine(names: readonly string[]): string {
-  if (names.length > 1) return `${names.join(", ")} 준비됨`;
-  if (names.length === 1) return `${names[0]} 준비됨 · 두 관점으로 답해요`;
-  return "지금 답할 수 있는 AI가 없어요";
-}
+const readyLine = (names: readonly string[]) =>
+  names.length > 0 ? `${names.join(", ")} 준비됨` : "지금 답할 수 있는 AI가 없어요";
 
 /** 시작하기 전에 누가 답할지 알린다. 문제가 있으면 고치는 길까지 이 자리에 둔다. */
 export function PcStatus({ pc, busy, covered, onCheck }: PcStatusProps) {

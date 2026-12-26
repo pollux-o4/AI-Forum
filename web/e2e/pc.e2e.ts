@@ -1,4 +1,4 @@
-// 검증: FORUM-014, FORUM-015. PC에 설치된 AI 자리에 정해진 답을 하는 프로그램을 놓고, 배포물로 질문부터 결과물까지 간다.
+// 검증: FORUM-014, FORUM-015, FORUM-017. PC에 설치된 AI 자리에 정해진 답을 하는 프로그램을 놓고, 배포물로 질문부터 결과물까지 간다.
 import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -25,7 +25,10 @@ if (properties.plans && times < 2) {
   console.log(JSON.stringify({ type: "error", message: "You have hit your usage limit." }));
   process.exit(1);
 }
+const input = fs.readFileSync(0, "utf8") + process.argv.join(" ");
+const alone = { gist: "평지가 많은 수원이 편해요", body: "쉴 의자도 많아요", evidence: [], files: [], jobs: [], discuss: false };
 const answer = properties.ok ? { ok: true }
+  : properties.discuss ? { ...alone, discuss: /"user_says":"[^"]*의논/.test(input) }
   : properties.plans ? ${JSON.stringify({
     gist: "수원으로 모였어요",
     caveats: [],
@@ -55,8 +58,8 @@ test("forum_014 내 PC의 AI에게 묻고, 멈춘 곳에서 이어, 결과물을
   const app = await launch(path.join(dir, "forum.db"), { PATH }, "1ms", ["--personal"]);
   try {
     await page.goto(app.url);
-    await expect(page.getByText("코덱스 준비됨 · 두 관점으로 답해요")).toBeVisible();
-    await page.getByLabel("요청 내용").fill("부모님과 1박 2일. 운전은 짧게");
+    await expect(page.getByText("코덱스 준비됨")).toBeVisible();
+    await page.getByLabel("요청 내용").fill("부모님과 1박 2일을 의논해 줘. 운전은 짧게");
     await page.getByRole("button", { name: "시작", exact: true }).click();
 
     await expect(page.getByRole("heading", { name: "답을 받지 못했어요" })).toBeVisible();
@@ -74,6 +77,12 @@ test("forum_014 내 PC의 AI에게 묻고, 멈춘 곳에서 이어, 결과물을
     await page.getByRole("button", { name: "닫기" }).click();
     await page.getByRole("button", { name: "완료" }).click();
     await expect(page.getByRole("status")).toContainText("완료");
+
+    // 의논할 일이 아니면 부르지 않아도 하나가 바로 답하고, 누를 것이 없다.
+    await page.getByLabel("요청 내용").fill("걷기 편한 곳은 어디야?");
+    await page.getByRole("button", { name: "보내기" }).click();
+    await expect(page.getByText("쉴 의자도 많아요")).toBeVisible();
+    await expect(page.getByRole("status").last()).toContainText("완료");
   } finally {
     await app.stop();
     await rm(dir, { recursive: true });

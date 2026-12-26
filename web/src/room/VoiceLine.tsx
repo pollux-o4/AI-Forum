@@ -1,7 +1,7 @@
 import type { Post } from "../protocol/room";
-import { Avatar } from "../ui/Avatar";
 import { EvidenceList } from "../ui/EvidenceList";
 import { ReadMore } from "./ReadMore";
+import { Speaker } from "./Speaker";
 
 interface VoiceLineProps {
   name: string;
@@ -14,14 +14,10 @@ interface VoiceLineProps {
 /** 한 AI의 말. 한 줄만 보이고, 긴 글은 궁금할 때 가져온다. */
 export function VoiceLine({ name, gist, evidence, onRead }: VoiceLineProps) {
   return (
-    <div className="flex gap-3">
-      <Avatar name={name} />
-      <div className="min-w-0 flex-1">
-        <p className="text-[0.8125rem] font-semibold text-muted">{name}</p>
-        <p className="text-[0.9375rem] leading-relaxed">{gist}</p>
-        <EvidenceList items={evidence} />
-        {onRead ? <ReadMore onRead={onRead} /> : null}
-      </div>
-    </div>
+    <Speaker name={name}>
+      <p>{gist}</p>
+      <EvidenceList items={evidence} />
+      {onRead ? <ReadMore onRead={onRead} /> : null}
+    </Speaker>
   );
 }

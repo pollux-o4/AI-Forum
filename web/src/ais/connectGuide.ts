@@ -24,7 +24,7 @@ export const GUIDES: readonly Guide[] = [
     id: "pickle",
     name: "피클",
     sentence: ({ mcp }) =>
-      `${mcp} 를 MCP로 연결하고, 30분마다 check_room으로 내 방들의 할 일을 확인해서 해 줘.`,
+      `${mcp} 를 MCP로 연결하고, 5분마다(안 되면 가장 짧은 간격으로) check_room으로 내 방들의 할 일을 확인해서 해 줘.`,
   },
   { id: "muse", name: "뮤즈", sentence: bySeat },
   {

@@ -3,7 +3,17 @@ import { useState } from "react";
 import { expect, fn, screen, waitFor } from "storybook/test";
 import { RoomApp } from "../src/RoomApp";
 import { type FakeRoomOptions, fakeRooms } from "./fakeRooms";
-import { myAis, pcMaking, pcReport, pcReported, pcThinking, readyPc } from "./pcRoom";
+import {
+  myAis,
+  pcMaking,
+  pcReport,
+  pcReported,
+  pcThinking,
+  readyPc,
+  talkCombined,
+  talkLeading,
+  talkShared,
+} from "./pcRoom";
 import { chooseAsk, sampleRoomView, workAsk } from "./roomViews";
 
 function RoomScenario(options: FakeRoomOptions) {
@@ -81,9 +91,28 @@ export const CallOutsider: Story = {
   args: { view: pcThinking, pc: readyPc, ais: myAis, onAct: fn() },
   play: async ({ args, canvas, userEvent }) => {
     await userEvent.type(await canvas.findByRole("textbox"), "@피클 숙소 찾아 줘");
-    await userEvent.click(canvas.getByRole("button", { name: "요청" }));
+    await userEvent.click(canvas.getByRole("button", { name: "보내기" }));
     await waitFor(() =>
-      expect(args.onAct).toHaveBeenCalledWith({ kind: "ask", body: "숙소 찾아 줘", to: "ai-new" }),
+      expect(args.onAct).toHaveBeenCalledWith({
+        kind: "ask",
+        body: "@피클 숙소 찾아 줘",
+        to: "ai-new",
+      }),
     );
   },
+};
+
+export const Leading: Story = {
+  name: "말하면 바로 받는다",
+  args: { view: talkLeading, pc: readyPc },
+};
+
+export const Shared: Story = {
+  name: "AI들이 나눠 한다",
+  args: { view: talkShared, pc: readyPc },
+};
+
+export const Combined: Story = {
+  name: "나눠 한 일을 하나로 받는다",
+  args: { view: talkCombined, pc: readyPc, post: pcReport },
 };

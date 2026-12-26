@@ -180,15 +180,6 @@ dialog::backdrop {
     @apply -ml-2.5;
   }
 
-  .recipients {
-    @apply flex flex-wrap gap-1;
-  }
-  @media (width < 40rem) {
-    form:not(:focus-within, [data-used]) > .recipients {
-      display: none;
-    }
-  }
-
   .hero-composer .composer {
     @apply p-1.5;
   }

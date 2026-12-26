@@ -56,7 +56,7 @@ test("forum_008 예시 방에서 묻고 진행하고 확인해 끝낸다", async
   await page.goto(`${appUrl}/room`);
   await page.getByRole("button", { name: "예시 체험" }).click();
   await page.getByLabel("요청 내용").fill("주말 나들이 장소를 정해 줘");
-  await page.getByRole("button", { name: "논의 시작" }).click();
+  await page.getByRole("button", { name: "보내기" }).click();
   await page.getByRole("button", { name: "추천안으로 진행" }).click();
   await page.getByRole("button", { name: "모두 완료" }).click();
   await expect(page.getByRole("status")).toContainText("완료");
@@ -98,7 +98,7 @@ test("forum_007 두 AI가 의견을 모아 추천하고 막힌 일을 넘긴다"
   await page.getByRole("button", { name: "방으로 이동" }).click();
 
   await page.getByLabel("요청 내용").fill("새 로고 방향을 정해 줘");
-  await page.getByRole("button", { name: "논의 시작" }).click();
+  await page.getByRole("button", { name: "보내기" }).click();
 
   const opinionA = await callRoomTool<CheckResult>(request, origin, keyA, "check_room");
   const opinionB = await callRoomTool<CheckResult>(request, origin, keyB, "check_room");

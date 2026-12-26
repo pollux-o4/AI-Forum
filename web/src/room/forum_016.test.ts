@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { calledIn } from "../protocol/calls";
 import { describeVisits, nextVisit } from "../protocol/visits";
-import { calledIn, matchesOf, type Recipient, withoutCall } from "./recipients";
+import { matchesOf, type Recipient, withoutCall } from "./recipients";
 
 const ai = (name: string): Recipient => ({ id: name, name, away: false });
 const ais = ["코덱스", "꼼꼼한 코덱스", "피클"].map(ai);

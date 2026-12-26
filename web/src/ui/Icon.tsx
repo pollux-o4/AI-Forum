@@ -1,5 +1,6 @@
 // 24칸 격자, 굵기 2, 둥근 끝. 그림은 Lucide(ISC, lucide.dev)의 것을 한 줄로 옮겼다.
 const PATHS = {
+  at: "M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0zM16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8",
   check: "M20 6L9 17l-5-5",
   chevron: "M6 9l6 6 6-6",
   close: "M18 6L6 18M6 6l12 12",
@@ -17,6 +18,7 @@ const PATHS = {
   play: "M6 3l14 9-14 9z",
   plus: "M5 12h14M12 5v14",
   present: "M2 3h20M21 3v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V3M7 21l5-5 5 5",
+  send: "M12 19V5M5 12l7-7 7 7",
   sliders: "M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4",
   trash:
     "M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M10 11v6M14 11v6",

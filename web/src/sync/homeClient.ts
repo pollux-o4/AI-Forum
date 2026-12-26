@@ -25,8 +25,8 @@ export function createHomeClient(options: ClientOptions = {}) {
     createSession: (input: CreateSessionRequest) => post<SessionSnapshot>("/api/sessions", input),
     startSession: (id: string) => post<SessionSnapshot>(`/api/sessions/${encodeId(id)}/start`),
     /** 질문 하나로 방을 열고 PC의 AI와 고른 내 AI에게 바로 묻는다. */
-    begin: (question: string, ais: readonly string[]) =>
-      post<Room>("/api/rooms/begin", { question, ais }),
+    begin: (question: string, ais: readonly string[], to?: string) =>
+      post<Room>("/api/rooms/begin", { question, ais, to }),
     checkPc: () => post<{ pc: PcAi[] }>("/api/pc/check"),
     listAnalyses: () => requestJson<Analysis[]>("/api/analyses"),
     createAnalysis: (topic: string) => post<Analysis>("/api/analyses", { topic }),

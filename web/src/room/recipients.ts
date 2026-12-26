@@ -38,13 +38,6 @@ export function matchesOf(text: string, ais: readonly Recipient[]): Recipient[] 
 export const completeCall = (text: string, { name }: Recipient): string =>
   text.replace(CALLING, `$1@${name} `);
 
-/** 글에서 부른 AI. "꼼꼼한 코덱스"를 "꼼꼼한"으로 읽지 않게 긴 이름이 먼저다. */
-export function calledIn(text: string, ais: readonly Recipient[]): Recipient | undefined {
-  return [...ais]
-    .sort((a, b) => b.name.length - a.name.length)
-    .find(({ name }) => ` ${text.replaceAll("\n", " ")}`.includes(` @${name}`));
-}
-
 /** 부른 말을 뺀 내용. "@피클에게"처럼 조사가 붙었으면 문장이 깨지지 않게 그대로 둔다. */
 export const withoutCall = (text: string, { name }: Recipient): string =>
   text

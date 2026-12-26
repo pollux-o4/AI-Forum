@@ -50,6 +50,8 @@ export interface JobPlan {
 export interface Job extends JobPlan {
   status: "assigned" | "blocked" | "reported" | "done";
   gist?: string;
+  /** 답의 본문. 짧을 때만 함께 온다. 길면 more이고 보고에서 읽는다. */
+  text?: string;
   report?: number;
   more?: boolean;
   evidence?: string[];
@@ -57,6 +59,8 @@ export interface Job extends JobPlan {
   files?: string[];
   /** 답을 받지 못해 막혔다. 다시 시도하면 된다. */
   failed?: boolean;
+  /** 나눠 한 일을 하나로 합치는 마지막 일. */
+  combines?: boolean;
 }
 
 export interface Ask {
@@ -64,9 +68,13 @@ export interface Ask {
   at: string;
   text: string;
   notes?: string[];
-  stage: "opinion" | "rebut" | "reply" | "brief" | "choose" | "work" | "closed";
+  stage: "lead" | "opinion" | "rebut" | "reply" | "brief" | "choose" | "work" | "closed";
   stage_at: string;
   crew?: string[];
+  /** 바로 받은 AI(FORUM-017). */
+  lead?: string;
+  /** 받은 AI가 일을 나누거나 의논을 열며 한 말. */
+  says?: Voice;
   /** 기다리지 않지만, 오면 의견을 더할 AI. */
   later?: string[];
   opinions?: Voice[];
@@ -142,8 +150,6 @@ export interface OwnerAct {
 export const EXAMPLE_APP = "example";
 export const EXAMPLE_NAMES = ["차분이", "번쩍이"] as const;
 
-const LAST_WAIT_MIN = 10;
-
 /** 의견이 하나라도 있으면 오지 않는 AI를 두고 갈 수 있다. */
 export function canSkip(ask: Ask): boolean {
   if (ask.stage === "opinion") return (ask.opinions ?? []).length > 0;
@@ -153,10 +159,6 @@ export function canSkip(ask: Ask): boolean {
     (ask.stage === "brief" && (ask.crew ?? []).length > 1)
   );
 }
-
-/** 부른 지 한참 지나, 직접 깨우는 방법을 알려 줄 때가 되었는지. */
-export const isSlow = (ask: Ask, now: number): boolean =>
-  now - Date.parse(ask.stage_at) > LAST_WAIT_MIN * 60_000;
 
 /** 서버가 오지 않는 AI를 빼고 진행할 때가 지났는지. 누가 볼 때 진행되므로 화면이 다시 묻는다. */
 export const isOverdue = (view: RoomView | null, now: number): boolean =>

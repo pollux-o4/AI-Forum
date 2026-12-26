@@ -3,7 +3,6 @@ import { expect, fn } from "storybook/test";
 import { pcOneLeft, pcStuck, pcThinking } from "../../scenarios/pcRoom";
 import {
   chooseAsk,
-  closedAsk,
   disputedAsk,
   NOW,
   opinionAsk,
@@ -13,11 +12,11 @@ import {
   roomNames,
   workAsk,
 } from "../../scenarios/roomViews";
-import { AskCard } from "./AskCard";
+import { Discussion } from "./Discussion";
 
 const meta = {
-  title: "방/요청 카드",
-  component: AskCard,
+  title: "방/의논 카드",
+  component: Discussion,
   args: {
     ask: opinionAsk,
     ais: roomAis,
@@ -30,14 +29,7 @@ const meta = {
     onRead: fn(async () => ({ from: pickle.id, body: "자세한 내용입니다." })),
     fileHref: () => "#file",
   },
-  decorators: [
-    (Story) => (
-      <ol className="list-none p-0">
-        <Story />
-      </ol>
-    ),
-  ],
-} satisfies Meta<typeof AskCard>;
+} satisfies Meta<typeof Discussion>;
 export default meta;
 type Story = StoryObj<typeof meta>;
 
@@ -113,11 +105,6 @@ export const Working: Story = {
     await userEvent.click(canvas.getByRole("button", { name: "완료" }));
     await expect(args.onAct).toHaveBeenCalledWith({ kind: "confirm", ask: workAsk.seq, job: 3 });
   },
-};
-
-export const Closed: Story = {
-  name: "완료",
-  args: { ask: closedAsk, waits: [] },
 };
 
 const pc = (view: typeof pcThinking) => ({

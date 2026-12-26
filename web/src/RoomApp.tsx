@@ -5,11 +5,11 @@ import { later } from "./later";
 import { EXAMPLE_APP, isOverdue, type RoomView } from "./protocol/room";
 import type { OpenDialog } from "./RoomDialogs";
 import { AiStrip } from "./room/AiStrip";
-import { AskCard } from "./room/AskCard";
-import { QuietLine } from "./room/QuietLine";
+import { AskThread } from "./room/AskThread";
 import { RoomBar } from "./room/RoomBar";
 import { RoomComposer } from "./room/RoomComposer";
 import { recipientsOf } from "./room/recipients";
+import { ReplyField } from "./room/replyField";
 import { connectToRooms, type RoomConnection } from "./roomConnection";
 import { LOBBY, loginHref, NEW } from "./screens";
 import { useRooms } from "./useRooms";
@@ -84,7 +84,10 @@ export function RoomApp({ connect = connectToRooms }: { connect?: () => RoomConn
   useTitle(title, waiting);
 
   // 첫 화면이 그려진 뒤 미리 받아, 누르면 창이 바로 열린다.
-  useEffect(() => RoomDialogs.preload(), []);
+  useEffect(() => {
+    RoomDialogs.preload();
+    ReplyField.preload();
+  }, []);
   const roomId = view?.room.id ?? "";
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const text = drafts[roomId] ?? "";
@@ -97,6 +100,11 @@ export function RoomApp({ connect = connectToRooms }: { connect?: () => RoomConn
   /** 아직 이 기기에만 있으면 로그인으로 가는 길. */
   const keepHref = account && !account.kept && account.sign_in.length > 0 ? loginHref() : undefined;
   const own = Boolean(account?.pc);
+  /** 이 PC에 답할 AI가 있으면 부르지 않아도 하나가 바로 받는다. */
+  const led =
+    Boolean(view && account?.pc?.some(({ ready }) => ready)) &&
+    ais.every(({ app }) => app !== EXAMPLE_APP);
+  const talkable = ais.length > 0 || led;
   const real = ais.some((ai) => ai.app !== EXAMPLE_APP);
 
   return (
@@ -113,7 +121,7 @@ export function RoomApp({ connect = connectToRooms }: { connect?: () => RoomConn
       />
       {desk.notice ? <Notice message={desk.notice} onClose={() => desk.setNotice(null)} /> : null}
       <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-5 px-4 pb-6">
-        {ais.length > 0 ? (
+        {talkable ? (
           <>
             <h1 className="sr-only">{title}</h1>
             <AiStrip
@@ -123,16 +131,17 @@ export function RoomApp({ connect = connectToRooms }: { connect?: () => RoomConn
               onOpen={({ id }) => setOpen({ kind: "ai", id })}
             />
             {real && keepHref ? (
-              <QuietLine text="이 방은 현재 기기에만 저장돼요.">
+              <p className="flex items-center justify-between gap-3 rounded-2xl bg-fill py-1 pr-1 pl-4 text-[0.8125rem] text-muted">
+                이 방은 현재 기기에만 저장돼요.
                 <a href={keepHref} className="btn btn-plain text-label">
                   계정에 저장
                 </a>
-              </QuietLine>
+              </p>
             ) : null}
             {asks.length > 0 ? (
               <ol key={roomId} className="mt-auto flex flex-col gap-6">
                 {asks.map((ask) => (
-                  <AskCard
+                  <AskThread
                     key={ask.seq}
                     ask={ask}
                     ais={ais}
@@ -147,22 +156,11 @@ export function RoomApp({ connect = connectToRooms }: { connect?: () => RoomConn
                   />
                 ))}
               </ol>
-            ) : ais.every(({ state }) => state === "new") ? (
+            ) : !led && ais.every(({ state }) => state === "new") ? (
               <AwaitConnect ai={ais[0]} onOpen={() => setOpen({ kind: "ai", id: ais[0].id })} />
             ) : (
-              <FirstAsks together={ais.length > 1} topics={desk.starters} onPick={setText} />
+              <FirstAsks topics={desk.starters} onPick={setText} />
             )}
-            {!real && asks.some(({ stage }) => stage === "closed") ? (
-              <QuietLine text="내 AI는 실제로 조사하고 답해요.">
-                <button
-                  type="button"
-                  onClick={() => setOpen({ kind: "call" })}
-                  className="btn btn-plain text-accent"
-                >
-                  내 AI 초대
-                </button>
-              </QuietLine>
-            ) : null}
           </>
         ) : rooms && (view || rooms.length === 0) ? (
           <RoomStart
@@ -174,13 +172,14 @@ export function RoomApp({ connect = connectToRooms }: { connect?: () => RoomConn
           />
         ) : null}
       </main>
-      {ais.length > 0 ? (
+      {talkable ? (
         <div className="sticky bottom-0 z-20 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
           <RoomComposer
             key={roomId}
             ais={recipientsOf(ais, account?.ais ?? [], ais.length < MAX_AIS)}
             now={now}
             busy={busy}
+            led={led}
             text={text}
             onTextChange={setText}
             onSend={async (body, to) => {

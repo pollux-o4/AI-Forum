@@ -163,6 +163,114 @@ export const pcReported = viewOf(
   [careful, bold],
 );
 
+const pickleAway: RoomAi = {
+  id: "a3",
+  name: "피클",
+  app: "pickle",
+  companion: "ai-pickle",
+  state: "called",
+  seen_at: minutesAgo(2),
+  every: 300,
+};
+const talkOf = (asks: Ask[], ais: RoomAi[]): RoomView => ({
+  ...viewOf(asks[0], ais),
+  room: { id: "room-talk", title: "부모님과 1박 2일", auto: false },
+  asks,
+  names: { [careful.id]: careful.name, [bold.id]: bold.name, [pickleAway.id]: pickleAway.name },
+});
+
+/** 혼자 끝낼 수 있는 말에는 바로 답한다(FORUM-017). */
+const plainAnswer: Ask = {
+  seq: 3,
+  at: ago(180),
+  text: "부모님이 걷기 편한 곳은 어디야?",
+  stage: "closed",
+  stage_at: ago(170),
+  lead: careful.id,
+  jobs: [
+    {
+      to: careful.id,
+      title: "",
+      done_when: "",
+      status: "done",
+      gist: "수원 화성행궁이 가장 편해요.",
+      text: "평지가 대부분이고 쉴 의자가 많아요.\n\n- 주차장에서 입구까지 3분\n- 휠체어 대여 가능\n- 한 바퀴 도는 데 1시간",
+      report: 4,
+      evidence: ["https://www.suwon.go.kr/visitsuwon"],
+    },
+  ],
+};
+
+/** 부른 AI가 자리에 없어, 있는 AI끼리 먼저 나눠 한다. */
+const sharedAsk: Ask = {
+  seq: 8,
+  at: ago(45),
+  text: "@피클 토요일 숙소 예약하고 일정이랑 예산도 짜 줘",
+  stage: "work",
+  stage_at: ago(38),
+  lead: careful.id,
+  says: {
+    ai: careful.id,
+    seq: 9,
+    gist: "제가 예산을, 과감한 코덱스가 일정을 먼저 만들게요. 피클이 오면 예약을 이어 해요.",
+  },
+  jobs: [
+    {
+      to: careful.id,
+      title: "예산표",
+      done_when: "항목별 금액",
+      status: "done",
+      gist: "둘이서 36만 원이면 충분해요.",
+      report: 10,
+      files: ["예산표.md"],
+    },
+    { to: bold.id, title: "이틀 일정", done_when: "시간표", status: "assigned" },
+    { to: pickleAway.id, title: "토요일 숙소 예약", done_when: "예약 번호", status: "assigned" },
+  ],
+};
+const combinedAsk: Ask = {
+  ...sharedAsk,
+  stage: "closed",
+  text: "일정이랑 예산을 짜 줘",
+  says: { ai: careful.id, seq: 9, gist: "제가 예산을, 과감한 코덱스가 일정을 만들게요." },
+  jobs: [
+    ...(sharedAsk.jobs ?? []).slice(0, 2).map((job) => ({
+      ...job,
+      status: "done" as const,
+      gist: job.gist ?? "이틀 일정을 시간별로 짰어요.",
+    })),
+    {
+      to: careful.id,
+      title: "결과를 하나로 정리",
+      done_when: "",
+      status: "done",
+      combines: true,
+      gist: "이틀 일정과 36만 원 예산을 한 장으로 합쳤어요. 토요일 숙소만 먼저 예약하세요.",
+      report: 14,
+      files: ["수원 1박 2일 계획.md"],
+    },
+  ],
+};
+const leadAsk: Ask = { ...plainAnswer, stage: "lead", at: ago(4), jobs: undefined };
+
+export const talkLeading = talkOf([leadAsk], [working(careful, 4), bold]);
+export const talkShared = talkOf(
+  [plainAnswer, sharedAsk],
+  [careful, working(bold, 38), pickleAway],
+);
+export const talkCombined = talkOf([plainAnswer, combinedAsk], [careful, bold]);
+export const talkStuck = talkOf(
+  [
+    {
+      ...leadAsk,
+      stuck: true,
+      yours: true,
+      troubles: [{ ai: bold.id, seq: 5, gist: "코덱스 사용 한도에 도달했어요." }],
+    },
+  ],
+  [careful, bold],
+);
+
 export const pcReport: Post = {
   from: careful.id,
   gist: "이틀 일정과 36만 원 예산표를 만들었어요.",
