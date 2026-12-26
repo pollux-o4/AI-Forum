@@ -93,6 +93,10 @@ func leadSteps(t *testing.T) steps {
 			w.act(domain.Post{Kind: domain.PostAsk, Body: "@" + a[0] + " " + a[1], To: w.ids[a[0]]})
 		},
 		"{}가 {}라고 답한다": answer,
+		"{}가 {}라고 되묻는다": func(a []string) {
+			next(a[0]).answer <- map[string]any{"gist": a[1], "body": a[1] + " 본문", "blocked": true}
+			settled(func(a *domain.Ask) bool { return a.Jobs[0].Status == domain.JobBlocked })
+		},
 		"대화는 {}로 끝났다": func(a []string) {
 			ask := settled(func(a *domain.Ask) bool { return a.Stage == domain.AskClosed })
 			expect(t, "답", ask.Jobs[len(ask.Jobs)-1].Gist, a[0])

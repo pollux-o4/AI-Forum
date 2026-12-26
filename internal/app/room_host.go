@@ -91,7 +91,7 @@ func (l *liveRoom) earlier(ask int64) []Earlier {
 		}
 		e := Earlier{User: clip(a.Text, 300)}
 		for _, j := range a.Jobs {
-			if j.Status == domain.JobDone || j.Status == domain.JobReported {
+			if j.Report != 0 { // also a question back to the user, which the next words may answer
 				e.By, e.Answer, e.report = l.state.Names[j.To], j.Gist, j.Report
 			}
 		}
